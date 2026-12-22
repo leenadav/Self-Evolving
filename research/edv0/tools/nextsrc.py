@@ -14,7 +14,10 @@ network beyond loopback, no spend. It runs the 22 dev families only: it refuses 
 Python 3.9, standard library only.
 
   nextsrc.py spec-sha SPEC                      sha256 of the spec and per-implementation operation-list shas (for the ledger)
-  nextsrc.py run SPEC --out ROWS [--limit N]    run the flows (Linux, needs unshare -n -m, usually root); one run per operation
+  nextsrc.py run SPEC --out ROWS [--limit N]    run the flows (Linux, needs unshare -n -m, usually root); one run per operation.
+                                                Refuses: an empty `mask`, or a namespace that cannot be set up (nothing is run). Inside
+                                                the namespace the runner refuses to run an op if any interface other than lo exists.
+                                                The run output carries the mask list sha256 for the ledger.
   nextsrc.py gate ROWS --existing FILE [--existing FILE ...] --label-map MAP [--kh FILE] [--out-iv TOKENS] [--json]
   nextsrc.py --self-test
 
@@ -22,6 +25,15 @@ SPEC (JSON): {"scope": "dev", "python": INTERPRETER, "mask": [PATHS to hide], "l
               "impls": [{"token": T, "family": F, "transport": "tcp"|"udp", "port": null|N,
                          "ops": [{"op": NAME, "code": SOURCE}]}]}
   The op code runs with HOST and PORT defined and asyncio available; it must use only the implementation's documented API.
+"payload_hex" is every byte the client sends to the sink until 0.8 s of silence (TCP) or the first datagram (UDP), one operation per
+flow; a client that waits for a server banner sends nothing and is counted as "no client payload", never worked around. This is the
+same runner as DATA-2 step 0, so the DATA-2 rows were produced the same way. Triples are (implementation token, operation); each
+operation is one message, so there is no message-type part.
+Groups are built per family. The gate prints `cross_family_close_pairs` (pairs of rows of different families at edit distance <= 2);
+in the DATA-2 step 0 it is 0, so merging across families changes nothing there; a non-zero value must be handled by the reviewer.
+The gate is G5 partial: it prints D1-D3 and the pooled stop only. The exact upper 95% Clopper-Pearson bound, the row-level MEMORISE-NN
+recall with the group-size distribution (M2), the slot-projected D2/D3 (M3) and the D4 histogram are computed by the KH; the output
+says so ("g5") and its best outcome reads "D1-D3 pass (G5 partial)".
 ROWS (JSONL): one line per flow: token, family, op, idx, transport, payload_hex, err, client_done, source, spec_sha256.
   source is always "third-party-loopback". Rows are labelled by their source and never by a seed or by the detector.
 EXISTING (JSONL): {"hex": ..., "label": ...} rows of any label (training and holdout). MAP (JSON): {family token: existing label}.
@@ -42,6 +54,8 @@ D3_BAR = 0.50
 GROUP_GATE = 3
 P_CANNOT_DECIDE = 6
 P_UNDERPOWERED = 12
+G5_NOTE = ("G5 partial: D1-D3 and the pooled stop only. Not computed here (KH computes them): exact upper 95% Clopper-Pearson bound, "
+           "row-level MEMORISE-NN recall with the group-size distribution (M2), slot-projected D2/D3 (M3), the D4 histogram")
 
 
 def sha(b):
@@ -125,6 +139,10 @@ except OSError:
     pass            # not permitted outside a fresh namespace; the host loopback is already up
 tr, fixed, code = spec["transport"], spec.get("port"), spec["code"]
 rec = {"payload_hex": "", "err": None}
+if spec.get("isolated", True):
+    ifs = [l.split(":")[0].strip() for l in open("/proc/net/dev").read().splitlines()[2:] if ":" in l]
+    if [i for i in ifs if i != "lo"]:
+        print(json.dumps({"payload_hex": "", "err": "not_isolated"})); sys.stdout.flush(); os._exit(0)
 sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM if tr == "udp" else socket.SOCK_STREAM)
 sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 sock.bind(("127.0.0.1", fixed or 0))
@@ -160,16 +178,24 @@ print(json.dumps(rec)); sys.stdout.flush(); os._exit(0)
 
 
 def sandbox_cmd(spec, runner, arg):
-    if os.environ.get("NEXTSRC_TEST_NO_NETNS") == "1":      # the unit test only: no namespace, host loopback
-        return [spec["python"], runner, arg]
     masks = " ".join(json.dumps(m) for m in spec.get("mask", []))
     inner = ('for d in %s; do [ -d "$d" ] && mount -t tmpfs none "$d"; done; exec "$@"' % masks) if masks else 'exec "$@"'
     return ["unshare", "-n", "-m", "sh", "-c", inner, "sh", spec["python"], runner, arg]
 
 
-def cmd_run(args):
-    spec, spec_sha = load_spec(args.spec)
-    limit = args.limit or spec.get("limit", 20)
+def mask_sha(spec):
+    return sha(json.dumps(sorted(spec.get("mask", []))).encode())
+
+
+def netns_available():
+    try:
+        return subprocess.run(["unshare", "-n", "-m", "true"], capture_output=True, timeout=20).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def run_flows(spec, spec_sha, limit, wrap, isolated=True):
+    """Run each operation once. wrap(spec, runner, arg) builds the command; production passes sandbox_cmd (a netns plus masks)."""
     with tempfile.TemporaryDirectory() as td:
         runner = os.path.join(td, "run_op.py")
         with open(runner, "w") as f:
@@ -177,19 +203,32 @@ def cmd_run(args):
         rows = []
         for impl in spec["impls"]:
             for idx, op in enumerate(impl["ops"][:limit]):          # list order, no wrapping
-                arg = json.dumps({"transport": impl["transport"], "port": impl.get("port"), "code": op["code"]})
+                arg = json.dumps({"transport": impl["transport"], "port": impl.get("port"), "code": op["code"], "isolated": isolated})
                 try:
-                    r = subprocess.run(sandbox_cmd(spec, runner, arg), capture_output=True, text=True, timeout=40)
+                    r = subprocess.run(wrap(spec, runner, arg), capture_output=True, text=True, timeout=40)
                     rec = json.loads(r.stdout.strip().splitlines()[-1]) if r.stdout.strip() else {"payload_hex": "", "err": "norun"}
                 except Exception as e:                               # a failed run is recorded, never retried
                     rec = {"payload_hex": "", "err": "harness:" + type(e).__name__}
                 rec.update({"token": impl["token"], "family": impl["family"], "op": op["op"], "idx": idx,
                             "transport": impl["transport"], "source": SOURCE, "spec_sha256": spec_sha})
                 rows.append(rec)
+    return rows
+
+
+def cmd_run(args):
+    spec, spec_sha = load_spec(args.spec)
+    if not spec.get("mask"):
+        raise SystemExit("refused: the spec needs a non-empty 'mask' (project and custody paths hidden inside the sandbox)")
+    if not netns_available():
+        raise SystemExit("refused: a network and mount namespace cannot be set up here (unshare -n -m); nothing was run")
+    limit = args.limit or spec.get("limit", 20)
+    rows = run_flows(spec, spec_sha, limit, sandbox_cmd, isolated=True)
     with open(args.out, "w") as f:
         for r in rows:
             f.write(json.dumps(r, sort_keys=True) + "\n")
-    print(json.dumps({"flows": len(rows), "with_payload": sum(1 for r in rows if r["payload_hex"]), "spec_sha256": spec_sha}))
+    print(json.dumps({"flows": len(rows), "with_payload": sum(1 for r in rows if r["payload_hex"]),
+                      "not_isolated": sum(1 for r in rows if r.get("err") == "not_isolated"),
+                      "spec_sha256": spec_sha, "mask_list_sha256": mask_sha(spec)}))
 
 
 # ---------------------------------------------------------------- gate
@@ -276,7 +315,12 @@ def gate(rows, existing, label_map, kh=(), out_iv=()):
     n = sum(s["d3_groups"] for s in res.values())
     h = sum(s["d3_hit_groups"] for s in res.values())
     pooled = (h / n) if n else None
-    out = {"per_family": {f: dict(s) for f, s in res.items()}, "d3_pooled_hits": h, "d3_pooled_groups": n, "d3_pooled_recall": pooled}
+    cross = 0                                   # groups are built per family; this makes a cross-family close pair visible
+    pays = [(r["family"], r["b"]) for r in pay if r["b"]]
+    for i, (f1, b1) in enumerate(pays):
+        for f2, b2 in pays[i + 1:]:
+            cross += f1 != f2 and lev_bounded(b1, b2, 2) <= 2
+    out = {"g5": G5_NOTE, "cross_family_close_pairs": cross, "per_family": {f: dict(s) for f, s in res.items()}, "d3_pooled_hits": h, "d3_pooled_groups": n, "d3_pooled_recall": pooled}
     if n and pooled > D3_BAR:
         out["outcome"] = "not independent by D3"
         out["passing_families"], out["P"] = [], 0
@@ -289,7 +333,7 @@ def gate(rows, existing, label_map, kh=(), out_iv=()):
             keep.append(f)
     P = sum(res[f]["unused_triples_usable"] for f in keep) / 2.0
     out["passing_families"], out["P"] = sorted(keep), P
-    out["outcome"] = ("cannot decide" if P < P_CANNOT_DECIDE else "likely underpowered" if P < P_UNDERPOWERED else "bulk may proceed")
+    out["outcome"] = ("cannot decide" if P < P_CANNOT_DECIDE else "likely underpowered" if P < P_UNDERPOWERED else "D1-D3 pass (G5 partial)")
     return out
 
 

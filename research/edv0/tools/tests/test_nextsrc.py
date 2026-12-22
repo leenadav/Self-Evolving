@@ -48,7 +48,7 @@ class Gate(unittest.TestCase):
         ex = [(b"\xaa" * 100, "OTHER")]
         rows = [mk("t%d" % i, "F%d" % (i % 2), "o", bytes([i + 1]) * (10 + 3 * i)) for i in range(8)]
         r = N.gate(rows, ex, {"F0": "L0", "F1": "L1"})
-        self.assertIn(r["outcome"], ("cannot decide", "likely underpowered", "bulk may proceed", "not independent by D3"))
+        self.assertIn(r["outcome"], ("cannot decide", "likely underpowered", "D1-D3 pass (G5 partial)", "not independent by D3"))
 
 
 class Spec(unittest.TestCase):
@@ -64,30 +64,50 @@ class Spec(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 N.load_spec(p)
 
-    def test_real_run_on_loopback(self):
-        # one real operation against the sink (no namespace here: CI runners are not root); the sandbox command is checked separately
+    def _spec(self):
+        return {"scope": "dev", "python": sys.executable, "mask": ["/nonexistent-mask"], "limit": 5,
+                "impls": [{"token": "t", "family": "F", "transport": "tcp", "port": None,
+                           "ops": [{"op": "a", "code": "import socket\ns=socket.create_connection((HOST,PORT));s.send(b'hi')"}]}]}
+
+    @staticmethod
+    def _plain(spec, runner, arg):                      # test-only wrapper: no namespace (CI runners are not root)
+        return [spec["python"], runner, arg]
+
+    def test_real_flow_on_loopback(self):
+        rows = N.run_flows(self._spec(), "x" * 64, 5, self._plain, isolated=False)
+        self.assertEqual(rows[0]["payload_hex"], b"hi".hex())
+        self.assertEqual(rows[0]["source"], N.SOURCE)
+
+    def test_runner_refuses_when_not_isolated(self):
+        with open("/proc/net/dev") as fh:
+            ifs = [l.split(":")[0].strip() for l in fh.read().splitlines()[2:] if ":" in l]
+        rows = N.run_flows(self._spec(), "x" * 64, 5, self._plain, isolated=True)
+        if [i for i in ifs if i != "lo"]:
+            self.assertEqual(rows[0]["err"], "not_isolated")
+            self.assertEqual(rows[0]["payload_hex"], "")
+        else:
+            self.assertEqual(rows[0]["payload_hex"], b"hi".hex())
+
+    def test_run_refuses_an_empty_mask(self):
         with tempfile.TemporaryDirectory() as td:
-            spec = {"scope": "dev", "python": sys.executable, "mask": [], "limit": 5,
-                    "impls": [{"token": "t", "family": "F", "transport": "tcp", "port": None,
-                               "ops": [{"op": "a", "code": "import socket\ns=socket.create_connection((HOST,PORT));s.send(b'hi')"}]}]}
-            sp, out = os.path.join(td, "s.json"), os.path.join(td, "r.jsonl")
+            sp = os.path.join(td, "s.json")
+            spec = self._spec()
+            spec["mask"] = []
             with open(sp, "w") as fh:
                 fh.write(json.dumps(spec))
-            env = dict(os.environ, NEXTSRC_TEST_NO_NETNS="1")
-            subprocess.run([sys.executable, "-B", os.path.join(os.path.dirname(N.__file__), "nextsrc.py"), "run", sp, "--out", out],
-                           check=True, capture_output=True, timeout=60, env=env)
-            with open(out) as fh:
-                row = json.loads(fh.readline())
-            self.assertEqual(row["payload_hex"], b"hi".hex())
-            self.assertEqual(row["source"], N.SOURCE)
+            ns = type("A", (), {"spec": sp, "out": os.path.join(td, "r"), "limit": None})
+            with self.assertRaises(SystemExit):
+                N.cmd_run(ns)
+            self.assertFalse(os.path.exists(os.path.join(td, "r")))
+
+    def test_mask_sha_and_g5_note(self):
+        self.assertEqual(N.mask_sha({"mask": ["b", "a"]}), N.mask_sha({"mask": ["a", "b"]}))
+        r = N.gate([mk("a", "F", "o", b"\x40" * 30)], [(b"\x41" * 30, "OTHER")], {"F": "OWN"})
+        self.assertTrue(r["g5"].startswith("G5 partial"))
+        self.assertEqual(r["cross_family_close_pairs"], 0)
 
     def test_sandbox_command_uses_a_netns_and_masks(self):
-        env = os.environ.pop("NEXTSRC_TEST_NO_NETNS", None)
-        try:
-            c = N.sandbox_cmd({"python": "py", "mask": ["/a b"]}, "r.py", "{}")
-        finally:
-            if env is not None:
-                os.environ["NEXTSRC_TEST_NO_NETNS"] = env
+        c = N.sandbox_cmd({"python": "py", "mask": ["/a b"]}, "r.py", "{}")
         self.assertEqual(c[:3], ["unshare", "-n", "-m"])
         self.assertIn('"/a b"', c[5])
 
