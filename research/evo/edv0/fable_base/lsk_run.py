@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LSK-1 driver: every arm and control of LSK-1 RULE rev 1.8 (edv0/phase2/lsk1/PLAN.md 332fcd91) in ONE invocation
+"""LSK-1 driver: every arm and control of LSK-1 RULE rev 1.8 (edv0/phase2/lsk1/PLAN.md 332fcd91) with errata E1 (PLAN_ERRATA.md 533daaa1) in ONE invocation
 (dev only, NEVER COUNTED, SEL-DESIGN only). Rule transforms: lsk_hook.py.
 
 The rows, folds, priors and picks are those of the fable-b0 design run b0_design_v3 (fable_b0.py 772bf462 on fable_dev
@@ -46,6 +46,7 @@ B0_DESIGN_SHA = "d71277764d8eed059f55f7baaef35d6e5436c390ec16ef60e1598c6fba144e5
 FABLE_DEV_RESULT_SHA = "db86393737e82d1bd26ed47d5c707ee0d739a80063747b2b08d228e7426baff6"
 FABLE_DEV_TREE_SHA = "ef39169d4c707cbbc925bf12b73bcadb750c871685ead4bc058892f0920545c6"   # sorted "name sha" lines of fable_dev/*.py at 67d1ed8e
 PLAN_SHA = "332fcd9156fc26ba82e04d9a97ac3d7e514aee4d9f22b01a07381946bc0a45b5"   # LSK-1 RULE rev 1.8 (PLAN.md 332fcd91)
+ERRATA_SHA = "bcf926b3680b4f0b469b9c47f67563c487eee8027f3643aee9f2f93db81e54bf"   # PLAN_ERRATA.md 533daaa1 (E1: kif touch spans)
 MIN_OPPORTUNITY = 6                                                  # RULE §4: fewer = NOT EXERCISED, not scored
 POINT = "balanced"
 KEYS = ("tp", "n", "fpb", "nb", "fpo", "no", "fpb_own", "units", "abst")
@@ -343,7 +344,7 @@ def main(argv=None):
         raise SystemExit("fable_dev is not the pinned tree (result.json or .py tree sha): refused")
     pins = {"design_traffic_sha256": DESIGN_SHA, "b0_result_sha256": B0_DESIGN_SHA,
             "fable_dev_result_sha256": FABLE_DEV_RESULT_SHA, "fable_dev_tree_sha256": FABLE_DEV_TREE_SHA,
-            "plan_sha256": PLAN_SHA, "manifest_sha256": msha,
+            "plan_sha256": PLAN_SHA, "errata_sha256": ERRATA_SHA, "manifest_sha256": msha,
             "lsk_hook_sha256": sha(os.path.join(HERE, "lsk_hook.py")),
             "lsk_run_sha256": sha(os.path.abspath(__file__)),
             "controls_k": a.controls if vocab and any(x in V_ARMS for x in arms) else 0}

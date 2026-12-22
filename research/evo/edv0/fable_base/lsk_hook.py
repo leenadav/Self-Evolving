@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """LSK-1 hook: rule transforms for limited supplied knowledge on fable-b0 (dev only, NEVER COUNTED).
 
-Implements LSK-1 RULE rev 1.8 (edv0/phase2/lsk1/PLAN.md 332fcd91) §2 (LSK-G: G1-G4) and §3.3 (LSK-V: exact matching,
+Implements LSK-1 RULE rev 1.8 (edv0/phase2/lsk1/PLAN.md 332fcd91) with errata E1 (PLAN_ERRATA.md 533daaa1) §2 (LSK-G: G1-G4) and §3.3 (LSK-V: exact matching,
 WIDEN and CLOSED modes), plus the §4 controls. The driver is lsk_run.py. Nothing here reads a label: every transform sees
 one emitted conjunction and the fold's TRAINING positives (with their groups) only.
 
@@ -47,9 +47,9 @@ M1 never opens the content; check_vocab refuses any other key or shape):
     modes, only when the name is one all-letters word; never a new atom. header_name with "open": no coverage;
   - "open": true drops the matched atom in both modes; no new atom.
   - CLOSED adds a width-1 or width-2 atom only if no atom of the touch set covers those bytes (PI ruling 5; RULE rev 1.8
-    touch set): b, bm, lsk.flag, lsk.anyof, lsk.u (int16) and kif (at its key byte kb/kbit and at a ("b", j)
-    consequent; its length/relation consequents do not count). Not in the set: end-relative "e" (RT-15 F4) and the
-    length/relation atoms lmin/lmax/lset/lmod, lf, z, sum, fd, cnt.
+    touch set, errata E1 533daaa1): b, bm, lsk.flag, lsk.anyof, lsk.u (int16) and kif, which blocks at every fixed-offset byte it constrains
+    in its key (kb/kbit) and its consequent (b j; z a..b-1; lf k..k+w-1; sum k..k+r-1; an lset consequent has none).
+    Not in the set as stand-alone atoms: end-relative "e" (RT-15 F4) and lmin/lmax/lset/lmod, lf, z, sum, fd, cnt.
   case_sensitive false = a true ASCII fold (A-Z and a-z equal, nothing else changes) on both sides at evaluation.
   A training value outside the allowed set is a "spec conflict": counted, kept (training positives are valid).
   Every changed or added atom is wrapped ("lsk", tags, atom), so its supplied source stays visible.
@@ -355,10 +355,26 @@ def _touches(a, lo, hi):
         return lo <= a[2] < hi
     if k == "lsk.u":
         return a[1] < hi and lo < a[1] + a[2]
-    if k == "kif":                               # its key byte (kb / kbit) and a ("b", j) consequent (RULE rev 1.8)
-        cond, cons = a[1], a[2]
-        return (cond[0] in ("kb", "kbit") and lo <= cond[1] < hi) or (cons[0] == "b" and lo <= cons[1] < hi)
+    if k == "kif":                               # every fixed-offset byte of its key and consequent (RULE rev 1.8)
+        return any(s < hi and lo < e for s, e in _kif_spans(a))
     return False
+
+
+def _kif_spans(a):
+    """Byte spans [s, e) at fixed offsets that a kif atom constrains: the key byte (kb / kbit) and the consequent's bytes
+    (b j; z a..b-1; lf k, width w; sum k, r bytes). Transport keys and lset consequents have none."""
+    cond, cons = a[1], a[2]
+    out = []
+    if cond[0] in ("kb", "kbit"):
+        out.append((cond[1], cond[1] + 1))
+    c = cons[0]
+    if c == "b":
+        out.append((cons[1], cons[1] + 1))
+    elif c == "z":
+        out.append((cons[1], cons[2]))
+    elif c in ("lf", "sum"):
+        out.append((cons[1], cons[1] + cons[2]))
+    return out
 
 
 def _v_binary(w, it, mode, tag):
