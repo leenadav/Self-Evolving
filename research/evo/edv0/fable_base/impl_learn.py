@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """IMPL-LEARN-1 driver (dev only, NOT COUNTED, SELECTED-ON): learn a knocked-out SEL-DESIGN family from implementation
 traffic only, per IMPL-LEARN-1 RULE rev 1.2 (edv0/phase2/nextsrc/runs/IMPL_LEARN1_RULE.md 84504394, SIGNED) read with
-IMPL_LEARN1_ERRATA.md rev 1 (839c6f5c, E1-E7).
+IMPL_LEARN1_ERRATA.md rev 2.1 (ff31efe1).
 
 Run by the key holder only: the implementation rows (NXS-1 rows, KH custody) are an input file that no builder lane opens.
 fable_b0.py and fable_dev/ are not changed: this file rebuilds fable-b0's P4 balanced learner (fable_dev 67d1ed8, conservative
@@ -31,8 +31,10 @@ the other design rows minus the knockout, plus the implementation positives. Eve
 and never trained; negatives are scored out of fold as in b0 (RULE §6). FP attribution: b0-absent (and "F and G absent")
 emits no F rule, so an arm's attributed FP is the FP of F's rule itself.
 P4 pick: nested.run picks F's configuration from inner CV on the OTHER families with related(F) removed; F's own rows are never
-used. For a1-a3 and a5 the pick is recomputed and must equal b0's published pick (else VOID); for a4 it is recomputed with G
-also removed.
+used. Errata rev 2: a2-a3 use the pick recomputed with knock_mask(F) (related(F) plus F's ledgered extra '!' rows) removed
+from every inner table, a4 the pick recomputed with F's and G's knock masks removed; the recomputed pick is reported next to
+b0's published pick and a difference is descriptive (no VOID). a5a and a5b use b0's published pick, and a5a must equal b0's
+published outer numbers on every key, else VOID.
 
 Bars B1-B4 and the outcome string are computed as RULE §7 states, with errata E2: B1 denominator = a5b TP (in-sample), the
 holdout-only descriptive line against a5a (out of fold), B2 allowance = per family min(a5a, a5b) '!' FP, summed.
@@ -62,7 +64,7 @@ sys.path.insert(0, HERE)
 import lsk_run as R  # noqa: E402  (pins, sha, tree_sha, tok, check_fold, SEL_DESIGN)
 
 RULE_SHA = "8450439442f4819ecd81c47fcceac167fa3daf78ac49c306379d75470a951019"     # IMPL_LEARN1_RULE.md rev 1.2 SIGNED
-ERRATA_SHA = "839c6f5c904feee09d7f82a2621750401cda3aebbd5674190ce46e4504b984c2"   # IMPL_LEARN1_ERRATA.md rev 1 (E1-E7)
+ERRATA_SHA = "ff31efe1b42ca7d8131d5212453fd0659bacc51792d035f7e153dd5190feb73a"   # IMPL_LEARN1_ERRATA.md rev 2.1
 IMPL_PREFIX = "impl:"
 POINT = "balanced"
 MENU = "conservative"
@@ -399,22 +401,21 @@ def family_job(args):
     ft, b0_pick, b0_outer = args
     B, nested, n0, imasks = _W["B"], _W["nested"], _W["n0"], _W["imasks"]
     F = label_of(B, ft)
-    cfg = p4_pick(B, nested, F)
+    cfg = p4_pick(B, nested, F)                     # errata rev 2: a2-a3 pick, extras removed; a difference is descriptive
+    b0cfg = tuple(b0_pick)
     void = []
-    if list(cfg) != list(b0_pick):
-        void.append("pick differs from b0's published pick")
     P = imasks[ft]
-    a5a = arm5a(B, nested, F, cfg)
+    a5a = arm5a(B, nested, F, b0cfg)
     if any(a5a[k] != b0_outer[k] for k in R.KEYS):
         void.append("arm 5a does not reproduce b0's published outer numbers")
-    a5b = arm5b(B, nested, F, cfg, n0)
+    a5b = arm5b(B, nested, F, b0cfg, n0)
     a2 = arm_cv(B, nested, F, cfg, P, (F,), n0)
     nc = near_copies(B, F, P)
     extra = _W.get("extra", {}).get(ft, 0)
     a3 = arm_cv(B, nested, F, cfg, P & ~nc, (F,), n0)
     a1 = dict.fromkeys(KEYS, 0)
     a1.update(n=a2["n"], nb=a2["nb"], no=a2["no"], groups=a2["groups"], abst=FOLDS)
-    return ft, {"pick": list(cfg), "void": void, "impl_rows": P.bit_count(),
+    return ft, {"pick": list(cfg), "pick_b0": list(b0cfg), "pick_differs": list(cfg) != list(b0cfg), "void": void, "impl_rows": P.bit_count(),
                 "impl_groups": len({B.unit[i] for i in bits(P)}), "near_copies": nc.bit_count(),
                 "extra_bang_outside_related": (extra & ~B.related(F)).bit_count(),
                 "a3_impl_rows": (P & ~nc).bit_count(), "distance_bins_a2": distance_bins(B, a2["_hit"], P),

@@ -157,26 +157,34 @@ class KnockoutTest(Fixture):
         self.assertEqual((r["tp"], r["fpb"], r["fpo"], r["abst"]), (0, 0, 0, 5))
 
 
-class VoidPathTest(Fixture):
-    """CF item 4: a pick or an a5a count that differs from b0's published one VOIDs the run."""
+class PickAndVoidTest(Fixture):
+    """Errata rev 2: a2-a3 use the recomputed pick (a difference from b0's is descriptive); a5a/a5b use b0's pick and an
+    a5a count differing from b0's published one VOIDs the run (CF item 4)."""
 
-    def job(self, pick, outer):
+    def job(self, pick, outer, recomputed=None):
         IL._W.update(B=self.B, nested=self.nested, n0=self.n0, imasks=self.imasks)
-        orig = IL.cfgs_all
+        orig_c, orig_p = IL.cfgs_all, IL.p4_pick
         IL.cfgs_all = lambda nested: CFGS
+        if recomputed is not None:
+            IL.p4_pick = lambda B, nested, F, G=None, cfgs=None: recomputed
         try:
             return IL.family_job((TARGETS[0], pick, outer))[1]
         finally:
-            IL.cfgs_all = orig
+            IL.cfgs_all, IL.p4_pick = orig_c, orig_p
 
-    def test_void_on_wrong_pick_or_wrong_a5a(self):
+    def test_pick_difference_is_descriptive_and_a5a_mismatch_voids(self):
         F = self.F["syn-a"]
         right = list(IL.p4_pick(self.B, self.nested, F, cfgs=CFGS))
         outer = {k: IL.arm5a(self.B, self.nested, F, right)[k] for k in R.KEYS}
-        self.assertEqual(self.job(right, outer)["void"], [])
-        wrong = [c for c in CFGS if list(c) != right][0]
-        self.assertIn("pick differs from b0's published pick", self.job(list(wrong), outer)["void"])
-        self.assertIn("arm 5a does not reproduce b0's published outer numbers", self.job(right, dict(outer, tp=outer["tp"] + 1))["void"])
+        r = self.job(right, outer)
+        self.assertEqual((r["void"], r["pick_differs"]), ([], False))
+        other = [c for c in CFGS if list(c) != right][0]
+        r = self.job(right, outer, recomputed=other)
+        self.assertEqual((r["void"], r["pick_differs"], r["pick"], r["pick_b0"]), ([], True, list(other), right))
+        a2 = IL.arm_cv(self.B, self.nested, F, other, self.imasks[TARGETS[0]], (F,), self.n0)
+        self.assertEqual(r["a2"], IL.slim(a2))                         # a2 ran on the recomputed pick
+        self.assertIn("arm 5a does not reproduce b0's published outer numbers",
+                      self.job(right, dict(outer, tp=outer["tp"] + 1))["void"])
 
 
 class ReferenceTest(Fixture):
