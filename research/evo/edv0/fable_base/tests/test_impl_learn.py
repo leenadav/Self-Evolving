@@ -32,6 +32,9 @@ def synthetic_traffic(path, rnd):
     for i in range(10):
         rows.append({"hex": bytes(rnd.randrange(256) for _ in range(9)).hex(), "label": "other",
                      "source": "x id=oth/o-%d/base" % i, "transport": "udp"})
+    rows.append({"hex": "aa01000000000000", "label": "!unknown", "source": "x id=orphan/o/mut", "transport": "tcp"})
+    for i, r in enumerate(rows):
+        r["input_id"] = "syn-%03d" % i
     with open(path, "w") as f:
         for r in rows:
             f.write(json.dumps(r) + "\n")
@@ -99,9 +102,7 @@ class KnockoutTest(Fixture):
 
     def check(self, knock, P):
         seen = []
-        ko = 0
-        for lab in knock:
-            ko |= self.B.related(lab)
+        ko = IL.knock_mask(self.B, knock)
         F = knock[0]
 
         def spy(task, test):
@@ -124,6 +125,21 @@ class KnockoutTest(Fixture):
     def test_arm2(self):
         F = self.F["syn-a"]
         self.check((F,), self.imasks[TARGETS[0]])
+
+    def test_ledgered_extra_bang_rows_are_knocked_out_too(self):
+        orphan = self.rows[-1]["input_id"]
+        extra = IL.extra_bang_masks(self.B, self.traffic, {TARGETS[0]: [orphan], TARGETS[1]: []}, self.n0)
+        self.assertEqual(extra[TARGETS[0]].bit_count(), 1)
+        self.assertEqual(extra[TARGETS[0]] & self.B.related(self.F["syn-a"]), 0)
+        IL._W["extra"] = extra
+        try:
+            self.assertEqual(IL.knock_mask(self.B, (self.F["syn-a"],)), self.B.related(self.F["syn-a"]) | extra[TARGETS[0]])
+            self.check((self.F["syn-a"],), self.imasks[TARGETS[0]])
+        finally:
+            IL._W.pop("extra")
+        for bad in ({TARGETS[0]: ["syn-000"]}, {TARGETS[0]: ["nope"]}):          # a positive row, an unknown id
+            with self.assertRaises(SystemExit):
+                IL.extra_bang_masks(self.B, self.traffic, bad, self.n0)
 
     def test_arm4_trains_g_rows_as_f_with_both_out(self):
         F, G = self.F["syn-a"], self.F["syn-b"]
@@ -188,11 +204,11 @@ class StatsAndBarsTest(unittest.TestCase):
         self.assertAlmostEqual(IL.cp_lower(5, 10), 0.2224, places=4)
 
     @staticmethod
-    def fam(tp2, tp3, tp5b, tp5a=0, fpb2=0, fpo2=0, fpb5a=1, groups_hit=1):
+    def fam(tp2, tp3, tp5b, tp5a=0, fpb2=0, fpo2=0, fpb5a=1, fpb5b=1, groups_hit=1):
         def arm(tp, fpb=0, fpo=0, gh=0):
             return {"tp": tp, "fpb": fpb, "fpo": fpo, "cp_lower": 0.1 if gh else 0.0}
         return {"a2": arm(tp2, fpb2, fpo2, groups_hit if tp2 else 0), "a3": arm(tp3, fpb2, fpo2, groups_hit if tp3 else 0),
-                "a5b": arm(tp5b), "a5a": arm(tp5a, fpb5a)}
+                "a5b": arm(tp5b, fpb5b), "a5a": arm(tp5a, fpb5a)}
 
     def ctl(self, toks, tp=0):
         return {(f, g): {"tp": tp} for f in toks for g in toks if f != g}
@@ -213,6 +229,10 @@ class StatsAndBarsTest(unittest.TestCase):
         self.assertEqual(IL.bars(mixed, elig, ctl, shifts)[0], "effect not attributable")
         cost = {t: self.fam(6, 6, 10, fpb2=2) for t in toks}
         self.assertEqual(IL.bars(cost, elig, self.ctl(toks), shifts)[0], "effect at a precision cost")
+        small5b = {t: self.fam(6, 6, 10, fpb2=1, fpb5a=1, fpb5b=0) for t in toks}   # E2: allowance = min(a5a, a5b)
+        self.assertEqual(IL.bars(small5b, elig, self.ctl(toks), shifts)[0], "effect at a precision cost")
+        ok1 = {t: self.fam(6, 6, 10, fpb2=1, fpb5a=1, fpb5b=2) for t in toks}
+        self.assertTrue(IL.bars(ok1, elig, self.ctl(toks), shifts)[0].startswith("learned"))
         other = {t: self.fam(6, 6, 10, fpo2=1) for t in toks}
         self.assertEqual(IL.bars(other, elig, self.ctl(toks), shifts)[0], "effect at a precision cost")
         near = {t: self.fam(6, 1, 10) for t in toks}
@@ -237,10 +257,11 @@ class RefusalTest(unittest.TestCase):
     def test_ledger(self):
         impl = {R.SEL_DESIGN[0]: [1], R.SEL_DESIGN[1]: [1]}
         led = {"rule_sha256": "r", "impl_rows_sha256": "i", "extras": [], "control_shifts": [1],
+               "extra_bang": {R.SEL_DESIGN[0]: [], R.SEL_DESIGN[1]: []},
                "eligible": [{"token": R.SEL_DESIGN[0], "alias": "D1"}, {"token": R.SEL_DESIGN[1], "alias": "D2"}]}
         self.assertEqual(len(IL.check_ledger(led, "r", "i", impl)[0]), 2)
         bads = [dict(led, rule_sha256="x"), dict(led, impl_rows_sha256="x"), dict(led, control_shifts=[]),
-                {k: v for k, v in led.items() if k != "extras"},
+                {k: v for k, v in led.items() if k != "extras"}, dict(led, extra_bang={R.SEL_DESIGN[0]: []}),
                 dict(led, eligible=led["eligible"] + [{"token": R.SEL_FINAL[0], "alias": "D9"}]),
                 dict(led, eligible=led["eligible"] + [{"token": R.SEL_DESIGN[2], "alias": "D3"}])]
         for bad in bads:
@@ -252,10 +273,10 @@ class RefusalTest(unittest.TestCase):
             p = self.write(d, "t", "x\n")
             with self.assertRaises(SystemExit):
                 IL.main(["--fable-dev", FABLE_DEV, "--design-traffic", p, "--b0-result", p, "--impl-rows", p,
-                         "--ledger", p, "--rule", p, "--out", os.path.join(d, "out")])
+                         "--ledger", p, "--rule", p, "--errata", p, "--out", os.path.join(d, "out")])
             with self.assertRaises(SystemExit):
                 IL.main(["--fable-dev", FABLE_DEV, "--design-traffic", p, "--b0-result", p, "--impl-rows", p,
-                         "--ledger", p, "--rule", p, "--out", d])
+                         "--ledger", p, "--rule", p, "--errata", p, "--out", d])
 
 
 

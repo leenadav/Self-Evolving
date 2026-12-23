@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """IMPL-LEARN-1 driver (dev only, NOT COUNTED, SELECTED-ON): learn a knocked-out SEL-DESIGN family from implementation
-traffic only, per IMPL-LEARN-1 RULE rev 1.2 (edv0/phase2/nextsrc/runs/IMPL_LEARN1_RULE.md, body = draft ede05cbf).
+traffic only, per IMPL-LEARN-1 RULE rev 1.2 (edv0/phase2/nextsrc/runs/IMPL_LEARN1_RULE.md 84504394, SIGNED) read with
+IMPL_LEARN1_ERRATA.md rev 0 (a36403e3, E1-E7).
 
 Run by the key holder only: the implementation rows (NXS-1 rows, KH custody) are an input file that no builder lane opens.
 fable_b0.py and fable_dev/ are not changed: this file rebuilds fable-b0's P4 balanced learner (fable_dev 67d1ed8, conservative
@@ -14,7 +15,8 @@ Implementation rows are excluded from every prior (exclude=) and every inner tab
 Arms, per eligible F (ledger order = opaque index order), all at P4 balanced (RULE §5):
   a1   b0-absent: F removed from training entirely; F emits no rule, so F's TP and attributed FP are 0 by construction.
   a2   impl-trained: F's training positives = F's implementation rows only. F's rows of every label (B.related(F): F's
-       positives plus every '!' row sharing a NEAR+stem unit with them) are absent from training in every fold.
+       positives plus every '!' row sharing a NEAR+stem unit with them, plus the '!' rows the KH ledgers as attributed to
+       F by another field, errata E5) are absent from training and prior in every fold.
   a3   as a2 minus every F implementation row within byte Levenshtein <= 2 (edit distance < 3) of any row of related(F)
        (bytes only, no label; RULE §5.3 and O4). The removed count is the CF 6 near-copy count.
   a4   wrong-family control: pair (F, G), both F and G knocked out (related(F) | related(G) out of training and prior), G's
@@ -32,14 +34,19 @@ P4 pick: nested.run picks F's configuration from inner CV on the OTHER families 
 used. For a1-a3 and a5 the pick is recomputed and must equal b0's published pick (else VOID); for a4 it is recomputed with G
 also removed.
 
-Bars B1-B4 and the outcome string are computed as RULE §7 states, with the B1 denominator BAR_DENOMINATOR (a5b, in-sample)
-and the holdout-only descriptive line on a5a (out of fold). Output: counts per family alias only (no payload, no value).
+Bars B1-B4 and the outcome string are computed as RULE §7 states, with errata E2: B1 denominator = a5b TP (in-sample), the
+holdout-only descriptive line against a5a (out of fold), B2 allowance = the smaller of a5a's and a5b's pooled '!' FP.
+Output: counts per family alias only (no payload, no value).
 
-  python3 impl_learn.py --fable-dev DIR --design-traffic F --b0-result F --impl-rows F --ledger F --rule F --out NEW [--procs 4]
+  python3 impl_learn.py --fable-dev DIR --design-traffic F --b0-result F --impl-rows F --ledger F --rule F --errata F
+                        --out NEW [--procs 4]
+Seeds: harness.Bench.task's fold seed int(sha256("<token>:<k>")[:8], 16) for fold k (a1-a4, a5a); a5b uses k = 0. The pool is
+fork-based (state set before the fork); results do not depend on --procs.
 
 impl-rows: JSONL, one object per row {"family": <sha8 token>, "group": <str>, "transport": "tcp"|"udp", "hex": <payload>}.
 ledger: JSON {"rule_sha256", "impl_rows_sha256", "eligible": [{"token", "alias"}...], "extras": [{"token", "alias"}...],
-"control_shifts": [1..m-1]}; a missing or mismatching item = "not run: ledger incomplete".
+"control_shifts": [1..m-1], "extra_bang": {<token>: [<input_id of a '!' design row attributed to that family outside
+related(F)>...]} (errata E5; empty lists when none)}; a missing or mismatching item = "not run: ledger incomplete".
 """
 import argparse
 import hashlib
@@ -54,6 +61,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import lsk_run as R  # noqa: E402  (pins, sha, tree_sha, tok, check_fold, SEL_DESIGN)
 
+RULE_SHA = "8450439442f4819ecd81c47fcceac167fa3daf78ac49c306379d75470a951019"     # IMPL_LEARN1_RULE.md rev 1.2 SIGNED
+ERRATA_SHA = "a36403e3e63eb71150a924806675ba172261722d7cdf411b39cd8c8cb2178ae4"   # IMPL_LEARN1_ERRATA.md rev 0 (E1-E7)
 IMPL_PREFIX = "impl:"
 POINT = "balanced"
 MENU = "conservative"
@@ -62,7 +71,7 @@ BAR_DENOMINATOR = "a5b"          # RULE §7 B1: arm-5 TP over all of F's real po
 NEAR = 2                         # edit distance < 3 (RULE §5.3 / B4)
 BINS = ((0, 2), (3, 9), (10, None))
 KEYS = ("tp", "n", "groups_hit", "groups", "cp_lower", "fpb", "nb", "fpo", "no", "fpb_own", "abst")
-LEDGER_KEYS = ("rule_sha256", "impl_rows_sha256", "eligible", "extras", "control_shifts")
+LEDGER_KEYS = ("rule_sha256", "impl_rows_sha256", "eligible", "extras", "control_shifts", "extra_bang")
 _W = {}
 
 
@@ -104,7 +113,41 @@ def check_ledger(led, rule_sha, impl_sha, impl):
     shifts = list(led["control_shifts"])
     if m >= 2 and sorted(shifts) != list(range(1, m)):
         raise SystemExit("not run: ledger incomplete (control_shifts must be 1..m-1)")
+    eb = led["extra_bang"]
+    if not isinstance(eb, dict) or set(eb) != set(toks) or any(not isinstance(v, list) for v in eb.values()):
+        raise SystemExit("not run: ledger incomplete (extra_bang must list every ledgered family, empty lists allowed)")
     return elig, extras, shifts
+
+
+def extra_bang_masks(B, traffic, eb, n0):
+    """{token: mask} of the ledgered extra '!' rows (errata E5), by input_id in the design traffic (row i = line i).
+    Every listed id must be a '!' design row, else 'not run: ledger incomplete'."""
+    ids = {}
+    with open(traffic, encoding="utf-8") as f:
+        for line in f:
+            if line.strip():
+                ids[json.loads(line).get("input_id")] = len(ids)
+    if len(ids) != n0:
+        raise SystemExit("not run: ledger incomplete (design traffic input_ids are not unique)")
+    out = {}
+    for t, lst in eb.items():
+        m = 0
+        for x in lst:
+            i = ids.get(x)
+            if i is None or not B.bang >> i & 1:
+                raise SystemExit("not run: ledger incomplete (extra_bang id is not a '!' design row)")
+            m |= 1 << i
+        out[t] = m
+    return out
+
+
+def knock_mask(B, labels):
+    """related(lab) plus the ledgered extra '!' rows of lab, over the knocked-out labels."""
+    extra = _W.get("extra", {})
+    m = 0
+    for lab in labels:
+        m |= B.related(lab) | extra.get(R.tok(lab), 0)
+    return m
 
 
 # ---------------------------------------------------------------- universe
@@ -179,11 +222,8 @@ def inner_table(B, nested, fo, removed, skip, cfgs):
 def p4_pick(B, nested, F, G=None, cfgs=None):
     """P4 balanced pick for F (nested.run stage 1 at the base point) in the universe without F (and G), without impl rows."""
     cfgs = cfgs or cfgs_all(nested)
-    removed = B.related(F) | all_impl(B)
-    skip = {F}
-    if G is not None:
-        removed |= B.related(G)
-        skip.add(G)
+    skip = {F} if G is None else {F, G}
+    removed = knock_mask(B, tuple(skip)) | all_impl(B)
     mb, mo = next((b, o) for name, b, o in nested.BUDGETS if name == nested.BASE_POINT)
     assert nested.BASE_POINT == POINT
     cfg, _ = nested.pick(inner_table(B, nested, F, removed, skip, cfgs), cfgs, mb, mo)
@@ -211,9 +251,7 @@ def arm_cv(B, nested, F, cfg, P, knock, n0, spy=None):
     from fdata import FOLDS
     e, c, t, u = cfg
     E = nested.engine(e)
-    ko = 0
-    for lab in knock:
-        ko |= B.related(lab)
+    ko = knock_mask(B, knock)
     prior = E.prior(exclude=tuple(knock) + impl_labels(B), removed=ko | all_impl(B))
     learner = nested.make_learner(E, t, c, u)
     D = design_mask(n0)
@@ -330,7 +368,7 @@ def near_copies(B, F, P):
     """Mask of the rows of P within edit distance <= NEAR of any row of related(F) (bytes only)."""
     from core import bits
     from fdata import within
-    held = [B.U.msgs[i] for i in bits(B.related(F))]
+    held = [B.U.msgs[i] for i in bits(knock_mask(B, (F,)))]
     out = 0
     for i in bits(P):
         if any(within(B.U.msgs[i], h, NEAR) for h in held):
@@ -372,11 +410,13 @@ def family_job(args):
     a5b = arm5b(B, nested, F, cfg, n0)
     a2 = arm_cv(B, nested, F, cfg, P, (F,), n0)
     nc = near_copies(B, F, P)
+    extra = _W.get("extra", {}).get(ft, 0)
     a3 = arm_cv(B, nested, F, cfg, P & ~nc, (F,), n0)
     a1 = dict.fromkeys(KEYS, 0)
     a1.update(n=a2["n"], nb=a2["nb"], no=a2["no"], groups=a2["groups"], abst=FOLDS)
     return ft, {"pick": list(cfg), "void": void, "impl_rows": P.bit_count(),
                 "impl_groups": len({B.unit[i] for i in bits(P)}), "near_copies": nc.bit_count(),
+                "extra_bang_outside_related": (extra & ~B.related(F)).bit_count(),
                 "a3_impl_rows": (P & ~nc).bit_count(), "distance_bins_a2": distance_bins(B, a2["_hit"], P),
                 "a1": a1, "a2": slim(a2), "a3": slim(a3), "a5a": slim(a5a), "a5b": slim(a5b)}
 
@@ -414,9 +454,11 @@ def bars(fams, elig, ctl, shifts):
 
     def b2(arm):
         fpb = sum(fams[t][arm]["fpb"] for t in toks)
-        allow = sum(fams[t]["a5a"]["fpb"] for t in toks)
+        a5a = sum(fams[t]["a5a"]["fpb"] for t in toks)
+        a5b = sum(fams[t]["a5b"]["fpb"] for t in toks)
+        allow = min(a5a, a5b)                   # errata E2: the smaller of the two
         fpo = sum(fams[t][arm]["fpo"] for t in toks)
-        return fpb <= allow and fpo == 0, {"fpb": fpb, "fpb_allowance_a5a": allow, "fpo": fpo}
+        return fpb <= allow and fpo == 0, {"fpb": fpb, "fpb_allowance": allow, "fpb_a5a": a5a, "fpb_a5b": a5b, "fpo": fpo}
 
     pooled_ctl = {s: sum(ctl[(toks[i], toks[(i + s) % m])]["tp"] for i in range(m)) for s in shifts}
 
@@ -448,7 +490,7 @@ def bars(fams, elig, ctl, shifts):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for k in ("--fable-dev", "--design-traffic", "--b0-result", "--impl-rows", "--ledger", "--rule", "--out"):
+    for k in ("--fable-dev", "--design-traffic", "--b0-result", "--impl-rows", "--ledger", "--rule", "--errata", "--out"):
         ap.add_argument(k, required=True)
     ap.add_argument("--procs", type=int, default=min(4, os.cpu_count() or 1))
     a = ap.parse_args(argv)
@@ -460,6 +502,8 @@ def main(argv=None):
     if R.tree_sha(fable_dev) != R.FABLE_DEV_TREE_SHA or R.sha(os.path.join(fable_dev, "result.json")) != R.FABLE_DEV_RESULT_SHA:
         raise SystemExit("fable_dev is not the pinned learner: refused")
     rule_sha, impl_sha = R.sha(a.rule), R.sha(a.impl_rows)
+    if rule_sha != RULE_SHA or R.sha(a.errata) != ERRATA_SHA:
+        raise SystemExit("rule or errata is not the signed file: refused")
     impl = load_impl(a.impl_rows)
     with open(a.ledger, encoding="utf-8") as f:
         led = json.load(f)
@@ -468,7 +512,7 @@ def main(argv=None):
         b0 = json.load(f)[MENU]["result"]
     t0 = time.time()
     B, nested, n0, imasks = build_bench(fable_dev, a.design_traffic, impl)
-    _W.update(B=B, nested=nested, n0=n0, imasks=imasks)
+    _W.update(B=B, nested=nested, n0=n0, imasks=imasks, extra=extra_bang_masks(B, a.design_traffic, led["extra_bang"], n0))
     alias = dict(elig + extras)
     fjobs = [(t, b0["picks"][POINT][t], b0["outer"][POINT][t]) for t, _ in elig + extras]
     toks = [t for t, _ in elig]
@@ -493,7 +537,7 @@ def main(argv=None):
            "seconds": round(time.time() - t0),
            "pins": {"impl_learn_sha256": R.sha(os.path.abspath(__file__)), "lsk_run_sha256": R.sha(R.__file__),
                     "fable_dev_tree_sha256": R.FABLE_DEV_TREE_SHA, "design_traffic_sha256": R.DESIGN_SHA,
-                    "b0_result_sha256": R.B0_DESIGN_SHA, "rule_sha256": rule_sha, "impl_rows_sha256": impl_sha,
+                    "b0_result_sha256": R.B0_DESIGN_SHA, "rule_sha256": rule_sha, "errata_sha256": ERRATA_SHA, "impl_rows_sha256": impl_sha,
                     "ledger_sha256": R.sha(a.ledger), "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}}
     os.makedirs(a.out)
     p = os.path.join(a.out, "impl_learn.json")
