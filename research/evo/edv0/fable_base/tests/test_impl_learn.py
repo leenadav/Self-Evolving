@@ -157,6 +157,28 @@ class KnockoutTest(Fixture):
         self.assertEqual((r["tp"], r["fpb"], r["fpo"], r["abst"]), (0, 0, 0, 5))
 
 
+class VoidPathTest(Fixture):
+    """CF item 4: a pick or an a5a count that differs from b0's published one VOIDs the run."""
+
+    def job(self, pick, outer):
+        IL._W.update(B=self.B, nested=self.nested, n0=self.n0, imasks=self.imasks)
+        orig = IL.cfgs_all
+        IL.cfgs_all = lambda nested: CFGS
+        try:
+            return IL.family_job((TARGETS[0], pick, outer))[1]
+        finally:
+            IL.cfgs_all = orig
+
+    def test_void_on_wrong_pick_or_wrong_a5a(self):
+        F = self.F["syn-a"]
+        right = list(IL.p4_pick(self.B, self.nested, F, cfgs=CFGS))
+        outer = {k: IL.arm5a(self.B, self.nested, F, right)[k] for k in R.KEYS}
+        self.assertEqual(self.job(right, outer)["void"], [])
+        wrong = [c for c in CFGS if list(c) != right][0]
+        self.assertIn("pick differs from b0's published pick", self.job(list(wrong), outer)["void"])
+        self.assertIn("arm 5a does not reproduce b0's published outer numbers", self.job(right, dict(outer, tp=outer["tp"] + 1))["void"])
+
+
 class ReferenceTest(Fixture):
     def test_arm5a_equals_bench_cv(self):
         F = self.F["syn-b"]
@@ -233,6 +255,12 @@ class StatsAndBarsTest(unittest.TestCase):
         self.assertEqual(IL.bars(small5b, elig, self.ctl(toks), shifts)[0], "effect at a precision cost")
         ok1 = {t: self.fam(6, 6, 10, fpb2=1, fpb5a=1, fpb5b=2) for t in toks}
         self.assertTrue(IL.bars(ok1, elig, self.ctl(toks), shifts)[0].startswith("learned"))
+        # per-family min, summed (errata rev 1): pooled 5a = 5b = 3 but the per-family mins sum to 0
+        cross = {"x": self.fam(6, 6, 10, fpb5a=3, fpb5b=0), "y": self.fam(6, 6, 10, fpb5a=0, fpb5b=3),
+                 "z": self.fam(6, 6, 10, fpb2=1, fpb5a=0, fpb5b=0)}
+        out, det = IL.bars(cross, elig, self.ctl(toks), shifts)
+        self.assertEqual(det["bars"]["a2"]["B2"]["fpb_allowance"], 0)
+        self.assertEqual(out, "effect at a precision cost")
         other = {t: self.fam(6, 6, 10, fpo2=1) for t in toks}
         self.assertEqual(IL.bars(other, elig, self.ctl(toks), shifts)[0], "effect at a precision cost")
         near = {t: self.fam(6, 1, 10) for t in toks}

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """IMPL-LEARN-1 driver (dev only, NOT COUNTED, SELECTED-ON): learn a knocked-out SEL-DESIGN family from implementation
 traffic only, per IMPL-LEARN-1 RULE rev 1.2 (edv0/phase2/nextsrc/runs/IMPL_LEARN1_RULE.md 84504394, SIGNED) read with
-IMPL_LEARN1_ERRATA.md rev 0 (a36403e3, E1-E7).
+IMPL_LEARN1_ERRATA.md rev 1 (839c6f5c, E1-E7).
 
 Run by the key holder only: the implementation rows (NXS-1 rows, KH custody) are an input file that no builder lane opens.
 fable_b0.py and fable_dev/ are not changed: this file rebuilds fable-b0's P4 balanced learner (fable_dev 67d1ed8, conservative
@@ -35,7 +35,7 @@ used. For a1-a3 and a5 the pick is recomputed and must equal b0's published pick
 also removed.
 
 Bars B1-B4 and the outcome string are computed as RULE §7 states, with errata E2: B1 denominator = a5b TP (in-sample), the
-holdout-only descriptive line against a5a (out of fold), B2 allowance = the smaller of a5a's and a5b's pooled '!' FP.
+holdout-only descriptive line against a5a (out of fold), B2 allowance = per family min(a5a, a5b) '!' FP, summed.
 Output: counts per family alias only (no payload, no value).
 
   python3 impl_learn.py --fable-dev DIR --design-traffic F --b0-result F --impl-rows F --ledger F --rule F --errata F
@@ -62,7 +62,7 @@ sys.path.insert(0, HERE)
 import lsk_run as R  # noqa: E402  (pins, sha, tree_sha, tok, check_fold, SEL_DESIGN)
 
 RULE_SHA = "8450439442f4819ecd81c47fcceac167fa3daf78ac49c306379d75470a951019"     # IMPL_LEARN1_RULE.md rev 1.2 SIGNED
-ERRATA_SHA = "a36403e3e63eb71150a924806675ba172261722d7cdf411b39cd8c8cb2178ae4"   # IMPL_LEARN1_ERRATA.md rev 0 (E1-E7)
+ERRATA_SHA = "839c6f5c904feee09d7f82a2621750401cda3aebbd5674190ce46e4504b984c2"   # IMPL_LEARN1_ERRATA.md rev 1 (E1-E7)
 IMPL_PREFIX = "impl:"
 POINT = "balanced"
 MENU = "conservative"
@@ -456,7 +456,7 @@ def bars(fams, elig, ctl, shifts):
         fpb = sum(fams[t][arm]["fpb"] for t in toks)
         a5a = sum(fams[t]["a5a"]["fpb"] for t in toks)
         a5b = sum(fams[t]["a5b"]["fpb"] for t in toks)
-        allow = min(a5a, a5b)                   # errata E2: the smaller of the two
+        allow = sum(min(fams[t]["a5a"]["fpb"], fams[t]["a5b"]["fpb"]) for t in toks)   # errata rev 1 E2: per family
         fpo = sum(fams[t][arm]["fpo"] for t in toks)
         return fpb <= allow and fpo == 0, {"fpb": fpb, "fpb_allowance": allow, "fpb_a5a": a5a, "fpb_a5b": a5b, "fpo": fpo}
 
