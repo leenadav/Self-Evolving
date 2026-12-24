@@ -24,9 +24,10 @@ IRLS for 50 iterations, no class weights. Decision: per slot the option with the
 Inner leave-one-family-out for held-out F (RULE §4): removed_F = every row sharing a unit with related(F) or with F's
 ledgered extra '!' rows (--extra-bang); for every other design family g: g's P4 pick recomputed with removed_F out of every
 inner universe and prior (prior excludes F), g's 5 fold rules learned with removed_F out, and for every (slot, option)
-applied ALONE: y = 1 iff it newly accepts >= 1 of g's test-fold positives (single option, so the slot is the sole failing
-atom) and newly accepts 0 '!' rows and 0 other rows among ALL of g's design negatives (test and training folds, removed_F
-out). One policy per F, fit once and frozen; its coefficient sha and the RULE §4a prints are written to disk before any F
+applied ALONE: y = 1 iff it newly accepts >= 1 of g's test-fold positives and newly accepts 0 '!' rows and 0 other rows among ALL of g's design negatives (test and training folds, removed_F
+out). Credit (RULE rev 0.2.1 §4): only conjunct ci of slot (ci, ai) changes, so a newly accepted row is one that the
+unwidened rule rejects, whose conjunct ci has every other atom holding and fails only at the slot, and that the widened
+conjunct accepts: exactly the sole-failing-atom definition (tested literally). One policy per F, fit once and frozen; its coefficient sha and the RULE §4a prints are written to disk before any F
 row is scored.
 
 Arms (RULE §6): a1 b0 (must equal fable-b0's published outer numbers per family, else VOID); a2 b0 + policy; a3 ceiling
@@ -40,7 +41,8 @@ slot where it applies, else a uniform choice among the options that apply; seed 
          counts a1 vs a2 and a1 vs every control label-free (pooled a2 below 6: "NOT EXERCISED (policy)", nothing scored),
          then scores every arm and applies bars P1-P4. Per-family lines are omitted for D04, D13 and D14 (RULE §8).
 
-  python3 pre1_run.py count|run --fable-dev DIR --design-traffic F --b0-result F --rule RULE.md --extra-bang F --out NEW
+  python3 pre1_run.py count|run --fable-dev DIR --design-traffic F --b0-result F --rule RULE.md --errata ERRATA.md --extra-bang F
+         --out NEW
                                 [--count STEP0.json] [--procs 4]
 extra-bang: JSON {<token>: [<input_id of a '!' design row attributed to that family outside related(F)>, ...]} for all 15
 design tokens (empty lists allowed).
@@ -70,6 +72,7 @@ C_L2 = 1.0
 IRLS_ITERS = 50
 THRESHOLD = 0.5
 K = 20
+RULE_SHA = "c4a0a00a423640af5da71fc7eb688114997922da56bd164a05164f7baa281116"     # RULE rev 0.2.1, final (ERRATA)
 STEP0_MIN = 8
 POLICY_MIN = 6
 TP_BAR = 117
@@ -195,8 +198,23 @@ def accepted_size(a, opt, w):
     return max(1, len(s))
 
 
+def cons_bytes(cons):
+    """Byte offsets a kif consequent constrains when its key matches (ERRATA E3)."""
+    k = cons[0]
+    if k == "b":
+        return {cons[1]}
+    if k == "z":
+        return set(range(cons[1], cons[2]))
+    if k == "lf":
+        return set(range(cons[1], cons[1] + cons[2]))
+    if k == "sum":
+        return set(range(cons[1], cons[1] + cons[2]))
+    return set()
+
+
 def kif_key(conj, j):
-    return int(any(x[0] == "kif" and x[1][0] in ("kb", "kbit") and x[1][1] == j for x in conj))
+    """ERRATA E3: 1 when offset j is a consequent byte of a kif atom of the same conjunction (the key byte is not governed)."""
+    return int(any(x[0] == "kif" and j in cons_bytes(x[2]) for x in conj))
 
 
 def features(conj, ai, opt, pos):
@@ -455,9 +473,37 @@ def arms_job(args):
     return ft, out
 
 
+def control_draw(rng, rule, opts, elig, pos):
+    """One fold of one control draw: n = len(opts) eligible slots from the seeded stream, a2's option multiset spread over
+    them (an option a slot lacks is replaced by a uniform choice among its own). ERRATA E5: W3 covers j and j+1; a j+1
+    already drawn is replaced by the next slot of the stream, and one that is not drawn yet is skipped."""
+    n = len(opts)
+    stream = rng.sample(elig, len(elig))           # the seeded slot stream; the first n are the draw
+    pool = list(opts)
+    rng.shuffle(pool)
+    chosen, blocked = {}, set()
+    for ci, ai, ops in stream:
+        if len(chosen) >= n:
+            break
+        if (ci, ai) in blocked:
+            continue
+        o = next((x for x in pool if x in ops), None)
+        if o is not None:
+            pool.remove(o)
+        else:
+            o = rng.choice(ops)
+        chosen[(ci, ai)] = o
+        if o == "W3":                                 # ERRATA E5: W3 covers j and j+1; a drawn j+1 is replaced
+            partner = (ci, option_atom(rule[ci], ai, "W3", pos)[1])
+            blocked.add(partner)
+            chosen.pop(partner, None)
+    return chosen
+
+
 def control_masks(B, nested, fams, arms, picks, rule_sha):
-    """a4: K draws; one RNG per draw k, families in D order, folds in order."""
+    """a4: K draws; one RNG per draw k, families in D order, folds in order. Returns (masks, shortfall per draw)."""
     out = {k: {} for k in range(K)}
+    short = [0] * K
     rules = {ft: outer(B, nested, next(lab for lab in B.targets if R.tok(lab) == ft), picks[ft]) for ft in fams}
     for k in range(K):
         rng = random.Random(int(hashlib.sha256(("PRE-1|%s|%d" % (rule_sha, k)).encode()).hexdigest(), 16))
@@ -468,21 +514,12 @@ def control_masks(B, nested, fams, arms, picks, rule_sha):
                 if not rule or not n:
                     ms.append(B.U.rule_mask(rule, test) if rule else 0)
                     continue
-                drawn = rng.sample(elig, min(n, len(elig)))
-                pool = list(opts)
-                rng.shuffle(pool)
-                chosen = {}
-                for ci, ai, ops in drawn:
-                    o = next((x for x in pool if x in ops), None)
-                    if o is not None:
-                        pool.remove(o)
-                    else:
-                        o = rng.choice(ops)
-                    chosen[(ci, ai)] = o
+                chosen = control_draw(rng, rule, opts, elig, pos)
+                short[k] += n - len(chosen)
                 new, _ = apply(rule, chosen, pos)
                 ms.append(B.U.rule_mask(new, test))
             out[k][ft] = ms
-    return out
+    return out, short
 
 
 def score(B, ft, masks, tests):
@@ -583,7 +620,7 @@ def pmap(procs, f, jobs):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("mode", choices=("count", "run"))
-    for k in ("--fable-dev", "--design-traffic", "--b0-result", "--rule", "--extra-bang", "--out"):
+    for k in ("--fable-dev", "--design-traffic", "--b0-result", "--rule", "--errata", "--extra-bang", "--out"):
         ap.add_argument(k, required=True)
     ap.add_argument("--count")
     ap.add_argument("--procs", type=int, default=min(4, os.cpu_count() or 1))
@@ -596,7 +633,9 @@ def main(argv=None):
     if R.tree_sha(fable_dev) != R.FABLE_DEV_TREE_SHA:
         raise SystemExit("fable_dev is not the pinned learner: refused")
     me, rule_sha, extra_sha = R.sha(os.path.abspath(__file__)), R.sha(a.rule), R.sha(a.extra_bang)
-    pins = {"pre1_run_sha256": me, "rule_sha256": rule_sha, "extra_bang_sha256": extra_sha,
+    if rule_sha != RULE_SHA:
+        raise SystemExit("RULE is not the final rev 0.2.1 (c4a0a00a): refused")
+    pins = {"pre1_run_sha256": me, "rule_sha256": rule_sha, "errata_sha256": R.sha(a.errata), "extra_bang_sha256": extra_sha,
             "lsk_run_sha256": R.sha(R.__file__), "lsk_hook_sha256": R.sha(H.__file__), "design_traffic_sha256": R.DESIGN_SHA,
             "b0_result_sha256": R.B0_DESIGN_SHA, "fable_dev_tree_sha256": R.FABLE_DEV_TREE_SHA}
     if a.mode == "run":
@@ -630,7 +669,7 @@ def main(argv=None):
     pols = pmap(a.procs, policy_job, [(i, R.tok(B.targets[i])) for i in order])
     arms = pmap(a.procs, arms_job, [(i, R.tok(B.targets[i]), picks[R.tok(B.targets[i])], pols[R.tok(B.targets[i])]["policy"])
                                     for i in order])
-    ctl = control_masks(B, nested, toks, arms, picks, rule_sha)
+    ctl, ctl_short = control_masks(B, nested, toks, arms, picks, rule_sha)
     a2_rows = {ft: sum((x ^ y).bit_count() for x, y in zip(arms[ft]["a2"], arms[ft]["a1"])) for ft in toks}
     ctl_rows = [sum((x ^ y).bit_count() for ft in toks for x, y in zip(ctl[k][ft], arms[ft]["a1"])) for k in range(K)]
     widened = {ft: [len(o) for o in arms[ft]["a2_options"]] for ft in toks}
@@ -643,7 +682,8 @@ def main(argv=None):
                                           "g_picks_recomputed": {DIDS[g]: v for g, v in pols[ft]["g_picks"].items()},
                                           "rows_a1_vs_a2": a2_rows[ft]} for ft in toks}),
            "coef_sha256_all": {DIDS[ft]: pols[ft]["coef_sha256"] for ft in toks},
-           "pooled_rows_a1_vs_a2": sum(a2_rows.values()), "pooled_rows_a1_vs_controls": ctl_rows}
+           "pooled_rows_a1_vs_a2": sum(a2_rows.values()), "pooled_rows_a1_vs_controls": ctl_rows,
+           "control_slot_shortfall": ctl_short}
     _write(a.out, "pre1_policies.json", pre)
     if pre["pooled_rows_a1_vs_a2"] < POLICY_MIN:
         _write(a.out, "pre1_result.json", {"mode": "run", "pins": pins, "outcome": "NOT EXERCISED (policy)",

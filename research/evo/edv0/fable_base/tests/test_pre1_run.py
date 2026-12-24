@@ -97,13 +97,45 @@ class MenuTest(unittest.TestCase):
                          (1.0, 1.0, 2.0, 3.0, 2.0, 0.0))
         self.assertAlmostEqual(f["even_frac"], 2 / 3)
         self.assertAlmostEqual(f["log2_size"], 2.0)
-        kif = (("b", 1, frozenset({1, 4})), ("kif", ("kb", 1, 4), ("b", 3, frozenset({9}))))
-        self.assertEqual(dict(zip(P.FEATURES, P.features(kif, 0, "W1", self.POS)))["kif_key"], 1.0)
+        kif = (("b", 1, frozenset({1, 4})), ("kif", ("kb", 1, 4), ("b", 3, frozenset({9}))))   # slot is the key byte
+        self.assertEqual(dict(zip(P.FEATURES, P.features(kif, 0, "W1", self.POS)))["kif_key"], 0.0)
+        gov = (("b", 1, frozenset({1, 4})), ("kif", ("kb", 0, 0xAA), ("b", 1, frozenset({4}))))  # slot is a consequent byte
+        self.assertEqual(dict(zip(P.FEATURES, P.features(gov, 0, "W1", self.POS)))["kif_key"], 1.0)
+        self.assertEqual(P.cons_bytes(("z", 2, 5)), {2, 3, 4})
+        self.assertEqual(P.cons_bytes(("lset", frozenset({4}))), set())
 
     def test_ceiling_never_frees_and_3b_frees_be_slots(self):
         rule = [(("b", 1, frozenset({1, 4})), ("b", 2, frozenset({0x10, 0x11})), ("e", 0, frozenset({3, 6})))]
         self.assertEqual(P.ceiling(rule, self.POS), {(0, 0): "W3", (0, 1): "W2", (0, 2): "W2"})
         self.assertEqual(set(P.ceiling(rule, self.POS, free=True).values()), {"W4"})
+
+
+class ControlDrawTest(unittest.TestCase):
+    def test_w3_replaces_a_drawn_partner_and_keeps_the_count(self):
+        pos = MenuTest.POS
+        rule = [(("b", 1, frozenset({1, 4})), ("b", 2, frozenset({0x10, 0x11, 0x12})), ("e", 0, frozenset({3, 6})))]
+        elig = P.slots(rule, pos)
+        seen_w3 = 0
+        for seed in range(200):
+            ch = P.control_draw(random.Random(seed), rule, ["W3", "W1"], elig, pos)
+            if ch.get((0, 0)) == "W3":
+                seen_w3 += 1
+                self.assertNotIn((0, 1), ch)              # the partner byte is never a second widened slot
+                self.assertEqual(len(ch), 2)              # it was replaced by the e slot
+                self.assertIn((0, 2), ch)
+            else:
+                self.assertEqual(len(ch), 2)
+        self.assertGreater(seen_w3, 0)
+
+    def test_shortfall_when_no_slot_remains(self):
+        pos = MenuTest.POS
+        rule = [(("b", 1, frozenset({1, 4})), ("b", 2, frozenset({0x10, 0x11, 0x12})))]
+        elig = [(0, 0, ["W3"])] + [x for x in P.slots(rule, pos) if x[1] == 1]
+        for seed in range(50):
+            ch = P.control_draw(random.Random(seed), rule, ["W3", "W1"], elig, pos)
+            self.assertLessEqual(len(ch), 2)
+            if ch.get((0, 0)) == "W3":
+                self.assertEqual(len(ch), 1)              # one slot fewer; the caller prints the shortfall
 
 
 class ModelTest(unittest.TestCase):
@@ -201,6 +233,14 @@ class ExamplesAndJobTest(Fixture):
                 for o in ops:
                     new, _ = P.apply(rule, {(ci, ai): o}, pos)
                     rec = self.B.U.rule_mask(new, test & posm) & ~self.B.U.rule_mask(rule, test & posm)
+                    conj = rule[ci]
+                    partner = P.option_atom(conj, ai, o, pos)[1]
+                    slot_atoms = {ai} | ({partner} if partner is not None else set())
+                    others = [a for x, a in enumerate(conj) if x not in slot_atoms]
+                    for i in range(self.B.n):              # RULE rev 0.2.1 credit, literally
+                        if rec >> i & 1:
+                            self.assertTrue(self.B.U.conj_mask(others, 1 << i))
+                            self.assertFalse(self.B.U.conj_mask(conj, 1 << i))
                     fp = self.B.U.rule_mask(new, negs) & ~self.B.U.rule_mask(rule, negs)
                     self.assertEqual(y[n], int(bool(rec) and not fp))
                     n += 1
@@ -237,11 +277,12 @@ class ExamplesAndJobTest(Fixture):
         always = {"degenerate": True, "constant": 1}
         _, arms = P.arms_job((fi, ft, list(self.cfg), always))
         self.assertEqual(len(arms["a1"]), 5)
-        ctl = P.control_masks(self.B, self.nested, [ft], {ft: arms}, {ft: list(self.cfg)}, "r" * 64)
+        ctl, short = P.control_masks(self.B, self.nested, [ft], {ft: arms}, {ft: list(self.cfg)}, "r" * 64)
+        self.assertEqual(len(short), P.K)
         self.assertEqual(len(ctl), P.K)
         for k in range(P.K):                                  # same number of widened slots per fold as arm 2
             self.assertEqual(len(ctl[k][ft]), 5)
-        ctl2 = P.control_masks(self.B, self.nested, [ft], {ft: arms}, {ft: list(self.cfg)}, "r" * 64)
+        ctl2, _ = P.control_masks(self.B, self.nested, [ft], {ft: arms}, {ft: list(self.cfg)}, "r" * 64)
         self.assertEqual(ctl, ctl2)                           # seeded
         _, c = P.count_job((fi, ft, list(self.cfg)))
         self.assertEqual(set(c), {"a3", "a3b"})
@@ -277,10 +318,10 @@ class RefusalTest(unittest.TestCase):
                 f.write("x\n")
             with self.assertRaises(SystemExit):
                 P.main(["count", "--fable-dev", FABLE_DEV, "--design-traffic", p, "--b0-result", p, "--rule", p,
-                        "--extra-bang", p, "--out", d])
+                        "--errata", p, "--extra-bang", p, "--out", d])
             with self.assertRaises(SystemExit):
                 P.main(["count", "--fable-dev", FABLE_DEV, "--design-traffic", p, "--b0-result", p, "--rule", p,
-                        "--extra-bang", p, "--out", os.path.join(d, "o")])
+                        "--errata", p, "--extra-bang", p, "--out", os.path.join(d, "o")])
 
 
 if __name__ == "__main__":
