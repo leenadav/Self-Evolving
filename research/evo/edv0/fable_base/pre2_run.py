@@ -20,7 +20,7 @@ Step 0 re-runs under PRE-2's pins and must reproduce PRE-1's pooled a1-vs-a3 cou
 The label-only precheck (tuples with net > 0, per F and pooled) is printed in the 4a file before any F row is scored.
 Controls: as PRE-1 (pre1_run.control_draw, a2's slot count and option multiset), seeds sha256("PRE-2|" + RULE sha + "|" + k).
 
-  python3 pre2_run.py count|run --fable-dev DIR --design-traffic F --b0-result F --rule PRE2_RULE.md --errata ERRATA.md
+  python3 pre2_run.py count|run --fable-dev DIR --design-traffic F --b0-result F --rule PRE2_RULE.md --errata ERRATA.md --pre2-errata PRE2_ERRATA.md
          --extra-bang F --out NEW
          [--count STEP0.json] [--procs N]
 """
@@ -42,6 +42,7 @@ CAP = 3
 FP_WEIGHT = 2
 STEP0_EXPECT = 20          # PRE-1 step 0 (KH seq 216/217, pre1_step0.json d8c6040b)
 RULE_SHA = "f70eff495cb82b0965cc246790e0e8899831054327cd610f47d35ce3a2972836"   # PRE-2 RULE rev 0.2, signed
+PRE2_ERRATA_SHA = "9b02091ea5f6ae2286292f9b33822c7ddf7331129ff45caf1719f894a2c93fcf"   # PRE2_ERRATA rev 0 (P2-E1, P2-E2)
 OUTCOME7 = ("pre-trained widening (attempt 2, soft target) improves design recall at no precision cost "
             "(dev, selected-on)")
 LABELS = ["declared attempt 2 of 2, same bars",
@@ -102,7 +103,7 @@ def predict(m, x):
 
 
 def accepted_fraction(conj, ai, opt, pos):
-    """RULE §4.1 width: the option's accepted-set size in that slot over the size of the byte space it covers (256 per
+    """RULE §4.1 width (PRE2_ERRATA P2-E1): the option's accepted-set size in that slot over the size of the byte space it covers (256 per
     byte; W3 covers two bytes, so 65536). W4 (free) is 1.0, the widest."""
     w, _ = P.option_atom(conj, ai, opt, pos)
     a = conj[ai]
@@ -221,7 +222,8 @@ def step0_outcome(void, pooled_a3):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("mode", choices=("count", "run"))
-    for k in ("--fable-dev", "--design-traffic", "--b0-result", "--rule", "--errata", "--extra-bang", "--out"):
+    for k in ("--fable-dev", "--design-traffic", "--b0-result", "--rule", "--errata", "--pre2-errata", "--extra-bang",
+              "--out"):
         ap.add_argument(k, required=True)
     ap.add_argument("--count")
     ap.add_argument("--procs", type=int, default=min(4, os.cpu_count() or 1))
@@ -238,8 +240,11 @@ def main(argv=None):
         raise SystemExit("RULE is not the signed PRE-2 RULE: refused")
     if R.sha(a.errata) != P.ERRATA_SHA:
         raise SystemExit("ERRATA is not PRE-1 ERRATA rev 0 (25b5f7e0): refused")
+    if R.sha(a.pre2_errata) != PRE2_ERRATA_SHA:
+        raise SystemExit("PRE2_ERRATA is not rev 0 (9b02091e): refused")
     pins = {"pre2_run_sha256": R.sha(os.path.abspath(__file__)), "pre1_run_sha256": R.sha(P.__file__),
             "rule_sha256": rule_sha, "pre1_rule_sha256": P.RULE_SHA, "errata_sha256": P.ERRATA_SHA,
+            "pre2_errata_sha256": PRE2_ERRATA_SHA,
             "extra_bang_sha256": R.sha(a.extra_bang), "lsk_run_sha256": R.sha(R.__file__),
             "lsk_hook_sha256": R.sha(H.__file__), "design_traffic_sha256": R.DESIGN_SHA,
             "b0_result_sha256": R.B0_DESIGN_SHA, "fable_dev_tree_sha256": R.FABLE_DEV_TREE_SHA}

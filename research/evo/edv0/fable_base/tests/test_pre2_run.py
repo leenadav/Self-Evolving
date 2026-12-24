@@ -178,15 +178,16 @@ class OutcomeAndRefusalTest(unittest.TestCase):
             open(p, "w").close()
             with self.assertRaises(SystemExit):
                 Q.main(["count", "--fable-dev", T1.FABLE_DEV, "--design-traffic", p, "--b0-result", p, "--rule", p,
-                        "--errata", p, "--extra-bang", p, "--out", os.path.join(d, "o")])
+                        "--errata", p, "--pre2-errata", p, "--extra-bang", p, "--out", os.path.join(d, "o")])
             with self.assertRaises(SystemExit):
                 Q.main(["count", "--fable-dev", T1.FABLE_DEV, "--design-traffic", p, "--b0-result", p, "--rule", p,
-                        "--errata", p, "--extra-bang", p, "--out", d])                            # out exists
+                        "--errata", p, "--pre2-errata", p, "--extra-bang", p, "--out", d])                            # out exists
 
     def test_pre1_untouched(self):
         self.assertIs(Q.P, P)
         self.assertEqual(P.RULE_SHA[:8], "c4a0a00a")
         self.assertEqual(Q.RULE_SHA[:8], "f70eff49")
+        self.assertEqual(Q.PRE2_ERRATA_SHA[:8], "9b02091e")
 
 
 if __name__ == "__main__":
