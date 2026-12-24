@@ -186,6 +186,7 @@ class OutcomeAndRefusalTest(unittest.TestCase):
     def test_pre1_untouched(self):
         self.assertIs(Q.P, P)
         self.assertEqual(P.RULE_SHA[:8], "c4a0a00a")
+        self.assertEqual(Q.RULE_SHA[:8], "f70eff49")
 
 
 if __name__ == "__main__":

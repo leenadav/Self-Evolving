@@ -41,7 +41,7 @@ ALPHA = 1.0
 CAP = 3
 FP_WEIGHT = 2
 STEP0_EXPECT = 20          # PRE-1 step 0 (KH seq 216/217, pre1_step0.json d8c6040b)
-RULE_SHA = None            # set to the signed PRE-2 RULE sha before tier 2; None refuses every run
+RULE_SHA = "f70eff495cb82b0965cc246790e0e8899831054327cd610f47d35ce3a2972836"   # PRE-2 RULE rev 0.2, signed
 OUTCOME7 = ("pre-trained widening (attempt 2, soft target) improves design recall at no precision cost "
             "(dev, selected-on)")
 LABELS = ["declared attempt 2 of 2, same bars",
@@ -234,7 +234,7 @@ def main(argv=None):
     if R.tree_sha(fable_dev) != R.FABLE_DEV_TREE_SHA:
         raise SystemExit("fable_dev is not the pinned learner: refused")
     rule_sha = R.sha(a.rule)
-    if RULE_SHA is None or rule_sha != RULE_SHA:
+    if rule_sha != RULE_SHA:
         raise SystemExit("RULE is not the signed PRE-2 RULE: refused")
     if R.sha(a.errata) != P.ERRATA_SHA:
         raise SystemExit("ERRATA is not PRE-1 ERRATA rev 0 (25b5f7e0): refused")
