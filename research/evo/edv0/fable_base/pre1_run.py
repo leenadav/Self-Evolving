@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """PRE-1 driver (dev only, NOT COUNTED, SELECTED-ON design set): a value-widening policy pre-trained on the other design
-families, per PRE-1 RULE (edv0/phase2/pre1/RULE.md; its sha is given with --rule and pinned in every output).
+families, per PRE-1 RULE rev 0.2.1 (edv0/phase2/pre1/RULE.md, final, sha256 c4a0a00a423640af5da71fc7eb688114997922da56bd164a05164f7baa281116,
+refused otherwise) and ERRATA rev 0 (pre1/ERRATA.md, sha256 25b5f7e0e0b3aeb658764e8eef0142fb38e96d9243b1859fb5cb11999dd8906c,
+given with --errata; both shas are pinned in every output, and the RULE sha seeds the controls).
+Outcome order (RULE §8): VOID (arm 1 differs from published b0, checked in count mode and in run mode before any other
+outcome), then NOT EXERCISED / NOT EXERCISED (policy), then the bars.
 
 fable_b0.py and fable_dev/ are not changed (so fable_b0's output is byte-identical by construction): like lsk_run.py, this
 driver rebuilds fable-b0's outer fold rules (P4 balanced, conservative menu, fable_dev 67d1ed8) with fable_dev's own learner
@@ -416,13 +420,17 @@ def count_job(args):
     B, nested = _W["B"], _W["nested"]
     F = B.targets[fi]
     rows = {"a3": 0, "a3b": 0}
+    a1, tests = [], []
     for rule, pos, idx, test, train in outer(B, nested, F, pick):
+        tests.append(test)
+        a1.append(B.U.rule_mask(rule, test) if rule else 0)
         if not rule:
             continue
         b0 = B.U.rule_mask(rule, test)
         for arm, free in (("a3", False), ("a3b", True)):
             new, _ = apply(rule, ceiling(rule, pos, free), pos)
             rows[arm] += (B.U.rule_mask(new, test) ^ b0).bit_count()
+    rows["a1_score"] = score(B, ft, a1, tests)
     return ft, rows
 
 
@@ -496,7 +504,9 @@ def control_draw(rng, rule, opts, elig, pos):
         if o == "W3":                                 # ERRATA E5: W3 covers j and j+1; a drawn j+1 is replaced
             partner = (ci, option_atom(rule[ci], ai, "W3", pos)[1])
             blocked.add(partner)
-            chosen.pop(partner, None)
+            gone = chosen.pop(partner, None)
+            if gone is not None:
+                pool.append(gone)                     # its option goes back, so the multiset is kept
     return chosen
 
 
@@ -540,6 +550,26 @@ def score(B, ft, masks, tests):
     s["groups"] = len(units)
     s["groups_hit"] = sum(1 for rows in units.values() if all(hit >> i & 1 for i in rows))
     return s
+
+
+def b0_void(toks, a1_scores, b0):
+    """RULE §6/§8: the D ids whose arm 1 differs from fable-b0's published outer numbers (tp, n, fpb, fpo)."""
+    pub = b0["outer"][R.POINT]
+    return [DIDS[ft] for ft in toks if any(a1_scores[ft][k] != pub[ft][k] for k in ("tp", "n", "fpb", "fpo"))]
+
+
+def step0_outcome(void, pooled_a3):
+    """VOID is checked first (RULE §8 order), then the step-0 floor."""
+    if void:
+        return "VOID"
+    return "NOT EXERCISED" if pooled_a3 < STEP0_MIN else None
+
+
+def early_outcome(void, pooled_a2):
+    """Run mode, before any scoring of arms 2-4: VOID first, then the policy floor; None means go on to the bars."""
+    if void:
+        return "VOID"
+    return "NOT EXERCISED (policy)" if pooled_a2 < POLICY_MIN else None
 
 
 def bars(per, ctl_pooled, widened_fams):
@@ -658,11 +688,17 @@ def main(argv=None):
     os.makedirs(a.out)
     if a.mode == "count":
         res = pmap(a.procs, count_job, [(i, R.tok(B.targets[i]), picks[R.tok(B.targets[i])]) for i in order])
+        void = b0_void(toks, {ft: res[ft].pop("a1_score") for ft in toks}, b0)
         pooled = {arm: sum(r[arm] for r in res.values()) for arm in ("a3", "a3b")}
+        outcome = step0_outcome(void, pooled["a3"])
+        if outcome == "VOID":
+            _write(a.out, "pre1_step0.json", {"mode": "count", "step": 0, "pins": pins, "outcome": "VOID",
+                                              "a1_differs_from_b0": void, "seconds": round(time.time() - t0)})
+            return 0
         out = {"mode": "count", "step": 0, "pins": pins, "pooled_rows_a1_vs_a3": pooled["a3"],
-               "pooled_rows_a1_vs_a3b_descriptive": pooled["a3b"],
+               "pooled_rows_a1_vs_a3b_descriptive": pooled["a3b"], "a1_equals_b0": True,
                "families": public({DIDS[ft]: res[ft] for ft in toks}),
-               "outcome": "NOT EXERCISED" if pooled["a3"] < STEP0_MIN else None, "seconds": round(time.time() - t0),
+               "outcome": outcome, "seconds": round(time.time() - t0),
                "status": "DEV ONLY, NOT COUNTED, SELECTED-ON; label-free; STOP for the CF and the RT"}
         _write(a.out, "pre1_step0.json", out)
         return 0
@@ -685,12 +721,13 @@ def main(argv=None):
            "pooled_rows_a1_vs_a2": sum(a2_rows.values()), "pooled_rows_a1_vs_controls": ctl_rows,
            "control_slot_shortfall": ctl_short}
     _write(a.out, "pre1_policies.json", pre)
-    if pre["pooled_rows_a1_vs_a2"] < POLICY_MIN:
-        _write(a.out, "pre1_result.json", {"mode": "run", "pins": pins, "outcome": "NOT EXERCISED (policy)",
+    void = b0_void(toks, {ft: score(B, ft, arms[ft]["a1"], arms[ft]["tests"]) for ft in toks}, b0)
+    early = early_outcome(void, pre["pooled_rows_a1_vs_a2"])
+    if early is not None:
+        _write(a.out, "pre1_result.json", {"mode": "run", "pins": pins, "outcome": early, "a1_differs_from_b0": void,
                                              "seconds": round(time.time() - t0)})
         return 0
     per = {ft: {arm: score(B, ft, arms[ft][arm], arms[ft]["tests"]) for arm in ("a1", "a2", "a3", "a3b")} for ft in toks}
-    void = [DIDS[ft] for ft in toks if any(per[ft]["a1"][k] != b0["outer"][R.POINT][ft][k] for k in ("tp", "n", "fpb", "fpo"))]
     ctl_pooled = []
     for k in range(K):
         p = {"tp": 0, "fpb": 0, "fpo": 0}
@@ -700,10 +737,7 @@ def main(argv=None):
                 p[x] += s[x]
         ctl_pooled.append(p)
     fams_widened = sum(1 for ft in toks if any(widened[ft]))
-    if void:
-        outcome, det = "VOID", {"a1_differs_from_b0": void}
-    else:
-        outcome, det = bars(per, ctl_pooled, fams_widened)
+    outcome, det = bars(per, ctl_pooled, fams_widened)
     pooled = {arm: {x: sum(per[ft][arm][x] for ft in toks) for x in ("tp", "n", "fpb", "fpo", "groups_hit")}
               for arm in ("a1", "a2", "a3", "a3b")}
     _write(a.out, "pre1_result.json", {"mode": "run", "pins": pins, "outcome": outcome, "detail": det, "pooled": pooled,

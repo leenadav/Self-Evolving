@@ -285,7 +285,8 @@ class ExamplesAndJobTest(Fixture):
         ctl2, _ = P.control_masks(self.B, self.nested, [ft], {ft: arms}, {ft: list(self.cfg)}, "r" * 64)
         self.assertEqual(ctl, ctl2)                           # seeded
         _, c = P.count_job((fi, ft, list(self.cfg)))
-        self.assertEqual(set(c), {"a3", "a3b"})
+        self.assertEqual(set(c), {"a3", "a3b", "a1_score"})
+        self.assertEqual(c["a1_score"], P.score(self.B, ft, arms["a1"], arms["tests"]))
 
 
 class BarsTest(unittest.TestCase):
@@ -308,6 +309,24 @@ class BarsTest(unittest.TestCase):
         self.assertEqual(P.bars(self.per([0] * 9 + [4, 4], fpo2=1), ctl, 3)[0], "effect at a precision cost")
         bad = ctl[:-1] + [{"tp": 119, "fpb": 40, "fpo": 0}]                                   # more TP and more '!'
         self.assertEqual(P.bars(base, bad, 3)[0], "effect not attributable to the policy")
+
+
+class OutcomeOrderTest(unittest.TestCase):
+    def test_void_comes_first(self):
+        self.assertEqual(P.early_outcome(["D01"], 0), "VOID")                     # a1 differs and pooled count < 6
+        self.assertEqual(P.early_outcome([], P.POLICY_MIN - 1), "NOT EXERCISED (policy)")
+        self.assertIsNone(P.early_outcome([], P.POLICY_MIN))
+        self.assertEqual(P.step0_outcome(["D01"], 0), "VOID")
+        self.assertEqual(P.step0_outcome(["D01"], 100), "VOID")
+        self.assertEqual(P.step0_outcome([], P.STEP0_MIN - 1), "NOT EXERCISED")
+        self.assertIsNone(P.step0_outcome([], P.STEP0_MIN))
+
+    def test_b0_void_compares_tp_n_fpb_fpo(self):
+        ft = sorted(P.DIDS)[0]
+        pub = {"outer": {P.R.POINT: {ft: {"tp": 3, "n": 5, "fpb": 1, "fpo": 0}}}}
+        same = {ft: {"tp": 3, "n": 5, "fpb": 1, "fpo": 0, "groups": 2, "groups_hit": 1}}
+        self.assertEqual(P.b0_void([ft], same, pub), [])
+        self.assertEqual(P.b0_void([ft], {ft: dict(same[ft], fpb=2)}, pub), [P.DIDS[ft]])
 
 
 class RefusalTest(unittest.TestCase):
