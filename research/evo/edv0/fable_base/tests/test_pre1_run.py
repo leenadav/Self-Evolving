@@ -123,9 +123,28 @@ class ControlDrawTest(unittest.TestCase):
                 self.assertNotIn((0, 1), ch)              # the partner byte is never a second widened slot
                 self.assertEqual(len(ch), 2)              # it was replaced by the e slot
                 self.assertIn((0, 2), ch)
+                self.assertEqual(sorted(ch.values()), ["W1", "W3"])   # arm 2's option multiset is kept
             else:
                 self.assertEqual(len(ch), 2)
         self.assertGreater(seen_w3, 0)
+
+    def test_partner_drawn_first_then_replaced_returns_its_option(self):
+        pos = MenuTest.POS
+        rule = [(("b", 1, frozenset({1, 4})), ("b", 2, frozenset({0x10, 0x11, 0x12})), ("e", 0, frozenset({3, 6})))]
+        elig = P.slots(rule, pos)
+        hit = 0
+        for seed in range(500):
+            rng = random.Random(seed)
+            probe = random.Random(seed)
+            stream = probe.sample(elig, len(elig))
+            if [x[1] for x in stream[:2]] != [1, 0]:
+                continue
+            ch = P.control_draw(rng, rule, ["W1", "W3"], elig, pos)
+            if ch.get((0, 0)) == "W3":
+                hit += 1
+                self.assertEqual(ch, {(0, 0): "W3", (0, 2): ch[(0, 2)]})
+                self.assertEqual(sorted(ch.values()), ["W1", "W3"])   # j+1's W1 went back and landed on the e slot
+        self.assertGreater(hit, 0)
 
     def test_shortfall_when_no_slot_remains(self):
         pos = MenuTest.POS
@@ -167,7 +186,18 @@ class NoHeldOutRowsTest(Fixture):
 
     def test_inner_rules_and_pick_never_see_f(self):
         F, G = self.F["syn-a"], self.F["syn-b"]
-        rel = self.B.related(F)
+        orphan = max(i for i in range(self.B.n) if self.B.bang >> i & 1 and not self.B.related(F) >> i & 1
+                     and not self.B.related(G) >> i & 1)
+        P._W["extra"] = {R.tok(F): 1 << orphan}           # a ledgered extra '!' row of F, outside related(F)
+        rel = P.removed_for(self.B, F)                    # the full removed set: related(F) + extras, unit-closed
+        P._W.pop("extra")
+        self.assertTrue(rel >> orphan & 1)
+        self.assertNotEqual(rel, self.B.related(F))
+        for i in range(self.B.n):                         # unit closure
+            if rel >> i & 1:
+                for j in range(self.B.n):
+                    if self.B.unit[j] == self.B.unit[i]:
+                        self.assertTrue(rel >> j & 1)
         seen = {"task": 0, "cv": 0, "prior": 0}
         orig_task, orig_cv = self.B.task, self.B.cv
 
@@ -193,7 +223,7 @@ class NoHeldOutRowsTest(Fixture):
         self.B.task, self.B.cv = task, cv
         type(E).prior = prior
         try:
-            rem = P.removed_for(self.B, F)
+            rem = rel
             cfg = P.pick_without(self.B, self.nested, G, F, rem)
             rules = P.fold_rules(self.B, self.nested, G, cfg, rem, (F, G))
         finally:

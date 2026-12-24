@@ -2,7 +2,7 @@
 """PRE-1 driver (dev only, NOT COUNTED, SELECTED-ON design set): a value-widening policy pre-trained on the other design
 families, per PRE-1 RULE rev 0.2.1 (edv0/phase2/pre1/RULE.md, final, sha256 c4a0a00a423640af5da71fc7eb688114997922da56bd164a05164f7baa281116,
 refused otherwise) and ERRATA rev 0 (pre1/ERRATA.md, sha256 25b5f7e0e0b3aeb658764e8eef0142fb38e96d9243b1859fb5cb11999dd8906c,
-given with --errata; both shas are pinned in every output, and the RULE sha seeds the controls).
+given with --errata, refused otherwise; both shas are pinned in every output, and the RULE sha seeds the controls).
 Outcome order (RULE §8): VOID (arm 1 differs from published b0, checked in count mode and in run mode before any other
 outcome), then NOT EXERCISED / NOT EXERCISED (policy), then the bars.
 
@@ -77,6 +77,7 @@ IRLS_ITERS = 50
 THRESHOLD = 0.5
 K = 20
 RULE_SHA = "c4a0a00a423640af5da71fc7eb688114997922da56bd164a05164f7baa281116"     # RULE rev 0.2.1, final (ERRATA)
+ERRATA_SHA = "25b5f7e0e0b3aeb658764e8eef0142fb38e96d9243b1859fb5cb11999dd8906c"   # ERRATA rev 0
 STEP0_MIN = 8
 POLICY_MIN = 6
 TP_BAR = 117
@@ -665,7 +666,9 @@ def main(argv=None):
     me, rule_sha, extra_sha = R.sha(os.path.abspath(__file__)), R.sha(a.rule), R.sha(a.extra_bang)
     if rule_sha != RULE_SHA:
         raise SystemExit("RULE is not the final rev 0.2.1 (c4a0a00a): refused")
-    pins = {"pre1_run_sha256": me, "rule_sha256": rule_sha, "errata_sha256": R.sha(a.errata), "extra_bang_sha256": extra_sha,
+    if R.sha(a.errata) != ERRATA_SHA:
+        raise SystemExit("ERRATA is not rev 0 (25b5f7e0): refused")
+    pins = {"pre1_run_sha256": me, "rule_sha256": rule_sha, "errata_sha256": ERRATA_SHA, "extra_bang_sha256": extra_sha,
             "lsk_run_sha256": R.sha(R.__file__), "lsk_hook_sha256": R.sha(H.__file__), "design_traffic_sha256": R.DESIGN_SHA,
             "b0_result_sha256": R.B0_DESIGN_SHA, "fable_dev_tree_sha256": R.FABLE_DEV_TREE_SHA}
     if a.mode == "run":
