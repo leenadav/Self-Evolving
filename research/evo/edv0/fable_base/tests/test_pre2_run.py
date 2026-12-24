@@ -59,10 +59,20 @@ class DecideTest(unittest.TestCase):
     def tearDown(self):
         Q.predict = self.orig
 
+    def test_tie_order_is_accepted_width_then_table(self):
+        conj = (("b", 1, frozenset({1, 4})), ("b", 2, frozenset({0x10, 0x11, 0x12})))
+        keys = {o: Q.option_key(conj, 0, o, POS) for o in ("W1", "W2", "W3", "W4")}
+        self.assertEqual(keys["W1"][0], 4 / 256)                                  # {1..4}
+        self.assertEqual(keys["W2"][0], 4 / 256)                                  # {0, 1, 4, 5}: same width
+        self.assertEqual(keys["W3"][0], (0x0412 - 0x0110 + 1) / 65536)
+        self.assertEqual(keys["W4"][0], 1.0)
+        self.assertEqual(sorted(keys, key=keys.get), ["W3", "W1", "W2", "W4"])
+
     def test_positive_only_best_option_narrower_on_ties(self):
         Q.predict = model_by_option(None)
         rule = [(("b", 1, frozenset({1, 4})),)]
         self.assertEqual(Q.decide_net({"by_option": {"W1": 0.5, "W2": 0.5}}, rule, POS), {(0, 0): "W1"})
+        self.assertEqual(Q.decide_net({"by_option": {"W4": 0.5, "W2": 0.5}}, rule, POS), {(0, 0): "W2"})
         self.assertEqual(Q.decide_net({"by_option": {"W1": 0.2, "W2": 0.7}}, rule, POS), {(0, 0): "W2"})
         self.assertEqual(Q.decide_net({"by_option": {"W1": 0.0, "W2": -1.0, "W4": 0.0}}, rule, POS), {})   # > 0 only
 
@@ -103,6 +113,8 @@ class NetExamplesTest(T1.Fixture):
                     self.assertEqual(y[n], rec.bit_count() - 2 * fp.bit_count())
                     n += 1
         self.assertEqual((n, st["tuples"], st["net_positive"]), (len(y), len(y), sum(1 for v in y if v > 0)))
+        self.assertEqual(st["net_zero"] + st["net_negative"] + st["net_positive"], len(y))
+        self.assertEqual(st["R"] - 2 * st["B"] - 2 * st["O"], sum(y))
 
     def test_test_fold_rows_never_reach_features(self):
         F, G = self.F["syn-a"], self.F["syn-b"]
@@ -135,6 +147,8 @@ class NetExamplesTest(T1.Fixture):
         self.assertEqual(len(seen), 2)
         self.assertNotIn(F, seen)
         self.assertEqual(len(pol["g_picks"]), 2)
+        self.assertEqual(pol["net_positive"] + pol["net_zero"] + pol["net_negative"], pol["tuples"])
+        self.assertIn("fitted_net_positive", pol)
 
     def test_arms_and_controls(self):
         P._W.update(B=self.B, nested=self.nested)
@@ -164,10 +178,10 @@ class OutcomeAndRefusalTest(unittest.TestCase):
             open(p, "w").close()
             with self.assertRaises(SystemExit):
                 Q.main(["count", "--fable-dev", T1.FABLE_DEV, "--design-traffic", p, "--b0-result", p, "--rule", p,
-                        "--extra-bang", p, "--out", os.path.join(d, "o")])
+                        "--errata", p, "--extra-bang", p, "--out", os.path.join(d, "o")])
             with self.assertRaises(SystemExit):
                 Q.main(["count", "--fable-dev", T1.FABLE_DEV, "--design-traffic", p, "--b0-result", p, "--rule", p,
-                        "--extra-bang", p, "--out", d])                            # out exists
+                        "--errata", p, "--extra-bang", p, "--out", d])                            # out exists
 
     def test_pre1_untouched(self):
         self.assertIs(Q.P, P)

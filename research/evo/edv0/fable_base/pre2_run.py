@@ -11,14 +11,17 @@ Target (per g, slot, option, applied alone): net = (g's test-fold positives newl
 (training folds included, removed_F out). Only conjunct ci of the slot changes, so a newly accepted positive is exactly
 sole-failing-atom credit (PRE-1 RULE rev 0.2.1 definition).
 Model: ridge regression, alpha = 1 (intercept unpenalised), features standardised per fit.
-Decision: per slot, the option with the highest predicted net (ties go to the narrower option); slots with predicted
+Decision: per slot, the option with the highest predicted net (ties: smaller accepted fraction of the covered byte space,
+then table order W1-W5); slots with predicted
 net > 0 are ranked by predicted net (ties: fixed slot order) and at most CAP = 3 are widened per F per fold, counted after
 W3 consumes its partner (W3 is one slot; a slot whose byte a chosen W3 covers is skipped).
+PRE-1 RULE c4a0a00a and ERRATA 25b5f7e0 hold except for the target, model and decision; both are pinned in every output.
 Step 0 re-runs under PRE-2's pins and must reproduce PRE-1's pooled a1-vs-a3 count (20); otherwise VOID.
 The label-only precheck (tuples with net > 0, per F and pooled) is printed in the 4a file before any F row is scored.
 Controls: as PRE-1 (pre1_run.control_draw, a2's slot count and option multiset), seeds sha256("PRE-2|" + RULE sha + "|" + k).
 
-  python3 pre2_run.py count|run --fable-dev DIR --design-traffic F --b0-result F --rule RULE.md --extra-bang F --out NEW
+  python3 pre2_run.py count|run --fable-dev DIR --design-traffic F --b0-result F --rule PRE2_RULE.md --errata ERRATA.md
+         --extra-bang F --out NEW
          [--count STEP0.json] [--procs N]
 """
 import argparse
@@ -39,6 +42,11 @@ CAP = 3
 FP_WEIGHT = 2
 STEP0_EXPECT = 20          # PRE-1 step 0 (KH seq 216/217, pre1_step0.json d8c6040b)
 RULE_SHA = None            # set to the signed PRE-2 RULE sha before tier 2; None refuses every run
+OUTCOME7 = ("pre-trained widening (attempt 2, soft target) improves design recall at no precision cost "
+            "(dev, selected-on)")
+LABELS = ["declared attempt 2 of 2, same bars",
+          "two attempts (PRE-1 and PRE-2) at the same bar; the chance line 1/21 is per attempt and is not adjusted",
+          "attempt 2: target and decision re-specified after PRE-1's target-sparsity finding (seen data, no TP/FP read)"]
 
 
 def net_examples(B, g, rules, removed):
@@ -46,7 +54,7 @@ def net_examples(B, g, rules, removed):
     posm = B.label_mask[g]
     negs = B.U.all & ~removed & ~posm
     X, y = [], []
-    st = {"tuples": 0, "net_positive": 0}
+    st = {"tuples": 0, "net_positive": 0, "net_zero": 0, "net_negative": 0, "R": 0, "B": 0, "O": 0}
     for rule, pos, idx, test, train in rules:
         if not rule:
             continue
@@ -59,11 +67,15 @@ def net_examples(B, g, rules, removed):
                 new, _ = P.apply(rule, {(ci, ai): o}, pos)
                 rec = (B.U.rule_mask(new, test & posm) & ~base_t).bit_count()
                 fp = B.U.rule_mask(new, negs) & ~base_n
-                net = rec - FP_WEIGHT * (fp & B.bang).bit_count() - FP_WEIGHT * (fp & ~B.bang).bit_count()
+                nb, no = (fp & B.bang).bit_count(), (fp & ~B.bang).bit_count()
+                net = rec - FP_WEIGHT * nb - FP_WEIGHT * no
                 X.append(P.features(rule[ci], ai, o, pos))
                 y.append(net)
                 st["tuples"] += 1
-                st["net_positive"] += int(net > 0)
+                st["net_positive" if net > 0 else ("net_zero" if net == 0 else "net_negative")] += 1
+                st["R"] += rec
+                st["B"] += nb
+                st["O"] += no
     return X, y, st
 
 
@@ -89,13 +101,26 @@ def predict(m, x):
     return m["coef"][0] + sum(c * (v - mu) / s for c, v, mu, s in zip(m["coef"][1:], x, m["mu"], m["sd"]))
 
 
+def accepted_fraction(conj, ai, opt, pos):
+    """RULE §4.1 width: the option's accepted-set size in that slot over the size of the byte space it covers (256 per
+    byte; W3 covers two bytes, so 65536). W4 (free) is 1.0, the widest."""
+    w, _ = P.option_atom(conj, ai, opt, pos)
+    a = conj[ai]
+    return P.accepted_size(a, opt, w if w is not None else a) / (65536.0 if opt == "W3" else 256.0)
+
+
+def option_key(conj, ai, opt, pos):
+    """Tie order: narrow to wide by accepted fraction, then table order W1, W2, W3, W4, W5."""
+    return (accepted_fraction(conj, ai, opt, pos), P.OPTIONS.index(opt))
+
+
 def decide_net(m, rule, pos):
-    """{(ci, ai): option}: best option per slot by predicted net (narrower on ties), predicted net > 0, top CAP by
+    """{(ci, ai): option}: best option per slot by predicted net (option_key order on ties), predicted net > 0, top CAP by
     predicted net (fixed slot order on ties), W3 counted as one slot and its partner byte skipped."""
     cand = []
     for order, (ci, ai, ops) in enumerate(P.slots(rule, pos)):
         best = None
-        for o in ops:                                  # OPTIONS order = narrow to wide, so ">" keeps the narrower on ties
+        for o in sorted(ops, key=lambda o_: option_key(rule[ci], ai, o_, pos)):   # narrow first: ">" keeps it on ties
             v = predict(m, P.features(rule[ci], ai, o, pos))
             if best is None or v > best[0]:
                 best = (v, o)
@@ -122,7 +147,8 @@ def policy_job(args):
     B, nested = P._W["B"], P._W["nested"]
     F = B.targets[fi]
     removed = P.removed_for(B, F)
-    X, y, picks, npos = [], [], {}, 0
+    X, y, picks = [], [], {}
+    tot = {k: 0 for k in ("net_positive", "net_zero", "net_negative", "R", "B", "O")}
     for g in B.targets:
         if g == F:
             continue
@@ -135,10 +161,12 @@ def policy_job(args):
         x, yy, st = net_examples(B, g, rules, removed)
         X += x
         y += yy
-        npos += st["net_positive"]
+        for k in tot:
+            tot[k] += st[k]
     m = fit_ridge(X, y)
-    return ft, {"policy": m, "coef_sha256": P.coef_sha(m), "tuples": len(y), "net_positive": npos,
-                "net_sum": sum(y), "g_picks": picks}
+    fitted_pos = sum(1 for x in X if predict(m, x) > 0)
+    return ft, dict(tot, policy=m, coef_sha256=P.coef_sha(m), tuples=len(y), net_sum=sum(y),
+                    fitted_net_positive=fitted_pos, g_picks=picks)
 
 
 def arms_job(args):
@@ -193,7 +221,7 @@ def step0_outcome(void, pooled_a3):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("mode", choices=("count", "run"))
-    for k in ("--fable-dev", "--design-traffic", "--b0-result", "--rule", "--extra-bang", "--out"):
+    for k in ("--fable-dev", "--design-traffic", "--b0-result", "--rule", "--errata", "--extra-bang", "--out"):
         ap.add_argument(k, required=True)
     ap.add_argument("--count")
     ap.add_argument("--procs", type=int, default=min(4, os.cpu_count() or 1))
@@ -208,8 +236,11 @@ def main(argv=None):
     rule_sha = R.sha(a.rule)
     if RULE_SHA is None or rule_sha != RULE_SHA:
         raise SystemExit("RULE is not the signed PRE-2 RULE: refused")
+    if R.sha(a.errata) != P.ERRATA_SHA:
+        raise SystemExit("ERRATA is not PRE-1 ERRATA rev 0 (25b5f7e0): refused")
     pins = {"pre2_run_sha256": R.sha(os.path.abspath(__file__)), "pre1_run_sha256": R.sha(P.__file__),
-            "rule_sha256": rule_sha, "extra_bang_sha256": R.sha(a.extra_bang), "lsk_run_sha256": R.sha(R.__file__),
+            "rule_sha256": rule_sha, "pre1_rule_sha256": P.RULE_SHA, "errata_sha256": P.ERRATA_SHA,
+            "extra_bang_sha256": R.sha(a.extra_bang), "lsk_run_sha256": R.sha(R.__file__),
             "lsk_hook_sha256": R.sha(H.__file__), "design_traffic_sha256": R.DESIGN_SHA,
             "b0_result_sha256": R.B0_DESIGN_SHA, "fable_dev_tree_sha256": R.FABLE_DEV_TREE_SHA}
     if a.mode == "run":
@@ -252,12 +283,18 @@ def main(argv=None):
     ctl_rows = [sum((x ^ y).bit_count() for ft in toks for x, y in zip(ctl[k][ft], arms[ft]["a1"])) for k in range(P.K)]
     widened = {ft: [len(o) for o in arms[ft]["a2_options"]] for ft in toks}
     pre = {"mode": "run", "part": "RULE 4a, written before any F row is scored", "pins": pins,
-           "families": P.public({D[ft]: {"tuples": pols[ft]["tuples"], "net_positive_tuples": pols[ft]["net_positive"],
-                                         "net_sum": pols[ft]["net_sum"], "coef_sha256": pols[ft]["coef_sha256"],
+           "families": P.public({D[ft]: {"tuples": pols[ft]["tuples"], "net_positive": pols[ft]["net_positive"],
+                                         "net_zero": pols[ft]["net_zero"], "net_negative": pols[ft]["net_negative"],
+                                         "R_sum": pols[ft]["R"], "B_sum": pols[ft]["B"], "O_sum": pols[ft]["O"],
+                                         "net_sum": pols[ft]["net_sum"],
+                                         "fitted_net_positive_in_sample": pols[ft]["fitted_net_positive"],
+                                         "coef_sha256": pols[ft]["coef_sha256"],
                                          "widened_per_fold": widened[ft], "options_per_fold": arms[ft]["a2_options"],
                                          "g_picks_recomputed": {D[g]: v for g, v in pols[ft]["g_picks"].items()},
                                          "rows_a1_vs_a2": a2_rows[ft]} for ft in toks}),
-           "net_positive_tuples_pooled": sum(pols[ft]["net_positive"] for ft in toks),
+           "pooled": {k: sum(pols[ft][kk] for ft in toks) for k, kk in
+                      (("net_positive", "net_positive"), ("net_zero", "net_zero"), ("net_negative", "net_negative"),
+                       ("R_sum", "R"), ("B_sum", "B"), ("O_sum", "O"), ("tuples", "tuples"))},
            "coef_sha256_all": {D[ft]: pols[ft]["coef_sha256"] for ft in toks},
            "pooled_rows_a1_vs_a2": sum(a2_rows.values()), "pooled_rows_a1_vs_controls": ctl_rows,
            "control_slot_shortfall": ctl_short}
@@ -279,12 +316,13 @@ def main(argv=None):
                 p[x] += s[x]
         ctl_pooled.append(p)
     outcome, det = P.bars(per, ctl_pooled, sum(1 for ft in toks if any(widened[ft])))
+    outcome = OUTCOME7 if outcome.startswith("pre-trained widening improves") else outcome
     pooled = {arm: {x: sum(per[ft][arm][x] for ft in toks) for x in ("tp", "n", "fpb", "fpo", "groups_hit")}
               for arm in ("a1", "a2", "a3", "a3b")}
     P._write(a.out, "pre2_result.json", {"mode": "run", "pins": pins, "outcome": outcome, "detail": det,
                                           "pooled": pooled, "families": P.public({D[ft]: per[ft] for ft in toks}),
                                           "controls_pooled": ctl_pooled, "seconds": round(time.time() - t0),
-                                          "status": "DEV ONLY, NOT COUNTED, SELECTED-ON"})
+                                          "status": "DEV ONLY, NOT COUNTED, SELECTED-ON", "labels": LABELS})
     return 0
 
 
