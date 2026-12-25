@@ -67,7 +67,7 @@ class ClassTest(unittest.TestCase):
 
     def test_untested_relations_are_not_fitted(self):
         rows = [[0xAA, 4, 1], [0xAA, 4, 1]]                                     # identical rows
-        for c in H.CLASSES:
+        for c in H.FITTED:
             self.assertEqual(H.FITTERS[c]([bytes(r) for r in rows], [0, 1], [1, 1]), [], c)
         rows = [[0xAA, 4, 1], [0xAA, 5, 2]]
         self.assertEqual(H.FITTERS["f_copy"]([bytes(r) for r in rows], [0, 0], [1, 1]), [])   # one unit
@@ -79,21 +79,52 @@ class ClassTest(unittest.TestCase):
         self.assertFalse(any(r(bytes([0xAA, 3, 5]), 1) for r in lk))
 
 
+class TlvLenTest(unittest.TestCase):
+    def test_tlvL_slot_is_open_when_the_payload_tiles(self):
+        a = ("tlvL", ("g",), (0,), frozenset({2}))
+        calls = []
+
+        def holds(x, m, tr):
+            calls.append(x)
+            return x[0] == "tlv"
+        rule = [(a,)]
+        sc, lk = H.slot_classes(rule, 0, 0, 0, b"\x01\x02", None, [[]], {}, holds)
+        self.assertEqual((sc, lk), ({"b2_tlvlen"}, False))
+        self.assertEqual(calls, [("tlv", ("g",))])
+        fv, fo = H.row_slots((a, ("lmin", 9)), b"\x01", None, lambda x, m, tr: False)
+        self.assertEqual((fv, fo), ([0], [1]))
+
+
 class CensusTest(T1.Fixture):
     def test_family_census_and_summary(self):
         from core import holds
         H.P._W.update(B=self.B, nested=self.nested)
         F = self.F["syn-a"]
-        recs = H.family_census(self.B, self.nested, F, list(self.cfg), holds)
+        recs, units = H.family_census(self.B, self.nested, F, list(self.cfg), holds)
         for r in recs:
             self.assertIn(r["kind"], ("pos", "bang", "other"))
             self.assertTrue(r["reach"] <= set(H.CLASSES))
+        npos = sum(len(v) for v in units.values())
+        self.assertEqual(npos, bin(self.B.label_mask[F]).count("1"))           # every positive appears once, in its fold
         tok = H.R.tok(F)
-        s = H.summarise({tok: recs}, {tok: "D01"})
-        self.assertEqual(set(s), set(H.CLASSES) | {"any", "lookup_only"} |
-                         {"%s+%s" % p for p in __import__("itertools").combinations(H.CLASSES, 2)})
+        per = {tok: (recs, units)}
+        lf = H.label_free(per)
+        self.assertEqual(set(lf), set(H.names()))
+        s = H.summarise(per, {tok: "D01"}, H.names())
         for v in s.values():
             self.assertEqual(v["dropped"], v["tp_rows"] < 8 or v["bang_rows"] > v["tp_rows"])
+            self.assertLessEqual(v["tp_rows_without_top_family"], v["tp_rows"])
+
+    def test_e4_groups_and_hit(self):
+        r_hit = {"kind": "pos", "unit": "u", "reach": {"a_count"}, "pairs": set(), "lookup": False, "closest": "value_only",
+                 "mixed_value": set()}
+        r_miss = dict(r_hit, reach=set())
+        per = {"t": ([r_hit, r_miss], {"u": [True, r_hit, r_miss], "v": [True, r_hit]})}
+        s = H.summarise(per, {"t": "D01"}, ["a_count"])["a_count"]
+        self.assertEqual((s["tp_rows"], s["tp_groups_e4"]), (1, 1))             # u has a missed row left; v recovered
+        self.assertEqual(s["families"], {"D01": 1})
+        per2 = {"t": ([r_hit], {"u": [r_hit]})}
+        self.assertEqual(H.summarise(per2, {"t": "D13"}, ["a_count"])["a_count"]["families"], {"D04+D13+D14": 1})
 
     def test_training_rows_only(self):
         """fit_slot sees only the training rows it is given (never a test-fold row)."""
