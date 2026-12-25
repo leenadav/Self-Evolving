@@ -31,7 +31,7 @@ import pre1_run as P  # noqa: E402  (pins, setup, outer fold rules, b0 check; un
 R = P.R
 CLASSES = ("a_count", "b_length", "b2_tlvlen", "c_checksum", "d_bitsplit", "e_fd", "f_copy")
 FITTED = ("a_count", "b_length", "c_checksum", "d_bitsplit", "e_fd", "f_copy")   # classes fitted on value slots
-RULE_SHA = "3a2d229d51d1cadb6faa274d893aafaf7cd8975101b49f824b5fed6721f0b60f"   # HEADROOM2_RULE rev 0.1
+RULE_SHA = "f7addcefa940257254a9e9a79af832dbdbb890c1755f94fecdf4bd8c0e3e085e"   # HEADROOM2_RULE rev 0.2
 FLOOR = 8                  # label-free floor (RT-21 H6; PRE-1's 8)
 VALUE = ("b", "e", "bm")
 ABS = tuple(("a", i) for i in range(64))
@@ -364,8 +364,11 @@ FITTERS = {"a_count": fit_count, "b_length": fit_length, "c_checksum": fit_check
 
 # ---------------------------------------------------------------- census
 
+VARIANTS = ("real", "strict", "control")   # CF tier-1: tier 2 (T >= 4 rows, >= 3 units) and the derangement control
+
+
 def fit_slot(T, a, which=FITTED):
-    """{class: [relations]} for value atom a on training rows T = [(unit, msg)]."""
+    """({class: [relations]}, lookup relations, strict?) for value atom a on training rows T = [(unit, msg)]."""
     rows, units, t_of = [], [], []
     for u, m in T:
         t = tindex(a, m)
@@ -374,9 +377,31 @@ def fit_slot(T, a, which=FITTED):
             units.append(u)
             t_of.append(t)
     if len(rows) < 2:
-        return {c: [] for c in which}, []
+        return {c: [] for c in which}, [], False
     rel = {c: FITTERS[c](rows, units, t_of) for c in which}
-    return rel, fit_lookup(rows, units, t_of)
+    return rel, fit_lookup(rows, units, t_of), len(rows) >= 4 and len(set(units)) >= 3
+
+
+def control_rows(T, a):
+    """CF control: T with each row's target byte replaced by the same slot's byte of its deranged partner (a training
+    positive of the same family and fold); rows whose partner lacks the byte are dropped."""
+    out = []
+    for u, m, pm in T:
+        t, tp = tindex(a, m), tindex(a, pm)
+        if t is None or tp is None:
+            continue
+        out.append((u, m[:t] + bytes([pm[tp]]) + m[t + 1:]))
+    return out
+
+
+def derangement(n, seed):
+    import random
+    order = list(range(n))
+    random.Random(seed).shuffle(order)
+    part = [0] * n
+    for i in range(n):
+        part[order[i]] = order[(i + 1) % n]
+    return part
 
 
 def row_slots(conj, m, tr, holds):
@@ -388,24 +413,30 @@ def row_slots(conj, m, tr, holds):
     return fv, fo
 
 
-def slot_classes(rule, k, ci, ai, msg, tr, Tc, cache, holds):
-    """Classes under which failing slot (ci, ai) is reachable on msg. tlvL (TLV-LEN-OPEN, RULE 3b2): reachable when the
-    payload tiles under the atom's grammars (always true when tlvL fails, since tlvL is vacuous otherwise)."""
+def slot_classes(rule, k, ci, ai, msg, tr, Tc, Tctl, cache, holds):
+    """{variant: classes under which failing slot (ci, ai) is reachable on msg}, lookup?. tlvL (TLV-LEN-OPEN, RULE 3b2):
+    reachable when the payload tiles under the atom's grammars (always, since tlvL is vacuous otherwise); it fits nothing,
+    so it is the same in the strict tier and absent from the control."""
     a = rule[ci][ai]
     if a[0] == "tlvL":
-        return ({"b2_tlvlen"} if holds(("tlv", a[1]), msg, tr) else set()), False
+        sc = {"b2_tlvlen"} if holds(("tlv", a[1]), msg, tr) else set()
+        return {"real": sc, "strict": sc, "control": set()}, False
     key = (k, ci, ai)
     if key not in cache:
-        cache[key] = fit_slot(Tc[ci], a)
-    rels, lk = cache[key]
+        cache[key] = (fit_slot(Tc[ci], a), fit_slot(control_rows(Tctl[ci], a), a))
+    (rels, lk, strict), (crels, _, _) = cache[key]
     t = tindex(a, msg)
     if t is None:
-        return set(), False
-    return {c for c in FITTED if any(r(msg, t) for r in rels[c])}, any(r(msg, t) for r in lk)
+        return {v: set() for v in VARIANTS}, False
+    real = {c for c in FITTED if any(r(msg, t) for r in rels[c])}
+    ctl = {c for c in FITTED if any(r(msg, t) for r in crels[c])}
+    return {"real": real, "strict": real if strict else set(), "control": ctl}, any(r(msg, t) for r in lk)
 
 
-def family_census(B, nested, F, pick, holds):
-    """Per family: (records of rejected test-fold rows, {unit: [accepted?] for every test-fold positive row})."""
+def family_census(B, nested, F, pick, holds, rule_sha=None):
+    """Per family: (records of rejected test-fold rows, {unit: [True | record] per test-fold positive row}, fitted-slot
+    tallies {class: (F, fold, conj, slot) triples with >= 1 fitted relation})."""
+    import hashlib
     from core import bits
     recs, units = [], collections.defaultdict(list)
     cache = {}
@@ -418,11 +449,16 @@ def family_census(B, nested, F, pick, holds):
             for i in bits(test & posm):
                 units[B.unit[i]].append(False)
             continue
+        seed = int(hashlib.sha256(("HEADROOM-2|%s|%s|%d" % (rule_sha or RULE_SHA, R.tok(F), k)).encode()).hexdigest(), 16)
+        part = derangement(len(idx), seed)
+        partner = {i: idx[part[n]] for n, i in enumerate(idx)}
         idxm = sum(1 << i for i in idx)
-        Tc = []
+        Tc, Tctl = [], []
         for conj in rule:
             cm = B.U.conj_mask(conj, idxm)
-            Tc.append([(B.unit[i], B.U.msgs[i]) for i in idx if cm >> i & 1])
+            sel = [i for i in idx if cm >> i & 1]
+            Tc.append([(B.unit[i], B.U.msgs[i]) for i in sel])
+            Tctl.append([(B.unit[i], B.U.msgs[i], B.U.msgs[partner[i]]) for i in sel])
         for i in bits(test & ~acc):
             msg, tr = B.U.msgs[i], B.U.trs[i]
             per_conj = []
@@ -430,52 +466,77 @@ def family_census(B, nested, F, pick, holds):
                 fv, fo = row_slots(conj, msg, tr, holds)
                 per_conj.append((len(fv) + len(fo), ci, fv, fo))
             closest = min(per_conj)
-            reach, pairs, lookup, mixed_val = set(), set(), False, set()
+            reach = {v: set() for v in VARIANTS}
+            pairs = {v: set() for v in VARIANTS}
+            lookup, mixed_val = False, set()
             for _, ci, fv, fo in per_conj:
                 if not fv:
                     continue
                 sets, lks = [], []
                 for ai in fv:
-                    sc, lk = slot_classes(rule, k, ci, ai, msg, tr, Tc, cache, holds)
+                    sc, lk = slot_classes(rule, k, ci, ai, msg, tr, Tc, Tctl, cache, holds)
                     sets.append(sc)
                     lks.append(lk)
                 if fo:
                     if ci == closest[1]:
-                        mixed_val = set.intersection(*sets) if sets else set()
+                        mixed_val = set.intersection(*[x["real"] for x in sets])
                     continue
-                reach |= set.intersection(*sets)
                 lookup = lookup or all(lks)
-                for x, y in itertools.combinations(CLASSES, 2):
-                    if all(sc & {x, y} for sc in sets):
-                        pairs.add(x + "+" + y)
-                if all(sets):
-                    pairs.add("any")
+                for v in VARIANTS:
+                    vs = [x[v] for x in sets]
+                    reach[v] |= set.intersection(*vs)
+                    for x, y in itertools.combinations(CLASSES, 2):
+                        if all(sc & {x, y} for sc in vs):
+                            pairs[v].add(x + "+" + y)
+                    if all(vs):
+                        pairs[v].add("any")
             kind = "pos" if posm >> i & 1 else ("bang" if B.bang >> i & 1 else "other")
             ck = "value_only" if closest[2] and not closest[3] else ("mixed" if closest[2] and closest[3] else "other")
-            recs.append({"kind": kind, "unit": B.unit[i], "reach": reach, "pairs": pairs, "lookup": lookup,
-                         "closest": ck, "mixed_value": mixed_val if ck == "mixed" else set()})
+            recs.append({"kind": kind, "unit": B.unit[i], "reach": reach["real"], "pairs": pairs["real"],
+                         "reach_strict": reach["strict"], "pairs_strict": pairs["strict"],
+                         "reach_control": reach["control"], "pairs_control": pairs["control"], "lookup": lookup,
+                         "closest": ck, "closest_tlvL_only": bool(closest[2]) and not closest[3] and all(
+                             rule[closest[1]][ai][0] == "tlvL" for ai in closest[2]),
+                         "mixed_value": mixed_val if ck == "mixed" else set()})
             if kind == "pos":
                 units[B.unit[i]].append(recs[-1])
-    return recs, dict(units)
+    fitted = collections.Counter()
+    for (rels, _, _), _c in cache.values():
+        for c in FITTED:
+            fitted[c] += int(bool(rels[c]))
+    return recs, dict(units), dict(fitted)
 
 
-def _hit(name, r):
-    if name == "any":
-        return "any" in r["pairs"]
+def _hit(name, r, v="real"):
+    sfx = "" if v == "real" else "_" + v
     if name == "lookup_only":
-        return r["lookup"]
-    if "+" in name:
-        return name in r["pairs"]
-    return name in r["reach"]
+        return r["lookup"] if v == "real" else False
+    if name == "any" or "+" in name:
+        return name in r["pairs" + sfx]
+    return name in r["reach" + sfx]
 
 
 def names():
     return list(CLASSES) + ["any"] + ["%s+%s" % p for p in itertools.combinations(CLASSES, 2)] + ["lookup_only"]
 
 
-def label_free(per_fam):
+def label_free(per_fam, v="real"):
     """RT-21 H6: rows of any label whose decision a class would change (no label is read)."""
-    return {n: sum(1 for recs, _ in per_fam.values() for r in recs if _hit(n, r)) for n in names()}
+    return {n: sum(1 for recs, _, _ in per_fam.values() for r in recs if _hit(n, r, v)) for n in names()}
+
+
+def _side(per_fam, name, v):
+    tp = bang = other = 0
+    for recs, _, _ in per_fam.values():
+        for r in recs:
+            if _hit(name, r, v):
+                if r["kind"] == "pos":
+                    tp += 1
+                elif r["kind"] == "bang":
+                    bang += 1
+                else:
+                    other += 1
+    return {"tp_rows": tp, "bang_rows": bang, "other_rows": other}
 
 
 def summarise(per_fam, did, open_names):
@@ -485,7 +546,7 @@ def summarise(per_fam, did, open_names):
     out = {}
     for name in open_names:
         tp, fams, bang, other, sole, mixed, groups = 0, collections.Counter(), 0, 0, 0, 0, 0
-        for ft, (recs, units) in per_fam.items():
+        for ft, (recs, units, _) in per_fam.items():
             for r in recs:
                 if r["kind"] == "pos" and r["closest"] == "mixed":
                     mv = r["mixed_value"]
@@ -501,13 +562,16 @@ def summarise(per_fam, did, open_names):
                 else:
                     other += 1
             for u, sts in units.items():              # E4: a group counts when all its positive rows are accepted or hit
-                if any(s is not True for s in sts) and all(s is True or _hit(name, s) for s in sts):
+                if any(s is not True for s in sts) and all(s is True or (s is not False and _hit(name, s)) for s in sts):
                     groups += 1
         top = max(fams.values()) if fams else 0
+        ctl = _side(per_fam, name, "control")
         out[name] = {"tp_rows": tp, "tp_groups_e4": groups, "families": dict(sorted(fams.items())),
                      "n_families": len(fams), "tp_rows_without_top_family": tp - top, "bang_rows": bang,
                      "other_rows": other, "tp_closest_value_only": sole, "mixed_value_part_derivable": mixed,
-                     "dropped": tp < FLOOR or bang > tp, "top_family_flag": bool(tp) and top * 2 > tp}
+                     "strict_tier": _side(per_fam, name, "strict"), "control": ctl,
+                     "top_family_flag": bool(tp) and top * 2 > tp,
+                     "dropped": tp < FLOOR or bang > tp or tp <= ctl["tp_rows"]}
     return out
 
 
@@ -526,7 +590,7 @@ def main(argv=None):
     if R.tree_sha(fable_dev) != R.FABLE_DEV_TREE_SHA:
         raise SystemExit("fable_dev is not the pinned learner: refused")
     if R.sha(a.rule) != RULE_SHA:
-        raise SystemExit("RULE is not HEADROOM2_RULE rev 0.1: refused")
+        raise SystemExit("RULE is not HEADROOM2_RULE rev 0.2: refused")
     pins = {"headroom2_sha256": R.sha(os.path.abspath(__file__)), "pre1_run_sha256": R.sha(P.__file__),
             "rule_sha256": R.sha(a.rule), "lsk_run_sha256": R.sha(R.__file__), "design_traffic_sha256": R.DESIGN_SHA,
             "b0_result_sha256": R.B0_DESIGN_SHA, "fable_dev_tree_sha256": R.FABLE_DEV_TREE_SHA}
@@ -561,20 +625,25 @@ def main(argv=None):
             raise SystemExit("--count is not the label-free count of this code, RULE and inputs: refused")
     per = {}
     for F in B.targets:
-        per[R.tok(F)] = family_census(B, nested, F, picks[R.tok(F)], holds)
+        per[R.tok(F)] = family_census(B, nested, F, picks[R.tok(F)], holds, RULE_SHA)
     lf = label_free(per)
+    lf_ctl = label_free(per, "control")
+    lf_strict = label_free(per, "strict")
     open_names = [n for n in names() if lf[n] >= FLOOR]
+    fitted = {c: sum(f[2].get(c, 0) for f in per.values()) for c in FITTED}
     if a.mode == "count":
         out = {"mode": "count", "pins": pins, "outcome": None, "a1_equals_b0": True, "label_free_rows": lf,
+               "label_free_rows_control": lf_ctl, "label_free_rows_strict": lf_strict, "fitted_slots": fitted,
                "open_after_floor": open_names, "floor": FLOOR, "seconds": round(time.time() - t0),
                "status": "DEV ONLY, NOT COUNTED, SELECTED-ON; label-free; STOP for the CF before the labelled run"}
         P._write(a.out, "headroom2_count.json", out)
         return 0
     if c.get("label_free_rows") != lf:
         raise SystemExit("label-free counts differ from the count file: VOID")
-    pos_recs = [r for recs, _ in per.values() for r in recs if r["kind"] == "pos"]
+    pos_recs = [r for recs, _, _ in per.values() for r in recs if r["kind"] == "pos"]
     out = {"mode": "run", "pins": pins, "outcome": None, "a1_equals_b0": True, "missed_positives": len(pos_recs),
            "missed_by_closest_conjunction": dict(collections.Counter(r["closest"] for r in pos_recs)),
+           "missed_closest_tlvL_only": sum(1 for r in pos_recs if r["closest_tlvL_only"]),
            "label_free_rows": lf, "open_after_floor": open_names,
            "classes": summarise(per, P.DIDS, open_names), "seconds": round(time.time() - t0),
            "status": "DEV ONLY, NOT COUNTED, SELECTED-ON oracle ceiling (RT-21 H1): can only close a direction"}

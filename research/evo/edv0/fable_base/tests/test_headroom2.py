@@ -88,11 +88,25 @@ class TlvLenTest(unittest.TestCase):
             calls.append(x)
             return x[0] == "tlv"
         rule = [(a,)]
-        sc, lk = H.slot_classes(rule, 0, 0, 0, b"\x01\x02", None, [[]], {}, holds)
-        self.assertEqual((sc, lk), ({"b2_tlvlen"}, False))
+        sc, lk = H.slot_classes(rule, 0, 0, 0, b"\x01\x02", None, [[]], [[]], {}, holds)
+        self.assertEqual((sc["real"], sc["strict"], sc["control"], lk), ({"b2_tlvlen"}, {"b2_tlvlen"}, set(), False))
         self.assertEqual(calls, [("tlv", ("g",))])
         fv, fo = H.row_slots((a, ("lmin", 9)), b"\x01", None, lambda x, m, tr: False)
         self.assertEqual((fv, fo), ([0], [1]))
+
+
+class ControlTest(unittest.TestCase):
+    def test_derangement_has_no_fixed_point_and_is_seeded(self):
+        for n in range(2, 12):
+            d = H.derangement(n, 7)
+            self.assertEqual(sorted(d), list(range(n)))
+            self.assertTrue(all(d[i] != i for i in range(n)))
+            self.assertEqual(d, H.derangement(n, 7))
+
+    def test_control_rows_swap_only_the_target(self):
+        T = [("u", b"\xaa\x01\x05", b"\xaa\x09\x06"), ("v", b"\xaa\x02", b"\xaa")]
+        out = H.control_rows(T, ("b", 1, frozenset({1})))
+        self.assertEqual(out, [("u", b"\xaa\x09\x05")])                         # partner too short: row dropped
 
 
 class CensusTest(T1.Fixture):
@@ -100,14 +114,17 @@ class CensusTest(T1.Fixture):
         from core import holds
         H.P._W.update(B=self.B, nested=self.nested)
         F = self.F["syn-a"]
-        recs, units = H.family_census(self.B, self.nested, F, list(self.cfg), holds)
+        recs, units, fitted = H.family_census(self.B, self.nested, F, list(self.cfg), holds, "r" * 64)
+        self.assertTrue(set(fitted) <= set(H.FITTED))
+        for r in recs:
+            self.assertTrue(r["reach_strict"] <= r["reach"])
         for r in recs:
             self.assertIn(r["kind"], ("pos", "bang", "other"))
             self.assertTrue(r["reach"] <= set(H.CLASSES))
         npos = sum(len(v) for v in units.values())
         self.assertEqual(npos, bin(self.B.label_mask[F]).count("1"))           # every positive appears once, in its fold
         tok = H.R.tok(F)
-        per = {tok: (recs, units)}
+        per = {tok: (recs, units, fitted)}
         lf = H.label_free(per)
         self.assertEqual(set(lf), set(H.names()))
         s = H.summarise(per, {tok: "D01"}, H.names())
@@ -117,20 +134,24 @@ class CensusTest(T1.Fixture):
 
     def test_e4_groups_and_hit(self):
         r_hit = {"kind": "pos", "unit": "u", "reach": {"a_count"}, "pairs": set(), "lookup": False, "closest": "value_only",
-                 "mixed_value": set()}
+                 "mixed_value": set(), "reach_strict": set(), "pairs_strict": set(), "reach_control": set(),
+                 "pairs_control": set()}
         r_miss = dict(r_hit, reach=set())
-        per = {"t": ([r_hit, r_miss], {"u": [True, r_hit, r_miss], "v": [True, r_hit]})}
+        per = {"t": ([r_hit, r_miss], {"u": [True, r_hit, r_miss], "v": [True, r_hit]}, {})}
         s = H.summarise(per, {"t": "D01"}, ["a_count"])["a_count"]
         self.assertEqual((s["tp_rows"], s["tp_groups_e4"]), (1, 1))             # u has a missed row left; v recovered
         self.assertEqual(s["families"], {"D01": 1})
-        per2 = {"t": ([r_hit], {"u": [r_hit]})}
+        per2 = {"t": ([r_hit], {"u": [r_hit]}, {})}
+        ctl = dict(r_hit, reach_control={"a_count"})
+        s3 = H.summarise({"t": ([ctl] * 9, {"u": [ctl] * 9}, {})}, {"t": "D01"}, ["a_count"])["a_count"]
+        self.assertEqual((s3["tp_rows"], s3["control"]["tp_rows"], s3["dropped"]), (9, 9, True))   # real must beat control
         self.assertEqual(H.summarise(per2, {"t": "D13"}, ["a_count"])["a_count"]["families"], {"D04+D13+D14": 1})
 
     def test_training_rows_only(self):
         """fit_slot sees only the training rows it is given (never a test-fold row)."""
         seen = []
         orig = H.FITTERS["f_copy"]
-        H.FITTERS["f_copy"] = lambda rows, units, t_of: seen.extend(rows) or []
+        H.FITTERS["f_copy"] = lambda rows, units, t_of: seen.append(list(rows)) or []
         try:
             H.P._W.update(B=self.B, nested=self.nested)
             from core import holds
@@ -141,7 +162,12 @@ class CensusTest(T1.Fixture):
         train_msgs = set()
         for rule, pos, idx, test, train in H.P.outer(self.B, self.nested, F, list(self.cfg)):
             train_msgs |= {self.B.U.msgs[i] for i in idx}
-        self.assertTrue(set(seen) <= train_msgs)
+        real = [r for rows in seen for r in rows]
+        self.assertTrue(real)
+        # real fits see training rows only; control fits differ from a training row in the target byte only
+        for r in real:
+            self.assertTrue(r in train_msgs or any(len(r) == len(t) and sum(x != y for x, y in zip(r, t)) <= 1
+                                                   for t in train_msgs))
 
     def test_refusals(self):
         import tempfile
