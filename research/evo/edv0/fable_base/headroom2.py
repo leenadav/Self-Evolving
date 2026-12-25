@@ -31,7 +31,7 @@ import pre1_run as P  # noqa: E402  (pins, setup, outer fold rules, b0 check; un
 R = P.R
 CLASSES = ("a_count", "b_length", "b2_tlvlen", "c_checksum", "d_bitsplit", "e_fd", "f_copy")
 FITTED = ("a_count", "b_length", "c_checksum", "d_bitsplit", "e_fd", "f_copy")   # classes fitted on value slots
-RULE_SHA = "f7addcefa940257254a9e9a79af832dbdbb890c1755f94fecdf4bd8c0e3e085e"   # HEADROOM2_RULE rev 0.2
+RULE_SHA = "2faae54a58ace100072d4c2dad3206c5afebd2c584ea762261ab5ded104513c9"   # HEADROOM2_RULE rev 0.3
 FLOOR = 8                  # label-free floor (RT-21 H6; PRE-1's 8)
 VALUE = ("b", "e", "bm")
 ABS = tuple(("a", i) for i in range(64))
@@ -520,6 +520,11 @@ def names():
     return list(CLASSES) + ["any"] + ["%s+%s" % p for p in itertools.combinations(CLASSES, 2)] + ["lookup_only"]
 
 
+def opened(lf, lf_ctl):
+    """RULE 4 (rev 0.3): a class or pair opens when its label-free rows are >= FLOOR and >= its control's + FLOOR."""
+    return [n for n in names() if lf[n] >= FLOOR and lf[n] >= lf_ctl.get(n, 0) + FLOOR]
+
+
 def label_free(per_fam, v="real"):
     """RT-21 H6: rows of any label whose decision a class would change (no label is read)."""
     return {n: sum(1 for recs, _, _ in per_fam.values() for r in recs if _hit(n, r, v)) for n in names()}
@@ -590,7 +595,7 @@ def main(argv=None):
     if R.tree_sha(fable_dev) != R.FABLE_DEV_TREE_SHA:
         raise SystemExit("fable_dev is not the pinned learner: refused")
     if R.sha(a.rule) != RULE_SHA:
-        raise SystemExit("RULE is not HEADROOM2_RULE rev 0.2: refused")
+        raise SystemExit("RULE is not HEADROOM2_RULE rev 0.3: refused")
     pins = {"headroom2_sha256": R.sha(os.path.abspath(__file__)), "pre1_run_sha256": R.sha(P.__file__),
             "rule_sha256": R.sha(a.rule), "lsk_run_sha256": R.sha(R.__file__), "design_traffic_sha256": R.DESIGN_SHA,
             "b0_result_sha256": R.B0_DESIGN_SHA, "fable_dev_tree_sha256": R.FABLE_DEV_TREE_SHA}
@@ -629,7 +634,7 @@ def main(argv=None):
     lf = label_free(per)
     lf_ctl = label_free(per, "control")
     lf_strict = label_free(per, "strict")
-    open_names = [n for n in names() if lf[n] >= FLOOR]
+    open_names = opened(lf, lf_ctl)
     fitted = {c: sum(f[2].get(c, 0) for f in per.values()) for c in FITTED}
     if a.mode == "count":
         out = {"mode": "count", "pins": pins, "outcome": None, "a1_equals_b0": True, "label_free_rows": lf,

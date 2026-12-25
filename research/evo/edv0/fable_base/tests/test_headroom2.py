@@ -109,6 +109,14 @@ class ControlTest(unittest.TestCase):
         self.assertEqual(out, [("u", b"\xaa\x09\x05")])                         # partner too short: row dropped
 
 
+class OpenTest(unittest.TestCase):
+    def test_open_needs_floor_and_margin_over_control(self):
+        base = {n: 0 for n in H.names()}
+        lf = dict(base, a_count=20, b_length=8, e_fd=15)
+        ctl = dict(base, a_count=12, b_length=0, e_fd=8)
+        self.assertEqual(H.opened(lf, ctl), ["a_count", "b_length"])
+
+
 class CensusTest(T1.Fixture):
     def test_family_census_and_summary(self):
         from core import holds
