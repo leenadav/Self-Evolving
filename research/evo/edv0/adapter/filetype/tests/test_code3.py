@@ -6,7 +6,9 @@ import json
 import os
 import sys
 import tempfile
+import types
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [HERE]
@@ -90,7 +92,12 @@ class T(unittest.TestCase):
                     with open(t + d + "/files/%s.bin" % i, "wb") as f:
                         f.write(body[i])
             lost = collections.Counter()
-            self.assertEqual([r["id"] for r in D.drop_near(a, json.load(open(t + "/te/rows.json")), lost)], ["k"])
+
+            def nearest(X, Z):                                      # rivals.nearest in plain Python: the test machine has no numpy
+                G = [S.grams(x) for x in X]
+                return [max((len(S.grams(z) & g) / len(S.grams(z) | g), i) for i, g in enumerate(G)) for z in Z]
+            with mock.patch.dict(sys.modules, rivals=types.SimpleNamespace(nearest=nearest)):
+                self.assertEqual([r["id"] for r in D.drop_near(a, json.load(open(t + "/te/rows.json")), lost)], ["k"])
             self.assertEqual(sum(lost.values()), 1)
 
 
