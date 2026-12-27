@@ -37,8 +37,9 @@ def near(a):
     return rivals.nearest(*a)
 
 
-def outcome(better, further, rand, beaten, wrong, base, recall, broken, floor, tail):
-    """better, further, rand: 90% intervals of the drop in test mistakes after the last cycle, against before, against cycle 1, against random files."""
+def outcome(better, further, far, order, extra, rand, beaten, wrong, base, recall, broken, floor, tail):
+    """better, further, far, rand: 90% intervals of the drop in test mistakes after the last cycle, against before, against cycle 1 (all test files, those unlike any
+    marked one), against random files. order: test mistakes after cycles 2 and 4. extra: interval of the drop from cycle 1 to 4, minus the same drop with random files."""
     if floor:
         return "UNDECIDABLE (dev, not counted): " + floor
     a = [] if better[0] > 0 else ["no clear drop against before"]
@@ -47,7 +48,9 @@ def outcome(better, further, rand, beaten, wrong, base, recall, broken, floor, t
     a += [] if wrong <= two.MAX_ALL * base else ["wrong names %d of %d, over 2%%" % (wrong, base)]
     a += ["%s forgot too much" % f for f, (o, n, k) in recall.items() if n < o - KEEP * k]
     a += ["mimetype's own tests: " + broken] if broken else []
-    b = "AND KEEPS IMPROVING AFTER THE FIRST" if further[0] > 0 else "BUT NO CLEAR GAIN AFTER THE FIRST CYCLE"
+    b = "BUT NO CLEAR GAIN AFTER THE FIRST CYCLE"
+    if further[0] > 0 and far[0] > 0 and order[1] <= order[0]:
+        b = "AND KEEPS IMPROVING AFTER THE FIRST" + ("" if extra[0] > 0 else ", BUT NOT CLEARLY MORE THAN RANDOM LABELS ADD OVER THE SAME CYCLES")
     return "%s (dev, not counted). %s%s" % ("NO SOUND GAIN OVER %d CYCLES" % CYCLES if a else "BETTER AFTER %d CYCLES, %s" % (CYCLES, b), "Misses: " + "; ".join(a) + ". " if a else "", tail)
 
 
@@ -126,6 +129,8 @@ def main():
     ci = {"against cycle %d" % c: ft1.boot(bad["cycle %d" % c], bad[last], sites) for c in range(1, CYCLES)}
     ci.update({"against random": ft1.boot(rnd[CYCLES], bad[last], sites), "against nearest file": ft1.boot(bad["nearest file, " + last], bad[last], sites),
                "against cycle 1, test files unlike any labelled one": ft1.boot([bad["cycle 1"][i] for i in far], [bad[last][i] for i in far], [sites[i] for i in far])})
+    gain = lambda a, b: [x - y for x, y in zip(a, b)]  # noqa: E731
+    ci["against cycle 1, minus the same for random"] = ft1.boot(gain(bad["cycle 1"], bad[last]), gain(rnd[1], rnd[CYCLES]), sites)
     res["last_cycle_better_ci90"] = ci
     res["unlike any labelled file"] = {"files": len(far), "mistakes": {k: sum(bad[k][i] for i in far) for k in ["before"] + ["cycle %d" % c for c in range(1, CYCLES + 1)]}}
     print("last cycle better, 90% intervals", ci)
@@ -143,7 +148,8 @@ def main():
         len(T), b["mistakes"], ROUNDS * STEP, line(""), RANDOM, ", ".join("%.1f" % sum(rnd[c]) for c in rnd), min(draws), max(draws), line("nearest file, "),
         ", ".join("%d of %d" % (c["marked"], c["mistakes"]) for c in pooled))
     res["rules"] = {f: [[[(q, x.hex()) for q, x in c] for c in r] for r in arms[last][f]] for f in NAME}
-    res["outcome"] = outcome(s["drop_ci90"], ci["against cycle 1"], ci["against random"], sum(x > s["mistakes"] for x in draws), s["wrong_names"], len(rest),
+    res["outcome"] = outcome(s["drop_ci90"], ci["against cycle 1"], ci["against cycle 1, test files unlike any labelled one"], (res["arms"]["cycle 2"]["mistakes"], s["mistakes"]),
+                             ci["against cycle 1, minus the same for random"], ci["against random"], sum(x > s["mistakes"] for x in draws), s["wrong_names"], len(rest),
                              {f: (b["right"][f], s["right"][f], n[f]) for f in NAME}, ", ".join(sorted(set(tests[last]) - set(tests["original"]))), floor, tail)
     print("OUTCOME", res["outcome"])
     with open(a.out, "w") as h:

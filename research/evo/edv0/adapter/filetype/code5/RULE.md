@@ -1,4 +1,4 @@
-# FILETYPE-5: does the engine keep getting better over several cycles? RULE rev 0
+# FILETYPE-5: does the engine keep getting better over several cycles? RULE rev 1
 
 27 Dec 2026. Lee's card, 21:10Z: "yes, several cycles in a row" (in each cycle new files, 200 automatic checks and a correction, measured on the same new test files; rule and review beforehand). DEV ONLY, not counted.
 No spending, no protocol data, no change to the real mimetype project. Nothing of the sample has been drawn. One trial draw of 8 packages per registry under another seed checked the code; no rule was run on it and it is deleted.
@@ -36,16 +36,23 @@ groups are the test part, the rest is split over the four streams. Intervals res
 4. no format loses more than 3 points of recall against before;
 5. mimetype's own tests that pass today still pass.
 
-Then one of two endings: **AND KEEPS IMPROVING AFTER THE FIRST** if the 90% interval of (mistakes after cycle 1 minus after cycle 4) lies above 0; otherwise **BUT NO CLEAR GAIN AFTER THE FIRST CYCLE**.
+Then an ending. **AND KEEPS IMPROVING AFTER THE FIRST** if all of these hold: the 90% interval of (mistakes after cycle 1 minus after cycle 4) lies above 0; it also does on the test files unlike any marked file (similarity under .5),
+so near twins cannot carry it; and cycle 4 makes no more mistakes than cycle 2, so one unlucky build of cycle 1 is not enough. Otherwise **BUT NO CLEAR GAIN AFTER THE FIRST CYCLE**.
+Random labels also help over more cycles. So the drop from cycle 1 to 4 minus the same drop with random files (mean of 5) gets an interval too, always printed; unless it lies above 0, "KEEPS IMPROVING" is followed by ", BUT NOT CLEARLY MORE THAN RANDOM
+LABELS ADD OVER THE SAME CYCLES".
+
 If any of 1 to 5 fails: NO SOUND GAIN OVER 4 CYCLES. Undecidable if the starting rules make fewer than 100 mistakes on the test part, a stream has under 1,000 plain-text files, or a format has under 100 files in the test part. No second draw.
 
 **Printed, no bar:** the mistakes after every cycle, also if one goes up; the same for random files and for a simple way of marking (files where the engine's answer differs from the most similar labelled file, 200 per cycle, also
-cumulative); how many of its mistakes the marks held in each cycle, with the expected numbers for random files and for random files with the same answers; test files unlike any file the engine had labelled, apart.
+cumulative, chosen in one round, while doubt re-marks after its first 100); how many of its mistakes the marks held in each cycle, with the expected numbers for random files and for random files with the same answers; test files unlike any marked file, apart.
 
 **Limits known now.** The right answers come from the judge, 200 per cycle. The pools hold only files that pass their own parser. "Keeps improving" is about four cycles on these four formats, not without end. A pass does not say that doubt is
 the best way to choose. Whether each single cycle helped is not decided; only first against last.
 
-**Prediction.** BETTER AFTER 4 CYCLES: 90%. KEEPS IMPROVING: 60%.
+**Rev 1** (before any draw), from the red team (RT-28): the two extra conditions of "keeps improving" and the comparison with the gain of random labels; from CF: the reason for the prediction and the one-round note. In the rehearsal random files gained as much from cycle 1 to 4 (11.6) as doubt did (13): interval of the difference -0.3 to 0.4 points.
+
+**Prediction.** BETTER AFTER 4 CYCLES: 90%. KEEPS IMPROVING, with or without the addition: 45%; without it: 15%. The rehearsal ended below that bar. It is still near even because the test part should be about twice as large: a gain like the rehearsal's
+(13 files of 4,121, about 26 of 8,000) would then lie just above 0. The two extra conditions lower it from the 60% of rev 0.
 
 **Frozen inputs** (sha256, first 8): rules before = filetype2/result.json 16411bbf; training rows ea89d496; exclusions: filetype3/train keys 3a90b4c2, filetype3/test rows b777703e, filetype4/sample rows 645a29f1.
 Code: the commit in the review request. No change of bar, method or data after the draw. A crash may be fixed and disclosed; a result is not re-run. **Stop:** report to Lee, whatever the outcome.
