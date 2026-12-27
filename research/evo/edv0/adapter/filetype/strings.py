@@ -10,11 +10,13 @@ Learning is greedy sequential covering counted in SITES, not files, so one site 
 Standard library only, deterministic (ties: gain, then shorter, then byte order).
 """
 import math
+from array import array
 
 NS = (3, 5, 8)      # n-gram lengths, picked on the FILETYPE-0 sample (development data)
 MIN_SITES = 4        # an alternative must rest on positives of at least this many sites; features() also uses it as a floor on ROWS
 MAX_CONJ = 5
 MAX_ATOMS = 8
+SIEVE = 26           # log2 of the counting buckets; changes memory use only
 
 
 def grams(m):
@@ -47,13 +49,21 @@ class Sites:
 
 def features(msgs, pos, neg):
     """{row mask: string} over training rows; strings with the same mask are one feature, kept as its middle-length member."""
+    np, nn = pos.bit_count(), neg.bit_count()
+    lo = max(MIN_SITES, 0.03 * min(np, nn))
+    # a sieve to save memory: a bucket counts at least as many rows as any string in it, so no string that reaches lo is skipped
+    seen = array("H", bytes(2 << SIEVE))
+    for i in _bits(pos | neg):
+        for g in grams(msgs[i]):
+            h = hash(g) & (1 << SIEVE) - 1
+            if seen[h] < 65535:
+                seen[h] += 1
     index = {}
     for i in _bits(pos | neg):
         b = 1 << i
         for g in grams(msgs[i]):
-            index[g] = index.get(g, 0) | b
-    np, nn = pos.bit_count(), neg.bit_count()
-    lo = max(MIN_SITES, 0.03 * min(np, nn))
+            if seen[hash(g) & (1 << SIEVE) - 1] >= lo:
+                index[g] = index.get(g, 0) | b
     full = pos | neg
     best = {}
     for g, m in index.items():

@@ -10,6 +10,7 @@ import argparse
 import ast
 import collections
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -49,7 +50,7 @@ def get(u, accept=None):
             if e.code in (400, 403, 404, 410, 451):
                 return None
             time.sleep(2 * (k + 1))
-        except OSError:
+        except (OSError, http.client.HTTPException, EOFError):
             time.sleep(1 + k)
     return None
 
