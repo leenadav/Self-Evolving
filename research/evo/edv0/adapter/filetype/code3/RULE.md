@@ -24,7 +24,7 @@ So AFTER is half repaired old rules and half rules made afresh from more data. C
 | learn afresh only, 3 of 5 | 20 | 182 | 181 | 196 | 189 |
 | **both, 6 of 10 (chosen)** | **18** | **188** | **184** | **194** | **188** |
 
-Also looked at: both with 5 of 10 (25 wrong), with 7 of 10 (15 wrong, Python 181, Ruby 177), and "each half agrees" (15 wrong, 181, 180). Learning afresh was the first plan; it was changed because a rehearsal on other development files showed it forgetting
+Also looked at: both with 5 of 10 (25 wrong), with 7 of 10 (15 wrong, Python 181, Ruby 177), and "each half agrees" (15 wrong, 181, 180). Learning afresh was the first plan; it was changed because a rehearsal on another split of the training files (these included) showed it forgetting
 Ruby. So the chosen row is the best of six on these files and is optimistic; only the new draw counts. Majority of all voters is also the learner's existing rule.
 
 **Training** (5,903 files, `draw.py train`): FILETYPE-2's training and test files, plus 700 files of other formats from four more sources (Hackage, CPAN, pub.dev, npm searches for native, editor and template packages).
