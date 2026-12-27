@@ -3,7 +3,8 @@
 
   python3 draw.py --dump dump.sql --dev pick.json --dev-files DIR --out DIR      (needs network, xmllint-free: lxml, LibreOffice)
 dump.sql is the corpus's own metadata (docid -> source URL). pick.json lists the development draw: its ids are never reused, and a
-format's test files come from sites that gave no development file OF THAT FORMAT. Where a negative format has no such site left,
+format's test files come from sites that gave no development file OF THAT FORMAT; doc, ppt and xml take sites with no development
+file of ANY format first (flagged strict). Where a negative format has no such site left,
 unused files of used sites are taken and flagged same_site. The label is the judge's verdict; a file whose extension and verdict
 disagree is dropped and counted. A head equal to a development head or an earlier test head is dropped and counted.
 """
@@ -102,13 +103,24 @@ def root(b):
         return None
 
 
+def root_in(head):
+    """Does the root element start inside these bytes?"""
+    from lxml import etree
+    p = etree.XMLPullParser(events=("start",), resolve_entities=False, no_network=True)
+    try:
+        p.feed(head)
+    except etree.XMLSyntaxError:
+        pass
+    return next(iter(p.read_events()), None) is not None
+
+
 def verdict(ext, path, lo):
-    """The judge's format, or None. xml/kml: well-formed + root element; kmz: sound zip with a well-formed KML member; Office and
+    """The judge's format, or None. Any well-formed XML: by its root element; kmz: sound zip with a well-formed KML member; Office and
     WordPerfect: LibreOffice's type detection; the other negatives: their extension, unless LibreOffice calls them an Office format."""
     v = next((n for k, n in LO if lo.startswith(k)), None)
-    if ext in ("xml", "kml"):
-        with open(path, "rb") as f:
-            r = root(f.read())
+    with open(path, "rb") as f:
+        r = root(f.read())
+    if r or ext in ("xml", "kml"):              # well-formed XML is judged by its root whatever the extension says
         return r if r in ("kml", "html") else ("xml" if r else None)
     if ext == "kmz":
         try:
@@ -121,6 +133,25 @@ def verdict(ext, path, lo):
     if ext in ("doc", "xls", "ppt", "docx", "pptx", "wp"):
         return v
     return ext if v is None else None
+
+
+def choose(by, dsite):
+    """by: format -> [(order key, id, zip entry, site)]; dsite: format -> sites of its development files."""
+    anysite, pick = set().union(*dsite.values()), []
+
+    def tier(e, s):
+        """0: a site with no development file at all; 1: none of this format; 2: a site that gave this format."""
+        return 2 if s in dsite.get(e, ()) else int(s in anysite)
+    for e in sorted(WANT):
+        n, c = 0, collections.Counter()
+        # positives: tier 0 first, then 1, never 2. negatives: 0 and 1 alike, then 2
+        for tiers in ((0,), (1,)) if e in ("doc", "ppt", "xml") else ((0, 1), (2,)):
+            for _, i, f, s in sorted(by[e]):
+                if n < WANT[e] and c[s] < PER_SITE and tier(e, s) in tiers:
+                    c[s] += 1
+                    n += 1
+                    pick.append({"id": i, "ext": e, "f": f, "site": s, "same_site": tier(e, s) == 2, "strict": tier(e, s) == 0})
+    return pick
 
 
 def main():
@@ -146,17 +177,7 @@ def main():
         e = {"wpd": "wp"}.get(e.lower(), e.lower())
         if e in WANT and s.isdigit() and int(s) in urls and int(s) not in used and 0 < f[3] <= CAP:
             by[e].append((hashlib.sha256(("filetype1:%d" % int(s)).encode()).hexdigest(), int(s), f, site(urls[int(s)])))
-    pick = []
-    for e in sorted(WANT):
-        n, c = 0, collections.Counter()
-        for fresh in (True, False):
-            if not fresh and e in ("doc", "ppt", "xml"):
-                break                                   # positives never come from a site that trained their own format
-            for _, i, f, s in sorted(by[e]):
-                if n < WANT[e] and c[s] < PER_SITE and (s not in dsite[e]) == fresh:
-                    c[s] += 1
-                    n += 1
-                    pick.append({"id": i, "ext": e, "f": f, "site": s, "same_site": not fresh})
+    pick = choose(by, dsite)
     path = lambda r: os.path.abspath(os.path.join(a.out, "files", "%d.bin" % r["id"]))  # noqa: E731
     with ThreadPoolExecutor(32) as ex:
         list(ex.map(lambda r: fetch(r["f"], path(r)), pick))
@@ -164,10 +185,11 @@ def main():
     json.dump([path(r) for r in pick], open(lst, "w"))
     lo = json.loads(subprocess.run(["/usr/bin/python3", "-c", UNO, lst, os.path.abspath(os.path.join(a.out, "lo"))], check=True,
                                    capture_output=True, text=True, timeout=300).stdout)
-    rows, lost = [], collections.Counter()
+    rows, lost, late = [], collections.Counter(), 0
     for r in pick:
         with open(path(r), "rb") as f:
-            h = hashlib.sha256(f.read(HEAD)).digest()
+            head = f.read(HEAD)
+        h = hashlib.sha256(head).digest()
         v = verdict(r["ext"], path(r), lo[path(r)])
         if v != r["ext"]:
             lost["%s judged %s" % (r["ext"], v)] += 1
@@ -175,12 +197,15 @@ def main():
             lost["%s same head" % r["ext"]] += 1
         else:
             heads.add(h)
-            rows.append({"id": r["id"], "y": v, "site": r["site"], "same_site": r["same_site"]})
+            rows.append({"id": r["id"], "y": v, "site": r["site"], "same_site": r["same_site"], "strict": r["strict"]})
+            late += v == "xml" and not root_in(head)
     json.dump(rows, open(os.path.join(a.out, "rows.json"), "w"))
     json.dump(lost, open(os.path.join(a.out, "dropped.json"), "w"), indent=1, sort_keys=True)
     for y in sorted(WANT):
         g = [r for r in rows if r["y"] == y]
         print(y, "files", len(g), "sites", len({r["site"] for r in g}), "from a used site", sum(r["same_site"] for r in g))
+        print("   from a site with no development file of any format", sum(r["strict"] for r in g))
+    print("xml files whose root starts after the head:", late)
     print("dropped", dict(lost))
 
 

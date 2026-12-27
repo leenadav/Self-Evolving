@@ -4,6 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import draw  # noqa: E402
 import emit_go  # noqa: E402
 import simple  # noqa: E402
 import strings as S  # noqa: E402
@@ -45,6 +46,25 @@ class T(unittest.TestCase):
         for m, f in simple.ALL.items():
             h = f(X, Y, st, range(60), "p", ("n",))
             self.assertIsInstance(h(X[0]), bool, m)
+
+    def test_nearest_grams(self):
+        f = simple.nearest_grams([b"abcdefghij", b"zyxwvutsrq", b"abcdefghij"])
+        self.assertEqual(f(b"abcdefghij"), (1.0, 0))
+        j, i = f(b"--zyxwvutsrq")
+        self.assertEqual(i, 1)
+        self.assertAlmostEqual(j, 17 / 23)
+        self.assertEqual(f(b"0123456789"), (0.0, 0))
+
+    def test_draw_order(self):
+        by = {e: [] for e in draw.WANT}
+        for e in ("ppt", "gif"):
+            by[e] = [("%03d" % i, i, None, "used" if i < 3 else "other" if i < 6 else "new%d" % (i // 4)) for i in range(18)]
+        got = draw.choose(by, {"ppt": {"used"}, "gif": {"used"}, "doc": {"other"}})
+        p = [r for r in got if r["ext"] == "ppt"]
+        self.assertEqual([r["strict"] for r in p], sorted((r["strict"] for r in p), reverse=True))
+        self.assertEqual(sum(not r["strict"] for r in p), 3)
+        self.assertNotIn("used", {r["site"] for r in p})
+        self.assertEqual([r["site"] for r in got if r["ext"] == "gif" and r["same_site"]], ["used"] * 3)
 
     def test_verdicts(self):
         import run

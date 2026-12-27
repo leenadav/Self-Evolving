@@ -107,6 +107,42 @@ def nearest4096(X, Y, S, idx, label, sib):
     return _nn(X, Y, idx, label, 4096)
 
 
+def nearest_grams(X):
+    """x -> (Jaccard similarity, index) of the training file closest to x, on the learner's own byte sequences (3/5/8)."""
+    def grams(x):
+        return {x[i:i + n] for n in (3, 5, 8) for i in range(len(x) - n + 1)}
+    G = [grams(x) for x in X]
+    where = collections.defaultdict(list)
+    for i, g in enumerate(G):
+        for s in g:
+            where[s].append(i)
+
+    def f(x):
+        g, c = grams(x), collections.Counter()
+        for s in g:
+            c.update(where.get(s, ()))
+        return max(((n / (len(g) + len(G[i]) - n), -i) for i, n in c.items()), default=(0.0, 0))
+    return lambda x: (lambda j, i: (j, -i))(*f(x))
+
+
+def forest(X, Y, labels, Z):
+    """A generic classifier, not a simple method: FILETYPE-0's random forest (presence of 6,000 byte sequences). Needs scikit-learn."""
+    import numpy as np
+    from sklearn.ensemble import RandomForestClassifier
+
+    def grams(x):
+        return {x[i:i + n] for n in (2, 3, 4) for i in range(len(x) - n + 1)}
+    G, c = [grams(x) for x in X], collections.Counter()
+    for g in G:
+        c.update(g)
+    n = len(X)
+    v = sorted((g for g, k in c.items() if .03 * n <= k <= .97 * n), key=lambda g: (-min(c[g], n - c[g]), g))[:6000]
+    a, b = (np.array([[g in s for g in v] for s in H], np.uint8) for H in (G, map(grams, Z)))
+    y = np.array(Y)
+    return {f: [bool(p) for p in RandomForestClassifier(300, class_weight="balanced_subsample", random_state=0, n_jobs=1)
+                .fit(a, y == f).predict(b)] for f in labels}
+
+
 ALL = {"one_string": one_string, "three_strings": three_strings, "one_sites": one_sites, "three_sites": three_sites,
        "five_sites": five_sites, "best_margin": best_margin, "prefix": prefix, "mask": mask, "nearest512": nearest512,
        "nearest4096": nearest4096}

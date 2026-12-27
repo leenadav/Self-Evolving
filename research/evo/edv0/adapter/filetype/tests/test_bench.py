@@ -6,6 +6,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import bench as B  # noqa: E402
+from core import holds  # noqa: E402
 
 
 def rows(seed=1):
@@ -56,6 +57,14 @@ class T(unittest.TestCase):
         c = [dict(r, msg=b"\xff" * 40, y="cc") if r["fold"] == k else r for r in a]
         ra, rc = B.FileBench(a), B.FileBench(c)
         self.assertEqual(B.learn(ra, ra.U.all & ~ra.fold_masks("aa")[k], "aa"), B.learn(rc, rc.U.all & ~rc.fold_masks("aa")[k], "aa"))
+
+    def test_holds_equals_rule_mask(self):
+        a = rows()
+        b = B.FileBench(a)
+        rule = B.learn(b, b.U.all, "aa")
+        self.assertTrue(rule)
+        got = sum(1 << i for i, r in enumerate(a) if any(all(holds(t, r["msg"], "file") for t in c) for c in rule))
+        self.assertEqual(got, b.U.rule_mask(rule))
 
     def test_learns_separable(self):
         b = B.FileBench(rows())
