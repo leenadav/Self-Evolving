@@ -1,7 +1,11 @@
 """FILETYPE-3 on invented data only."""
+import argparse
+import collections
 import importlib.util
+import json
 import os
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -55,11 +59,13 @@ class T(unittest.TestCase):
         R = load("run")
         said = {f: "ADDED" for f in R.NAME}
         rec = {f: (180, 175, 200) for f in R.NAME}
-        ok = lambda **k: R.outcome(**dict(dict(said=said, wrong=(30, 20), base=1000, ci=[0.001, 0.02], recall=rec, broken="", unknown=(9, 5, 100), tail=""), **k))  # noqa: E731
+        ok = lambda **k: R.outcome(**dict(dict(said=said, wrong=(30, 20), base=1000, ci=[0.001, 0.02], recall=rec, broken="", unknown=[(9, 5, 100), (9, 5, 100)], afresh=[0.001, 0.01], tail=""), **k))  # noqa: E731
         self.assertTrue(ok().startswith("CORRECTED"))
         self.assertIn("limit 5%: met", ok())
-        self.assertIn("limit 5%: not met", ok(unknown=(9, 6, 100)))
-        self.assertIn("undecidable", ok(unknown=(9, 1, 99)))
+        self.assertIn("limit 5%: not met", ok(unknown=[(9, 6, 100)] * 2))
+        self.assertIn("undecidable", ok(unknown=[(9, 1, 99)] * 2))
+        self.assertNotIn("no better than re-learning", ok())
+        self.assertIn("no better than re-learning", ok(afresh=[0.0, 0.01]))
         for k in ({"wrong": (30, 21)}, {"ci": [0.0, 0.02]}, {"recall": dict(rec, py=(180, 173, 200))}, {"said": dict(said, go="misses recall")}, {"broken": "TestDetect"}):
             self.assertTrue(ok(**k).startswith("NOT CORRECTED"), k)
 
@@ -68,8 +74,24 @@ class T(unittest.TestCase):
         s = D.sources
         self.assertFalse(s.HELD_OUT & (s.base.KNOWN | s.RARE | {"pm", "t", "mjs"}))
         self.assertEqual({"ex", "exs", "eex", "heex"} & s.HELD_OUT, {"ex", "exs", "eex", "heex"})
+        self.assertFalse(s.RELATED - s.HELD_OUT)
         self.assertTrue(D.near(set(range(10)), set(range(3, 13))))
         self.assertFalse(D.near(set(range(10)), set(range(4, 14))))
+
+    def test_held_out_copies_are_dropped(self):
+        D = load("draw")
+        with tempfile.TemporaryDirectory() as t:
+            a = argparse.Namespace(train=t + "/tr", out=t + "/te")
+            body = {"o": b"apply plugin: java\nversion one", "n": b"apply plugin: java\nversion two", "k": b"something else entirely, 12345"}
+            for d, ids in (("/tr", ""), ("/tr/heldout_dev", "o"), ("/te", "nk")):
+                os.makedirs(t + d + "/files")
+                json.dump([{"id": i, "y": "gradle", "unseen": True} for i in ids], open(t + d + "/rows.json", "w"))
+                for i in ids:
+                    with open(t + d + "/files/%s.bin" % i, "wb") as f:
+                        f.write(body[i])
+            lost = collections.Counter()
+            self.assertEqual([r["id"] for r in D.drop_near(a, json.load(open(t + "/te/rows.json")), lost)], ["k"])
+            self.assertEqual(sum(lost.values()), 1)
 
 
 if __name__ == "__main__":

@@ -148,6 +148,21 @@ def gov(a, key, heads):
     return rows, lost
 
 
+def drop_near(a, rows, lost):
+    """Held-out files at least half like a training file or a held-out development file are not new: drop and count them."""
+    import rivals
+
+    old = [os.path.join(d, "files", "%s.bin" % r["id"]) for d in (a.train, os.path.join(a.train, "heldout_dev")) for r in json.load(open(os.path.join(d, "rows.json")))]
+    new = [r for r in rows if r["unseen"]]
+    path = lambda r: os.path.join(a.out, "files", "%s.bin" % r["id"])  # noqa: E731
+    gone = {r["id"] for r, (s, _) in zip(new, rivals.nearest([read(p)[:B.HEAD] for p in old], [read(path(r))[:B.HEAD] for r in new])) if s >= .5}
+    for r in new:
+        if r["id"] in gone:
+            lost["%s: held out, but near an earlier file" % r["y"]] += 1
+            os.unlink(path(r))
+    return [r for r in rows if r["id"] not in gone]
+
+
 def test(a):
     key = lambda s: hashlib.sha256((a.seed + ":" + s).encode()).hexdigest()  # noqa: E731
     banned = set(json.load(open(os.path.join(a.train, "keys.json"))))
@@ -157,7 +172,8 @@ def test(a):
     g, l2 = gov(a, key, heads)
     todo = [(s, p) for s, v in sources.names(key).items() for p in v[:a.packages]]
     extra, l3, _ = collect(ask(todo, key, banned), key, a.out, heads, lambda e: e in sources.FOREIGN, lambda y: 60, "foreign", True)
-    save(a.out, main_ + g + extra, lost + l2 + collections.Counter({"foreign " + k: v for k, v in l3.items()}))
+    lost = lost + l2 + collections.Counter({"foreign " + k: v for k, v in l3.items()})
+    save(a.out, drop_near(a, main_ + g + extra, lost), lost)
 
 
 def main():

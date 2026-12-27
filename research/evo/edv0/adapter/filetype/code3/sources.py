@@ -30,6 +30,8 @@ FOREIGN = sorted(base.UNSEEN | {"pm", "t", "erl", "hrl", "dart", "m", "mm", "cab
 KIN = {"pm": None, "t": None, "pod": None, "xs": None, "cc": None, "hpp": None, "cu": None, "mjs": None, "zsh": None, "exs": "ex", "eex": "ex", "heex": "ex", "hrl": "erl",
        "mm": "m", "mli": "ml", "cabal": "hs", "asm": "s"}
 HELD_OUT = {e for e in FOREIGN if KIN.get(e, e) and hashlib.sha256(("heldout:" + KIN.get(e, e)).encode()).digest()[0] % 2}
+# held-out formats with a close relative in training (Terraform, XML, CSS, HTML/JavaScript, INI, shell, embedded Ruby)
+RELATED = {"hcl", "plist", "less", "vue", "ejs", "eex", "heex", "conf", "properties", "bat", "ps1", "fish", "mk"}
 RARE = {"java", "c", "h", "cpp", "php", "pl", "sql", "scss", "ini", "jsx"}       # in FILETYPE-2's training sample, but few
 NATIVE = ("react-native ios android swift kotlin capacitor cordova coffeescript lua terraform shader vim emacs svelte pug handlebars less stylus elm postgres").split()
 EXTRA = ("hackage", "cpan", "pub", "native")
