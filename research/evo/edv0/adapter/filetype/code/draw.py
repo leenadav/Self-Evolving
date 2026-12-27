@@ -2,8 +2,8 @@
 """FILETYPE-2: draw and judge files from public package registries. Downloads and PARSES only; nothing downloaded is ever run.
 
   python3 draw.py --train DIR --gov DIR --out DIR [--seed filetype2] [--packages 450]
-Newest version of packages in hash order. A package is skipped when its name, its GitHub owner or its author's address already occurs in the
-training sample; owners and addresses are kept as hashes only. At most one file per format and per group (GitHub owner, else package).
+Packages in hash order: the newest version, or for Go the version the public index lists at a sampled date. A package is skipped when its name, its owner (forge account or own domain) or its author's address already occurs in the
+training sample; owners and addresses are kept as hashes only. At most one file per format and per group (owner, else package).
 Label: the format's own parser (Python, Ruby, Go, TOML, JSON, JavaScript); other files carry their extension's name.
 """
 import argparse
@@ -85,20 +85,37 @@ def meta(src, n):
     return "https://proxy.golang.org/%s/@v/%s.zip" % (bang(name), bang(v)), [name], []
 
 
-def owner(texts):
+FORGES = ("github.com", "gitlab.com", "bitbucket.org", "codeberg.org", "gitee.com", "gitea.com", "git.sr.ht", "sr.ht", "notabug.org", "gopkg.in",
+          "gitcode.com", "framagit.org", "salsa.debian.org", "gitlab.freedesktop.org", "gitlab.gnome.org", "launchpad.net", "sourceforge.net")
+SHARED = ("pypi.org", "pypi.python.org", "npmjs.com", "rubygems.org", "crates.io", "docs.rs", "rubydoc.info", "readthedocs.io", "readthedocs.org", "rtfd.io",
+          "python.org", "example.com", "google.com", "medium.com", "discord.gg", "discord.com", "twitter.com", "x.com", "t.me", "opencollective.com",
+          "patreon.com", "ko-fi.com", "buymeacoffee.com", "paypal.me", "linkedin.com", "youtube.com", "codecov.io", "gist.github.com")
+
+
+def owners(texts):
+    """Who a project belongs to: host + first path segment on code forges, x.github.io as github.com/x, else the host alone. Forges first."""
+    forge, own = [], []
     for t in texts:
-        m = re.search(r"(?:github|gitlab)\.com[/:]([\w.-]+)", t or "")
-        if m and m[1].lower() not in ("sponsors", "orgs"):
-            return m[1].lower()
-    return None
+        m = re.match(r"(?:git\+)?(?:[a-z+]+://)?(?:[^@/\s]+@)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?::\d+)?[/:]*([^/\s?#]*)", (t or "").strip().lower())
+        if not m:
+            continue
+        h, seg = m[1].removeprefix("www."), m[2].removesuffix(".git")
+        pages = re.fullmatch(r"([\w-]+)\.(github|gitlab)\.io", h)
+        if pages:
+            forge.append("%s.com/%s" % (pages[2], pages[1]))
+        elif h in FORGES:
+            if seg and seg not in ("sponsors", "orgs", "projects", "p", "apps"):
+                forge.append(h + "/" + seg)
+        elif not any(h == s or h.endswith("." + s) for s in SHARED):
+            own.append(h)
+    return forge + own
 
 
 def keys(src, n, texts, people):
     k = {src + ":" + n.split(" ")[0].lower()}
     if src == "npm" and n[0] == "@":
         k.add("npm:" + n.split("/")[0].lower())
-    if owner(texts):
-        k.add("owner:" + owner(texts))
+    k |= {"owner:" + o for o in owners(texts)}
     k |= {"person:" + p.strip().lower() for p in people if len(p.strip()) > 3}
     return {hashlib.sha256(x.encode()).hexdigest()[:16] for x in k}
 
@@ -136,8 +153,8 @@ def package(src, n, order, banned):
                 o = order(p)
                 if e not in best or o < best[e][0]:
                     best[e] = (o, p, rd)
-        own = owner(home)
-        return "owner:" + own if own else src + ":" + n.split(" ")[0], k, {e: (p, rd()) for e, (_, p, rd) in best.items()}
+        own = owners(home)
+        return "owner:" + own[0] if own else src + ":" + n.split(" ")[0], k, {e: (p, rd()) for e, (_, p, rd) in best.items()}
     except (OSError, ValueError, KeyError, EOFError, RuntimeError, tarfile.TarError, zipfile.BadZipFile) as x:
         return "unreadable: " + type(x).__name__
 
@@ -179,7 +196,7 @@ def judge(ext, path):
             return ext if ok else None
     except (ValueError, SyntaxError, RecursionError, MemoryError, subprocess.TimeoutExpired):
         return None
-    if ext in ("txt", "cfg", "ini", "conf", "properties") and toml(b):
+    if ext in ("txt", "csv", "cfg", "ini", "conf", "properties") and toml(b):
         return None                                     # TOML by the judge's own definition under another name
     return {"yaml": "yml", "tsx": "ts"}.get(ext, ext)
 
@@ -218,7 +235,8 @@ def main():
     a = ap.parse_args()
     if os.path.exists(os.path.join(a.out, "rows.json")):
         raise SystemExit("already drawn: one draw only")
-    os.makedirs(os.path.join(a.out, "files"), exist_ok=True)
+    for k in ("files", "aside"):
+        os.makedirs(os.path.join(a.out, k), exist_ok=True)
     key = lambda s: hashlib.sha256((a.seed + ":" + s).encode()).hexdigest()  # noqa: E731
     pk = sorted({(p["src"], p["pkg"]) for p in json.load(open(os.path.join(a.train, "packages.json")))})
     kf = os.path.join(a.train, "keys.json")
@@ -249,7 +267,10 @@ def main():
             y = judge(ext, dst)
             if y is None or b[:HEAD] in heads:
                 lost["%s: %s" % (ext, "judge says no" if y is None else "same head")] += 1
-                os.unlink(dst)
+                if y is None and ext in ("txt", "csv", "cfg", "ini", "conf", "properties"):
+                    os.replace(dst, os.path.join(a.out, "aside", i + ".bin"))       # TOML under another name: scored apart
+                else:
+                    os.unlink(dst)
                 continue
             heads.add(b[:HEAD])
             seen.add((g[0], y))
@@ -258,6 +279,10 @@ def main():
     c = collections.Counter()
     for r in json.load(open(os.path.join(a.gov, "rows.json"))):         # FILETYPE-1 test files, never used by a rule of this run
         if r["y"] in ("txt", "html", "xml", "csv", "ps") and c[r["y"]] < 60:
+            if judge(r["y"], os.path.join(a.gov, "files", "%s.bin" % r["id"])) is None:
+                lost["gov %s: judge says no" % r["y"]] += 1
+                shutil.copy(os.path.join(a.gov, "files", "%s.bin" % r["id"]), os.path.join(a.out, "aside", "g%s.bin" % r["id"]))
+                continue
             c[r["y"]] += 1
             shutil.copy(os.path.join(a.gov, "files", "%s.bin" % r["id"]), os.path.join(a.out, "files", "g%s.bin" % r["id"]))
             rows.append({"id": "g%s" % r["id"], "y": r["y"], "site": "gov:" + r["site"], "src": "gov", "name": "", "unseen": False})

@@ -24,7 +24,9 @@ import strings  # noqa: E402
 
 NAME = {"py": "text/x-python", "rb": "text/x-ruby", "go": "text/x-go", "toml": "application/toml"}      # also the order in mimetype's tree
 SIB = {"py": ("rb", "js", "sh"), "rb": ("py", "js", "sh"), "go": ("rs", "js", "proto"), "toml": ("yml", "cfg", "ini")}
-MIN_REC, MIN_GAIN, MAX_FP, MAX_ALL, MAX_SHUFFLED, MIN_FILES = 0.85, 0.30, 0.01, 0.02, 0.10, 100
+CONFUSE = {"py": ("rb", "pyx", "sh"), "rb": ("py", "erb", "ex", "exs", "sh"), "go": ("rs", "c", "h", "java", "kt", "swift", "cs", "proto"),
+           "toml": ("ini", "cfg", "conf", "properties", "yml")}
+MIN_REC, MIN_GAIN, MAX_FP, MAX_CONFUSED, MAX_ALL, MAX_SHUFFLED, MIN_FILES, MIN_CONFUSERS = 0.85, 0.30, 0.01, 0.05, 0.02, 0.10, 100, 40
 _D = {}
 
 
@@ -69,22 +71,26 @@ def count(pred, Y, label):
 
 
 def verdict(new, old, shuffled, groups):
-    if new["n"] < MIN_FILES or groups < MIN_FILES:
+    """False positives count only against files mimetype calls plain text today: the rules are never asked about any other."""
+    if new["n"] < MIN_FILES or groups < MIN_FILES or new["confusers"] < MIN_CONFUSERS:
         return "undecidable"
     miss = [] if new["tp"] >= MIN_REC * new["n"] else ["recall"]
     miss += [] if new["tp"] - old["tp"] >= MIN_GAIN * new["n"] else ["gain"]
-    miss += [] if new["fp"] <= MAX_FP * new["neg"] else ["false positives"]
+    miss += [] if new["fp_plain"] <= MAX_FP * new["neg_plain"] else ["false positives"]
+    miss += [] if new["confused"] <= MAX_CONFUSED * new["confusers"] else ["confusers"]
     miss += [] if all(s["tp"] <= MAX_SHUFFLED * s["n"] for s in shuffled) else ["shuffle"]
     return "misses " + ", ".join(miss) if miss else "ADDED"
 
 
-def outcome(v, wrong, plain, broken, simple_line):
+def outcome(v, wrong, plain, broken, rivals, other_toml=99):
     n = [f for f in NAME if v[f] == "ADDED"]
-    bad = (["wrong new names on %d of %d other files" % (wrong, plain)] if wrong > MAX_ALL * plain else []) + (["mimetype's own tests: " + broken] if broken else [])
+    if other_toml < 30:
+        n = ["TOML (pyproject.toml/Cargo.toml)" if f == "toml" else f for f in n]
+    bad = (["wrong new names on %d of %d other plain-text files" % (wrong, plain)] if wrong > MAX_ALL * plain else []) + (["mimetype's own tests: " + broken] if broken else [])
     if bad:
-        return "NOT USABLE TOGETHER: " + "; ".join(bad) + ". " + str(v) + simple_line
-    return "%d OF 4: rules produced from examples let an isolated copy of mimetype name %s on new packages (dev, not counted). %s%s" % (
-        len(n), ", ".join(n) or "no new format", v, simple_line)
+        return "NOT USABLE TOGETHER: " + "; ".join(bad) + ". " + str(v) + rivals
+    return ("%d OF 4 (four of five screened formats; JavaScript was screened out on the training result): rules produced from examples let an isolated "
+            "copy of mimetype name %s on new packages (dev, not counted). %s%s" % (len(n), ", ".join(n) or "no new format", v, rivals))
 
 
 def go_tests(d):
@@ -117,6 +123,10 @@ def main():
              "nearest neighbour": [j > 0 and TY[i] == f for j, i in got["all", "nearest"]], "five strings": got[f, "five_sites"], "random forest": got["all", "forest"][f]}
         P.update({"shuffled%d" % i: got[f, "shuffled%d" % i][1] for i in range(1, 6)})
         sc = {k: count(p, Y, f) for k, p in P.items()}
+        plain = [i for i, c in enumerate(A) if c[0] == "text/plain" and Y[i] != f]
+        conf = [i for i in plain if Y[i] in CONFUSE[f]]
+        for k, p in P.items():
+            sc[k].update(fp_plain=sum(bool(p[i]) for i in plain), neg_plain=len(plain), confused=sum(bool(p[i]) for i in conf), confusers=len(conf))
         I = [i for i, y in enumerate(Y) if y == f]
         site = [T[i]["site"] for i in I]
         said[f] = verdict(sc["mimetype + learned"], sc["mimetype today"], [sc["shuffled%d" % i] for i in range(1, 6)], len(set(site)))
@@ -128,12 +138,23 @@ def main():
                              "false_positive_formats": fp, "rules": [[[(p, s.hex()) for p, s in c] for c in r] for r in rules[f]]}
         print("%s: %s | groups %d | false positives by format %s" % (f, said[f], len(set(site)), dict(fp)))
         for k, s in sc.items():
-            print("   %-20s %3d/%d  FP %d/%d" % (k, s["tp"], s["n"], s["fp"], s["neg"]))
+            print("   %-20s %3d/%d  FP on plain-text files %d/%d  on confusers %d/%d  on all files %d/%d" % (
+                k, s["tp"], s["n"], s["fp_plain"], s["neg_plain"], s["confused"], s["confusers"], s["fp"], s["neg"]))
         print("   difference, 90% interval:", {k: v and [round(x, 3) for x in v] for k, v in ci.items()})
         print("   by source:", {k: "%d/%d" % (hit[k], v) for k, v in kinds.most_common(8)})
-        s, t = sc["nearest neighbour"], sc["mimetype + learned"]
-        line.append("%s %d/%d FP %d against %d FP %d" % (f, t["tp"], t["n"], t["fp"], s["tp"], s["fp"]))
-    other = [i for i, y in enumerate(Y) if y not in NAME]
+        near = [j >= 0.5 and TY[i] == f for j, i in got["all", "nearest"]]
+        res["formats"][f]["near_copy"] = {str(w).lower(): dict({k: sum(P[k][i] for i in I if near[i] == w) for k in
+                                                                ("mimetype + learned", "nearest neighbour", "random forest")}, n=sum(near[i] == w for i in I)) for w in (True, False)}
+        print("   near copy of a training file (similarity >= .5, same format):", res["formats"][f]["near_copy"])
+        far = res["formats"][f]["near_copy"]["false"]
+        line.append("%s of %d (not near a training file: %d of %d): " % (f, sc["five strings"]["n"], far["mimetype + learned"], far["n"]) + ", ".join("%s %d FP %d" % (k, sc[k]["tp"], sc[k]["fp_plain"]) for k in (
+            "mimetype + learned", "nearest neighbour", "five strings", "random forest")))
+    other = [i for i, y in enumerate(Y) if y not in NAME and A[i][0] == "text/plain"]
+    odd = [i for i, y in enumerate(Y) if y == "toml" and T[i]["name"] not in ("pyproject.toml", "Cargo.toml")]
+    res["toml_other_than_pyproject_and_cargo"] = [sum(NAME["toml"] in B[i] for i in odd), len(odd)]
+    aside = os.path.join(a.test, "aside")
+    ap_ = sorted(os.path.join(aside, x) for x in os.listdir(aside)) if os.path.isdir(aside) else []
+    res["toml_under_another_name_called_toml"] = [sum(NAME["toml"] in c for c in host.ask(new, ap_)) if ap_ else 0, len(ap_)]
     wrong = [i for i in other if A[i][0] != B[i][0]]
     unseen = [i for i in other if T[i]["unseen"]]
     res["new_names_on_other_files"] = [len(wrong), len(other)]
@@ -141,10 +162,10 @@ def main():
     res["changed_answers_that_were_not_plain_text"] = sum(x[0] != y[0] and x[0] != "text/plain" for x, y in zip(A, B))
     before, after = go_tests(orig), go_tests(new)
     res["upstream_tests"] = {"original": before, "learned": after}
-    for k in ("new_names_on_other_files", "new_names_on_formats_never_trained", "changed_answers_that_were_not_plain_text", "upstream_tests"):
+    for k in ("toml_other_than_pyproject_and_cargo", "toml_under_another_name_called_toml", "new_names_on_other_files", "new_names_on_formats_never_trained", "changed_answers_that_were_not_plain_text", "upstream_tests"):
         print(k, res[k])
     res["outcome"] = outcome(said, len(wrong), len(other), ", ".join(sorted(set(after) - set(before))),
-                             ". This is not an advantage over a simple method; engine against nearest neighbour: " + "; ".join(line))
+                             ". This is not an advantage over a simple method: " + "; ".join(line), len(odd))
     print("OUTCOME", res["outcome"])
     with open(a.out, "w") as h:
         json.dump(res, h, indent=1, sort_keys=True)
