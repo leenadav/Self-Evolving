@@ -72,8 +72,17 @@ class T(unittest.TestCase):
 
     def test_linked_packages_are_one_group(self):
         D = load("draw")
-        g = D.groups([("a", {"k1"}), ("b", {"k2"}), ("c", {"k1", "k3"}), ("d", {"k3"}), ("b", {"k4"}), ("e", {"k4"})])
+        few = [("a", {"k1"}), ("b", {"k2"}), ("c", {"k1", "k3"}), ("d", {"k3"}), ("b", {"k4"}), ("e", {"k4"})]
+        g, split = D.groups(few + [("z%d" % i, {"y%d" % i}) for i in range(94)])
+        self.assertEqual(split, [])
+        g = {k: v for k, v in g.items() if k[0] != "z"}
         self.assertEqual(g, {"a": "a", "c": "a", "d": "a", "b": "b", "e": "b"})
+
+    def test_a_giant_group_falls_back_to_owners(self):
+        D = load("draw")
+        g, split = D.groups([("s%d" % (i // 2), {"n%d" % i, "unknown"}) for i in range(20)] + [("u%d" % i, {"m%d" % i}) for i in range(3)])
+        self.assertEqual(split, [20])
+        self.assertEqual(len(set(g.values())), 13)
 
     def test_a_group_is_in_one_half(self):
         D = load("draw")

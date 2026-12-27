@@ -18,11 +18,13 @@ sys.path[:0] = [FT, os.path.join(FT, "code3")]
 import sources  # noqa: E402
 
 B = sources.base
+MAX_SHARE = .05
 three = sources.load("ft3_draw", os.path.join(FT, "code3", "draw.py"))
 
 
 def groups(packages):
-    """packages: [(site, keys)]. Packages that share any key (name, owner, author), directly or through others, are one group: {site: group}."""
+    """packages: [(site, keys)]. Packages that share any key (name, owner, author), directly or through others, are one group: ({site: group}, sizes of groups split).
+    A group with over MAX_SHARE of the packages is chained by some string many share ("unknown", a mailbox): it falls back to one group per site (first owner)."""
     up = {}
 
     def top(x):
@@ -38,7 +40,10 @@ def groups(packages):
     for site, _ in packages:                                  # a group is named after its first site, not after the shape of the tree
         t = top("site:" + site)
         name[t] = min(name.get(t, site), site)
-    return {site: name[top("site:" + site)] for site, _ in packages}
+    out = {site: name[top("site:" + site)] for site, _ in packages}
+    size = collections.Counter(out[site] for site, _ in packages)
+    big = {g for g, n in size.items() if n > MAX_SHARE * len(packages)}
+    return {site: site if g in big else g for site, g in out.items()}, sorted(size[g] for g in big)
 
 
 def half(group):
@@ -73,12 +78,13 @@ def main():
     heads = {three.read(os.path.join(d, "files", "%s.bin" % r["id"]))[:B.HEAD] for d in (a.train, a.before) for r in json.load(open(os.path.join(d, "rows.json")))}
     todo = [(s, p) for s, v in B.names(key).items() for p in v[:a.packages]]
     got = three.ask(todo, key, banned)
-    group = groups([(g[0], g[1]) for _, g in got if not isinstance(g, str)])
+    group, split = groups([(g[0], g[1]) for _, g in got if not isinstance(g, str)])
     rows, lost, _ = three.collect(got, key, a.out, heads, lambda e: True, lambda y: 4 * B.MAXN.get(y, 100), "main")
     for r in rows:
         r["group"] = group[r["site"]]
         r["half"] = half(r["group"])
     three.save(a.out, rows, lost)
+    print("groups split for holding over 5%% of the packages: %d, packages in them %s" % (len(split), split))
     print("largest groups, files:", collections.Counter(r["group"] for r in rows).most_common(5))
     print(collections.Counter(r["half"] for r in rows), collections.Counter((r["half"], r["y"]) for r in rows if r["y"] in ("py", "rb", "go", "toml")))
 
