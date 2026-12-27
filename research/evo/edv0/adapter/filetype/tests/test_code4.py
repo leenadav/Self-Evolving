@@ -58,14 +58,24 @@ class T(unittest.TestCase):
 
     def test_outcome(self):
         R = load("run")
-        ok = lambda **k: R.outcome(**dict(dict(found=(50, 10.0), fixed=[.001, .01], rand=[.001, .01], wrong=20, base=1000, recall={f: (180, 175, 200) for f in R.NAME}, broken="", floor="", tail=""), **k))  # noqa: E731
-        self.assertTrue(ok().startswith("FINDS ITS MISTAKES; CORRECTING ON THEM HELPS"))
-        self.assertTrue(ok(found=(49, 10.0)).startswith("DOES NOT FIND"))
-        for k in ({"fixed": [0, .01]}, {"rand": [0, .01]}, {"wrong": 21}, {"recall": {"py": (180, 173, 200)}}, {"broken": "TestX"}):
-            self.assertTrue(ok(**k).startswith("FINDS ITS MISTAKES; CORRECTING ON THEM DOES NOT"), k)
+        ok = lambda **k: R.outcome(**dict(dict(found=(50, 80, 10.0, 16.0), fixed=[.001, .01], rand=[.001, .01], beaten=4, wrong=20, base=1000, recall={f: (180, 175, 200) for f in R.NAME}, broken="", floor="", tail=""), **k))  # noqa: E731
+        self.assertTrue(ok().startswith("MARKS A PART OF ITS MISTAKES; CORRECTING ON THEM HELPS"))
+        self.assertTrue(ok(found=(49, 80, 10.0, 16.0)).startswith("DOES NOT MARK"))
+        self.assertTrue(ok(found=(50, 80, 10.0, 17.0)).startswith("DOES NOT MARK"))
+        for k in ({"fixed": [0, .01]}, {"rand": [0, .01]}, {"beaten": 3}, {"wrong": 21}, {"recall": {"py": (180, 173, 200)}}, {"broken": "TestX"}):
+            self.assertTrue(ok(**k).startswith("MARKS A PART OF ITS MISTAKES; CORRECTING ON THEM DOES NOT"), k)
         self.assertTrue(ok(floor="few").startswith("UNDECIDABLE"))
 
-    def test_an_owner_is_in_one_half(self):
+    def test_expected_with_the_same_answers(self):
+        R = load("run")
+        self.assertEqual(R.expected([0, 1, 4], ["py", "py", None, None, None, None], {0, 2}), 1.25)     # 2 x 1/2 + 1 x 1/4
+
+    def test_linked_packages_are_one_group(self):
+        D = load("draw")
+        g = D.groups([("a", {"k1"}), ("b", {"k2"}), ("c", {"k1", "k3"}), ("d", {"k3"}), ("b", {"k4"}), ("e", {"k4"})])
+        self.assertEqual(g, {"a": "a", "c": "a", "d": "a", "b": "b", "e": "b"})
+
+    def test_a_group_is_in_one_half(self):
         D = load("draw")
         self.assertEqual({D.half("owner:x") for _ in range(3)}, {D.half("owner:x")})
         n = collections.Counter(D.half("owner:%d" % i) for i in range(1000))
