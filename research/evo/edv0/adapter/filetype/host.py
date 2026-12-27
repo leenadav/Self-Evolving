@@ -26,12 +26,14 @@ func main(){ if os.Args[1]=="full" { mimetype.SetLimit(0) }
 NAME = {"doc": "application/msword", "ppt": "application/vnd.ms-powerpoint", "xml": "text/xml"}
 
 
-def build(work, tag, module, dets):
+def build(work, tag, module, dets, edit=None):
     d = os.path.join(work, tag)
     shutil.copytree(module, d + "/m")
     subprocess.run(["chmod", "-R", "u+w", d], check=True)
     if dets:
         emit_go.install(d + "/m", dets)
+    if edit:
+        edit(d + "/m")
     os.makedirs(d + "/x")
     open(d + "/x/main.go", "w").write(MAIN)
     open(d + "/x/go.mod", "w").write("module x\ngo 1.24\nrequire github.com/gabriel-vasile/mimetype v1.4.17\n"
