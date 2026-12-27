@@ -56,7 +56,8 @@ def get(u, cap=base.ARCHIVE, **h):
 
 
 def js(u):
-    return json.loads(get(u, 80000000, Accept="application/json") or "{}")
+    b = get(u, 80000000, Accept="application/json") or b"{}"
+    return json.loads(gzip.decompress(b) if b[:2] == b"\x1f\x8b" else b)       # a package whose name ends in "gz" is left packed by get
 
 
 def names(key, want=EXTRA):
