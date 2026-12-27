@@ -1,6 +1,6 @@
-# FILETYPE-2: can rules the engine produces from examples add four formats to mimetype? RULE rev 1
+# FILETYPE-2: can rules the engine produces from examples add four formats to mimetype? RULE rev 2
 
-Rev 1 answers the CF's and the red team's (RT-25) reviews of 2f569e67. Still nothing drawn.
+Rev 1 answers the CF's and the red team's (RT-25) reviews of 2f569e67. Rev 2 changes text only. Still nothing drawn.
 
 27 Dec 2026. Lee's card, 12:31Z: "yes, add 4 formats and test". DEV ONLY, not counted, one run. No protocol data, no spending, no upstream change.
 Nothing of the test sample has been drawn.
@@ -16,7 +16,9 @@ and no answer more specific than that can change.
 **How the four were chosen, disclosed.** Five formats were screened on the training sample (held out by package owner). JavaScript was dropped because the engine
 found too few. The five were picked before any number was seen; the four were picked after. All five, held out by owner:
 Python 176/195 (.903), JavaScript 140/199 (.704), Ruby 188/197 (.954), Go 192/200 (.960), TOML 134/148 (.905). These numbers are optimistic for the four. The test sample is new.
-**When the bars were written, disclosed.** After the screening numbers above and before the rehearsal (Python 33/40, TOML 24/29, both under .85). They were not moved after it.
+**When the bars were written, disclosed.** After the screening numbers above and before the rehearsal (Python 33/40, TOML 24/29, both under .85). The 85%, 30-point and shuffle
+bars did not move after it. After it, on the red team's request, bar 2 and the set bar got a smaller base (plain-text files only) and bar 3 with its floor of 40 was added. All three changes make the
+rule stricter than rev 0. The 5% is FILETYPE-1's sibling bar and the 40 was the red team's proposal; both were written into the code before any confuser count had been printed.
 .85 was set somewhat below the screening results; it is a statement of what would be useful, not a hard-chosen bar.
 
 **Test data** (`draw.py`, once, after review): 450 packages each from PyPI, RubyGems, npm, the Go proxy and crates.io, in hash order; the newest version, except Go,
@@ -50,7 +52,11 @@ Otherwise the outcome is NOT USABLE TOGETHER, whatever the formats' own verdicts
 simple method. Also printed: recall by registry and, for TOML, by file name (the training TOML is mostly pyproject.toml and Cargo.toml, so a pass would mostly be about
 those; if fewer than 30 test files have another name, the outcome says "TOML (pyproject.toml/Cargo.toml)"), and new names on formats that never occurred in training (`unseen`).
 
-**Prediction:** Ruby and Go ADDED; Python and TOML about even (training sample, rule alone: .903 and .905; in the one-fold rehearsal through mimetype .825 and .828). Set usable: likely.
+**Prediction, restated for the rev 1 bars:** unchanged. Ruby and Go ADDED; Python and TOML about even, because of recall. Set usable: likely. On the training sample, held out by owner (rule
+alone, before mimetype's own answers), confusers called by the name: Python 1/295, Ruby 3/316 (all three erb), Go 1/100, TOML 3/198 (all cfg). So bar 3 should hold; Ruby's risk is erb and other embedded
+Ruby. The 1% bar is closer: Python had 12 false positives there, Ruby 10, Go 7, TOML 6, against roughly 1,700 plain-text files.
 
-**Frozen** by the commit and sha256 values in the review request. No bar, method or data changes after the draw. A crash may be fixed and disclosed; a result is not re-run.
+**Frozen** by the commit and sha256 values in the review request. Frozen inputs (sha256, first 8): training rows.json ea89d496, packages.json f16b1738, files.tgz 7751067b, and keys.json 83f08497, the
+exclusion list, rebuilt by the committed draw.py (3a3705f7). A host shared by unrelated projects that the code does not list (such as vercel.app) would merge their owners; that only lowers the owner count.
+Python and other tools: the versions of the machine that runs it, written in the result. No bar, method or data changes after the draw. A crash may be fixed and disclosed; a result is not re-run.
 **Stop:** report to Lee. Nothing goes to the mimetype project; that would be Lee's decision.
