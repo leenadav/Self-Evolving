@@ -6,7 +6,7 @@ The outcome line reads "MARKS A PART OF ITS MISTAKES; CORRECTING ON THEM HELPS".
 **What happened.** The FILETYPE-2 rules got 4,074 new plain-text files without labels. In two rounds the engine marked the 200 it doubted most (its voters split); only those 200 got an answer; it corrected its rules with them.
 Then the rules were tried on 4,121 other new files.
 
-**Does it find its mistakes?** Of the 146 mistakes the starting rules make in the pool, the 200 marked files hold **73 (50%)**. As many random files would hold 7.2; random files with the same engine answers 8.7.
+**Does it mark its mistakes?** Of the 146 mistakes the starting rules make in the pool, the 200 marked files hold **73 (50%)**. As many random files would hold 7.2; random files with the same engine answers 8.7.
 So 10 times and 8 times as many (bars: 5 and 3). Round one held 36, round two 37.
 52 of the 146 had all votes alike, which doubt cannot see.
 
@@ -21,8 +21,8 @@ So 10 times and 8 times as many (bars: 5 and 3). Round one held 36, round two 37
 | picks by a simple method (nearest file) | 200 | 126 | 32 | 337 | 357 | 340 | 392 |
 | the whole pool | 4,074 | 105 | 21 | 330 | 363 | 343 | 400 |
 
-- Before against own picks: 47 fewer mistakes, 90% interval of the drop 0.7 to 1.5 points.
-- Own picks against random files: 42 fewer on average, interval 0.7 to 1.3 points, and fewer than each of the 5 draws.
+- Before against own picks: 47 fewer mistakes, 90% interval of the drop 0.7 to 1.5 points. Of these, 32 are wrong names on other files (66 to 34) and 15 are files of the four formats (98 to 83; Python gives most, Go got 2 worse).
+- Own picks against random files: 42 fewer on average, interval 0.7 to 1.3 points, and fewer than each of the 5 draws. Random files themselves gave 5 fewer than before on average, from 12 fewer to 1 more.
 - Wrong names 1.3% (limit 2%); the largest loss of recall is Go, 2 files of 353; all of mimetype's own tests pass.
 - Not only copies: 69 test files are near one the engine had labelled (mistakes on them 12 to 4). On the 3,821 test files near no file labelled by own picks or random draws: before 152, own picks 112, random 150.8
   (interval own against random 0.7 to 1.3 points).
