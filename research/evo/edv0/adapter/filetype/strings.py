@@ -12,7 +12,7 @@ Standard library only, deterministic (ties: gain, then shorter, then byte order)
 import math
 
 NS = (3, 5, 8)      # n-gram lengths, picked on the FILETYPE-0 sample (development data)
-MIN_SITES = 4        # a string must occur in positives (or, negated, in negatives) of at least this many sites
+MIN_SITES = 4        # an alternative must rest on positives of at least this many sites; features() also uses it as a floor on ROWS
 MAX_CONJ = 5
 MAX_ATOMS = 8
 

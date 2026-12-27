@@ -41,10 +41,25 @@ class T(unittest.TestCase):
         self.assertIn("if false {", g)
 
     def test_simple_methods(self):
-        X, _, Y, _, _ = data()
+        X, st, Y, _, _ = data()
         for m, f in simple.ALL.items():
-            h = f(X, Y, range(60), "p", ("n",))
+            h = f(X, Y, st, range(60), "p", ("n",))
             self.assertIsInstance(h(X[0]), bool, m)
+
+    def test_verdicts(self):
+        import run
+        ok = {"tp": 95, "n": 100, "sib": 80, "solved": True, "clean": True}
+        shuf = [{"tp": 0, "n": 100}] * 5
+        self.assertEqual(run.verdict("ppt", ok, shuf, 30, True, 0.1, [0.02, 0.2]), "WIN")
+        self.assertEqual(run.verdict("ppt", ok, shuf, 19, True, 0.1, [0.02, 0.2]), "undecidable")
+        self.assertEqual(run.verdict("ppt", dict(ok, sib=59), shuf, 30, True, 0.1, [0.02, 0.2]), "undecidable")
+        self.assertEqual(run.verdict("ppt", ok, shuf[:4] + [{"tp": 11, "n": 100}], 30, True, 0.1, [0.02, 0.2]), "fails the shuffle bar")
+        self.assertEqual(run.verdict("ppt", ok, shuf, 30, False, 0.9, [0.8, 1.0]), "no valid rival")
+        self.assertEqual(run.verdict("ppt", dict(ok, solved=False), shuf, 30, True, 0.1, [0.02, 0.2]), "better recall, but misses line 1")
+        self.assertEqual(run.verdict("ppt", ok, shuf, 30, True, 0.04, [0.02, 0.2]), "not better than simple methods")
+        self.assertTrue(run.outcome({"doc": "ok", "ppt": "WIN", "xml": "WIN"}).startswith("BOTH"))
+        self.assertTrue(run.outcome({"doc": "ok", "ppt": "WIN", "xml": "undecidable"}).startswith("ONE"))
+        self.assertTrue(run.outcome({"doc": "pipeline defect", "ppt": "WIN", "xml": "WIN"}).startswith("INVALID"))
 
 
 if __name__ == "__main__":

@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""The simple methods a learned rule must beat. Each: fit(X, Y, idx, label, siblings) -> predicate over bytes."""
+"""The simple methods a learned rule must beat. Each: fit(X, Y, S, idx, label, siblings) -> predicate over bytes; S = sites.
+
+String methods: one_string / three_strings take the widest-covering strings with almost no training false positives (the strongest
+single string FILETYPE-0's correction found); *_sites count SITES (at least 4, the engine's own rule) instead of files; five_sites
+allows as many alternatives as the engine; best_margin is FILETYPE-0's first choice, recall minus false-positive rate.
+"""
 import collections
 
 NS = (3, 4, 5, 8)
@@ -9,18 +14,28 @@ def _grams(x):
     return {x[i:i + n] for n in NS for i in range(len(x) - n + 1)}
 
 
-def _strings(X, Y, idx, label, sib, k):
+def _strings(X, Y, S, idx, label, sib, k, by_site=False):
     G = {i: _grams(X[i]) for i in idx}
     pos = [i for i in idx if Y[i] == label]
     neg = [i for i in idx if Y[i] != label]
     sb = [i for i in neg if Y[i] in sib]
-    a, b, s = (collections.Counter(g for i in I for g in G[i]) for I in (pos, neg, sb))
-    ok = [g for g in a if a[g] >= 5 and b[g] <= 0.01 * len(neg) and s[g] <= 0.025 * max(1, len(sb))]
+
+    def cover(rows):
+        if by_site:
+            by = collections.defaultdict(set)
+            for i in rows:
+                by[S[i]] |= G[i]
+            return collections.Counter(g for v in by.values() for g in v)
+        return collections.Counter(g for i in rows for g in G[i])
+    a = cover(pos)
+    b, s = (collections.Counter(g for i in rows for g in G[i]) for rows in (neg, sb))
+    low = 4 if by_site else 5
+    ok = [g for g in a if a[g] >= low and b[g] <= 0.01 * len(neg) and s[g] <= 0.025 * max(1, len(sb))]
     left, chosen = set(pos), []
     for _ in range(k):
-        c = collections.Counter(g for i in left for g in G[i])
+        c = cover(left)
         g = max(ok, key=lambda g: (c[g], g), default=None)
-        if g is None or c[g] < 5:
+        if g is None or c[g] < low:
             break
         chosen.append(g)
         left = {i for i in left if g not in G[i]}
@@ -35,7 +50,28 @@ def three_strings(*a):
     return _strings(*a, k=3)
 
 
-def prefix(X, Y, idx, label, sib):
+def one_sites(*a):
+    return _strings(*a, k=1, by_site=True)
+
+
+def three_sites(*a):
+    return _strings(*a, k=3, by_site=True)
+
+
+def five_sites(*a):
+    return _strings(*a, k=5, by_site=True)
+
+
+def best_margin(X, Y, S, idx, label, sib):
+    a, b = collections.Counter(), collections.Counter()
+    for i in idx:
+        (a if Y[i] == label else b).update(_grams(X[i]))
+    n = sum(Y[i] == label for i in idx)
+    g = max(a, key=lambda g: (a[g] / n - b[g] / (len(idx) - n), g))
+    return lambda x: g in x
+
+
+def prefix(X, Y, S, idx, label, sib):
     P = [X[i] for i in idx if Y[i] == label]
     n = 0
     while n < min(map(len, P)) and len({p[n] for p in P}) == 1:
@@ -43,7 +79,7 @@ def prefix(X, Y, idx, label, sib):
     return lambda x, h=P[0][:n]: bool(h) and x.startswith(h)
 
 
-def mask(X, Y, idx, label, sib):
+def mask(X, Y, S, idx, label, sib):
     P = [X[i] for i in idx if Y[i] == label]
     con = [(k, P[0][k]) for k in range(min(map(len, P))) if len({p[k] for p in P}) == 1]
     return lambda x: bool(con) and all(k < len(x) and x[k] == v for k, v in con)
@@ -63,13 +99,14 @@ def _nn(X, Y, idx, label, n):
     return f
 
 
-def nearest512(X, Y, idx, label, sib):
+def nearest512(X, Y, S, idx, label, sib):
     return _nn(X, Y, idx, label, 512)
 
 
-def nearest4096(X, Y, idx, label, sib):
+def nearest4096(X, Y, S, idx, label, sib):
     return _nn(X, Y, idx, label, 4096)
 
 
-ALL = {"one_string": one_string, "three_strings": three_strings, "prefix": prefix, "mask": mask, "nearest512": nearest512,
+ALL = {"one_string": one_string, "three_strings": three_strings, "one_sites": one_sites, "three_sites": three_sites,
+       "five_sites": five_sites, "best_margin": best_margin, "prefix": prefix, "mask": mask, "nearest512": nearest512,
        "nearest4096": nearest4096}
