@@ -162,6 +162,9 @@ def main():
             """Ordinary grouping: five typical files of each of the groups js are asked about, by the same naming rule; no rule of the engine's."""
             name = {j: discover.name([truth[U[i]] for i in discover.typical(G.near, G.of, j, uo)]) for j in js}
             return G.names(ZT, {j: y for j, y in name.items() if y})
+        tight = [None] * len(TU)                                           # the same 84 groups, the tightest instead of those whose rules agree; no draw, so the same in all five
+        for k, j in discover.cohesive(grouping, len(ask)):
+            tight = [b or c for b, c in zip(tight, plain_groups(grouping[k], [j]))]
         for d in range(1, DRAWS + 1):
             L = random.Random("answers%d" % d).sample(U, asked)
             got = {"nearest file": [truth[L[k]] for _, k in spread(near, TU, [X[i] for i in L])]} if L else {}
@@ -170,6 +173,7 @@ def main():
             few, many = discover.Grouping(space, max(2, len(ask)), d), discover.Grouping(space, max(discover.GROUPS), d)
             got["ordinary grouping, few groups"] = plain_groups(few, range(len(ask)))
             got["ordinary grouping, the tightest groups"] = plain_groups(many, many.tightest(len(ask)))
+            got["the engine's groupings, the tightest groups"] = tight
             sc = {k: score(v, tu) for k, v in got.items()}
             rival.append(max((len(good(s)) for s in sc.values()), default=0))
             detail.append({k: {"good": good(s), "score": s} for k, s in sc.items()})
@@ -190,8 +194,8 @@ def main():
     floor = "a part has under 1,000 plain-text files" if min(len(look), len(trial), len(T)) < 1000 else "fewer than 4 unknown kinds with %d test files" % MIN_FILES if sum(
         k >= MIN_FILES for y, k in n.items() if y and y != "txt") < 4 else ""
     tail = ("%d unlabelled files no rule named, %d groups in 4 groupings, %d passed the engine's own test, %d of them asked about, %d answers. On %d other files no rule named: %s. All new names together: right %d of %d. "
-            "Kinds with %d or more test files that it did not find: %s. Simple methods with as many answers: %s good kinds in %d draws. The answers are file endings, checked by a parser for some kinds only.") % (
-        len(U), N, sum(g["real"] for g in groups), len(ask), asked, len(TU), show(mine), pooled[0], pooled[1], MIN_FILES, missed, rival, DRAWS)
+            "The same groups and names without its rules (nearest centre) find well: %s. Kinds with %d or more test files that it did not find: %s. Simple methods with as many answers: %s good kinds in %d draws. The answers are file endings, checked by a parser for some kinds only.") % (
+        len(U), N, sum(g["real"] for g in groups), len(ask), asked, len(TU), show(mine), pooled[0], pooled[1], good(bare), MIN_FILES, missed, rival, DRAWS)
     res = {"groups": groups, "random groups": control, "score": mine, "rivals": detail, "rival": rival, "without rules": bare, "asked": asked, "there": {str(k): v for k, v in n.items()},
            "parts": {"look": len(look), "unnamed": len(U), "trial": len(trial), "test": len(T), "test unnamed": len(TU)}, "upstream_tests": tests, "changed": changed,
            "wrong_on": {y: collections.Counter(b for s, b in zip([ans[i] for i in T], tt) if s == y and b != y).most_common(8) for y in mine},

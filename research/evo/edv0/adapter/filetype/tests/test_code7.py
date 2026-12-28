@@ -32,6 +32,18 @@ class T(unittest.TestCase):
         mixed = [1] * 40 + [5] * 10 + [0] * 50
         self.assertEqual(D.choose({0: inside_a, 1: b, 2: a, 3: mixed}), [2, 1])
 
+    def test_cohesive(self):
+        class G:
+            def __init__(self, of, m):
+                self.of, self.m = of, m
+
+            def cohesion(self):
+                return self.m
+        of = [0] * 10 + [1] * 10
+        g = {2: G(of, {0: .9, 1: .5}), 3: G([0] * 9 + [2] + [1] * 10, {0: .8, 1: .7})}
+        self.assertEqual(D.cohesive(g, 9), [(2, 0), (3, 1)])               # (3, 0) and (2, 1) are mostly in groups taken already
+        self.assertEqual(D.cohesive(g, 1), [(2, 0)])
+
     def test_name(self):
         self.assertEqual(D.name(["rs"] * 5), "rs")
         self.assertIsNone(D.name(["rs"] * 4 + ["md"]))

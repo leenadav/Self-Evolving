@@ -44,10 +44,14 @@ class Grouping:
         mine = sorted(self.near[i][j] for i in range(len(self.of)) if self.of[i] == j)
         return mine[len(mine) * LOOSE // 100]
 
-    def tightest(self, n):
+    def cohesion(self):
+        """{group: mean similarity of its files to its centre}, for groups that are not tiny."""
         size = {j: self.of.count(j) for j in set(self.of)}
-        mean = {j: sum(self.near[i][j] for i in range(len(self.of)) if self.of[i] == j) / size[j] for j in size}
-        return sorted((j for j in size if size[j] >= POS // 10), key=lambda j: -mean[j])[:n]
+        return {j: sum(self.near[i][j] for i in range(len(self.of)) if self.of[i] == j) / size[j] for j in size if size[j] >= POS // 10}
+
+    def tightest(self, n):
+        mean = self.cohesion()
+        return sorted(mean, key=lambda j: (-mean[j], j))[:n]
 
     def names(self, Z, name):
         """Without any rule: a file (a row of Z) gets the name of the group with the nearest centre, if that group has a name and the file is near enough."""
@@ -103,6 +107,17 @@ def choose(tried):
         mine = {i for i, v in enumerate(tried[g]) if v >= 3}
         if len(mine & taken) <= SHARED * len(mine):
             out.append(g)
+            taken |= mine
+    return out
+
+
+def cohesive(grouping, n):
+    """Rival of choose(): the n tightest groups of all the groupings together, with the same rule for overlaps, on the files in the groups. No rule and no other files."""
+    out, taken = [], set()
+    for _, k, j in sorted((-m, k, j) for k, G in grouping.items() for j, m in G.cohesion().items()):
+        mine = {i for i, g in enumerate(grouping[k].of) if g == j}
+        if len(out) < n and len(mine & taken) <= SHARED * len(mine):
+            out.append((k, j))
             taken |= mine
     return out
 
