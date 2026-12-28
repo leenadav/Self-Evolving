@@ -67,9 +67,9 @@ def forest(a):
     """The engine with an ordinary second half instead of our rules: a random forest learned from the engine's own answers (counted five times) and the guesser's sure names.
     Returns its probabilities on the test files, in the guesser's order of kinds, averaged half and half with the guesser's."""
     from sklearn.ensemble import RandomForestClassifier
-    heard, sure, names, P, seed = a
-    F, S = _D["F"][CYCLES], _D["S"]
-    at = {i: r for r, i in enumerate(i for k in S for i in S[k])}
+    c, heard, sure, names, P, seed = a
+    F, S = _D["F"][c], _D["S"]
+    at = {i: r for r, i in enumerate(i for k in range(1, c + 1) for i in S[k])}
     more = sorted(set(sure) - set(heard))
     I = sorted(heard) + engine.random.Random("forest%d" % seed).sample(more, min(FOREST, len(more)))
     m = RandomForestClassifier(200, random_state=seed).fit(F[1][[at[i] for i in I]], [heard.get(i, sure.get(i)) for i in I], sample_weight=[5 if i in heard else 1 for i in I])
@@ -281,7 +281,7 @@ def changes(before, after, truth):
 
 
 def outcome(b, tail):
-    """b, a list per build: kinds, early (named, wrong), last (named, wrong), fixed (early mistakes gone, early right names now wrong), net: 90% interval of the first minus the second in shares of the test files, rows: 90% intervals of (right names after 8 - after 4), (after 4 - after 2);
+    """b, a list per build: kinds, early (named, wrong), last (named, wrong), fixed (early mistakes gone, early right names now wrong), net: 90% interval of the first minus the second in shares of the test files, beyond: the same, minus the ordinary learner's, rows: 90% intervals of (right names after 8 - after 4), (after 4 - after 2);
     rival: 90% interval of (engine - ordinary learner) in shares of the test files, share: engine's right names / the learner's; broken; floor."""
     if b["floor"]:
         return "UNDECIDABLE (dev, not counted): " + b["floor"]
@@ -293,7 +293,8 @@ def outcome(b, tail):
     a += ["the share of wrong names did not fall in a build"] * any(w * m >= v * n for (n, w), (m, v) in zip(b["last"], b["early"]))
     a += ["mimetype's own tests: " + b["broken"]] if b["broken"] else []
     end = "BETTER THAN ORDINARY METHODS" if b["rival"][0] > 0 else "AS GOOD AS ORDINARY METHODS" if b["share"] >= .97 else "WORSE THAN ORDINARY METHODS"
-    return "%s, %s (dev, not counted). %s%s" % ("DOES NOT KEEP GETTING BETTER AND CORRECTING ITSELF" if a else "STARTING FROM NOTHING, KNOWS MORE AFTER EACH STEP AND CORRECTS ITSELF", end, "Misses: " + "; ".join(a) + ". " if a else "", tail)
+    return "%s, %s (dev, not counted). %s%s" % ("DOES NOT KEEP GETTING BETTER AND CORRECTING ITSELF" if a else "STARTING FROM NOTHING, KNOWS MORE AFTER EACH STEP AND CORRECTS ITSELF" + (
+        " MORE THAN AN ORDINARY LEARNER DOES" if b["beyond"][0] > 0 else " (AS A LEARNER THAT HEARS MORE ANSWERS DOES)"), end, "Misses: " + "; ".join(a) + ". " if a else "", tail)
 
 
 def main():
@@ -322,6 +323,7 @@ def main():
     print("features %.0fs" % (time.time() - t0), flush=True)
     arms = [("engine", b) for b in range(1, BUILDS + 1)] + [("ordinary", b) for b in range(1, BUILDS + 1)] + [("random", b) for b in range(1, BUILDS + 1)]
     heard, rules, said, halves, log = {k: {} for k in arms}, {}, {k: {} for k in arms}, {k: {} for k in arms[:BUILDS]}, []
+    said.update({(w, b): {} for w in ("guesser", "forest") for b in range(1, BUILDS + 1)})     # these two hear what the engine hears
     with Pool(a.procs) as p:                                               # forked here, so the workers have the features
         chunks = lambda I: [I[j:j + 500] for j in range(0, len(I), 500)]  # noqa: E731
 
@@ -362,16 +364,17 @@ def main():
                 rules[k] = {y: r for (m, y, _, _), r in zip(jobs, got) if m == k}
                 v, names, W = ruled(rules[k], T), P[k][0], P[k][3]
                 said[k][c] = engine.say(names, engine.together(names, W, v), engine.LEVEL)
+                said["guesser", k[1]][c] = {lv: engine.say(names, W, lv) for lv in LEVELS}
                 halves[k][c] = {"rules alone": engine.pick(v, len(T)), "guesser alone": engine.say(names, W, engine.LEVEL)}
             for k in arms:
                 if k[0] != "engine":
                     said[k][c] = {lv: engine.say(P[k][0], P[k][3], lv) for lv in LEVELS}
                 s = sums(said[k][c] if k[0] == "engine" else said[k][c][.3], truth)
                 print("%5.0fs cycle %d %s %d: %d answers, %d kinds found well, right %d of %d names" % (time.time() - t0, c, k[0], k[1], len(heard[k]), len(s["good"]), s["right"], s["named"]), flush=True)
-        pairs = p.map(forest, [(heard[k], sures[k], P[k][0], P[k][3], k[1]) for k in arms[:BUILDS]], 1)
+            if c in (EARLY, CYCLES):
+                for k, W in zip(arms, p.map(forest, [(c, heard[k], sures[k], P[k][0], P[k][3], k[1]) for k in arms[:BUILDS]], 1)):
+                    said["forest", k[1]][c] = {lv: engine.say(P[k][0], W, lv) for lv in LEVELS}
     B = arms[:BUILDS]
-    for k, W in zip(B, pairs):
-        said["forest", k[1]] = {CYCLES: {lv: engine.say(P[k][0], W, lv) for lv in LEVELS}}
     go, same = {}, {}
     for k in B:
         tag = "build%d" % k[1]
@@ -389,7 +392,7 @@ def main():
         res["halves"][k[1]] = {c: {h: sums(v, truth) for h, v in halves[k][c].items()} for c in S}
     for k in list(said)[BUILDS:]:
         res["learners"]["%s %d" % k] = {c: {lv: {a: b for a, b in sums(v, truth).items() if a != "score"} for lv, v in x.items()} for c, x in said[k].items()}
-    beside = {"ordinary": [], "random": [], "forest": []}
+    beside = {"ordinary": [], "random": [], "guesser": [], "forest": []}
     for k in B:                                                            # each learner at the lowest level at which its names are right as often as the engine's
         e = res["engine"][k[1]][CYCLES]
         for w in beside:
@@ -397,14 +400,20 @@ def main():
             beside[w].append(next((lv for lv in LEVELS if L[lv]["right"] * e["named"] >= e["right"] * L[lv]["named"]), LEVELS[-1]))
     mine = {c: mean([hit(said[k][c]) for k in B]) for c in S}
     his = {w: mean([hit(said[w, k[1]][CYCLES][lv]) for k, lv in zip(B, v)]) for w, v in beside.items()}
-    best = max(his, key=lambda w: sum(his[w]))                             # the best of the three, seen on the test, is the one that counts
+    best = max(his, key=lambda w: sum(his[w]))                             # the best of the four, seen on the test, is the one that counts
     rows = {"from cycle %d to %d" % (x, y): ft1.boot(mine[y], mine[x], sites) for x, y in ((2, 4), (4, 8))}
     rival = ft1.boot(mine[CYCLES], his[best], sites)
-    was = lambda c: mean([[bool(e) and x is not None and x != t for e, x, t in zip(said[k][EARLY], said[k][c], truth)] for k in B])  # noqa: E731
-    net = ft1.boot(was(EARLY), was(CYCLES), sites)                         # on the files that had a name after cycle 2: wrong then, minus wrong now
+    pair = {"engine": [(said[k][EARLY], said[k][CYCLES]) for k in B]}
+    pair.update({w: [(said[w, k[1]][EARLY][lv], said[w, k[1]][CYCLES][lv]) for k, lv in zip(B, v)] for w, v in beside.items()})
+    less = {w: mean([[(e is not None) * ((e != t) - (x is not None and x != t)) for e, x, t in zip(a, z, truth)] for a, z in v]) for w, v in pair.items()}
+    zero = [0] * len(T)
+    net = ft1.boot(less["engine"], zero, sites)                            # on the files that had a name after cycle 2: wrong then, minus wrong now
+    beyond = ft1.boot(less["engine"], less["ordinary"], sites)
+    share = lambda s: round(1 - (lambda q: q["right"] / max(1, q["named"]))(sums(s, truth)), 4)  # noqa: E731
+    mended = {w: [changes(a, z, truth) + (share(a), share(z)) for a, z in v] for w, v in pair.items()}
     alone = {h: {c: mean([hit(halves[k][c][h]) for k in B]) for c in S} for h in ("rules alone", "guesser alone")}
     fixed = {k[1]: changes(said[k][EARLY], said[k][CYCLES], truth) for k in B}
-    res.update({"growth ci90": rows, "engine minus the best rival ci90": rival, "best rival": best, "levels": beside, "early mistakes, right now, no name now, right names spoilt": fixed, "net ci90": net, "go equals python": list(same.values()), "log": log,
+    res.update({"growth ci90": rows, "engine minus the best rival ci90": rival, "best rival": best, "levels": beside, "early mistakes, right now, no name now, right names spoilt": fixed, "net ci90": net, "net, engine minus ordinary ci90": beyond, "corrected (wrong early, right now, no name now, right names spoilt, share wrong early, now)": mended, "go equals python": list(same.values()), "log": log,
                 "test files": len(T), "there": collections.Counter(truth), "cycles": {c: len(v) for c, v in S.items()}, "upstream_tests": tests,
                 "answers": {"%s %d" % k: [(R[i]["id"], y) for i, y in heard[k].items()] for k in B},
                 "wrong on": {k[1]: collections.Counter("%s as %s" % (t, x) for x, t in zip(go[k], truth) if x and x != t).most_common(15) for k in B},
@@ -418,14 +427,18 @@ def main():
     for k in B:
         print("after the last cycle, build %d: engine %s, %s" % (k[1], [last[k[1] - 1][x] for x in ("right", "named")], {h: [len(s["good"]), s["right"], s["named"]] for h, s in res["halves"][k[1]][CYCLES].items()}))
     print("growth", rows, "engine minus the best rival", best, rival, "levels", beside)
-    print("early mistakes, right now, no name now, right names spoilt", fixed, "net", net)
+    print("early mistakes, right now, no name now, right names spoilt", fixed, "net", net, "minus the ordinary learner's", beyond)
+    for w, v in mended.items():
+        print("   %s: (wrong early, right now, no name now, right names spoilt, share wrong early, share wrong now) %s" % (w, v))
     n = collections.Counter(truth)
     floor = "a cycle has under 500 plain-text files" if min(map(len, S.values())) < 500 else "fewer than 12 kinds with %d test files" % seven.MIN_FILES if sum(v >= seven.MIN_FILES for y, v in n.items() if y != "txt") < 12 else ""
-    tail = "From no kind at all, up to %d answers in %d cycles, %d builds. Kinds found well after cycles 1 to 8: %s. Mean right names of %d test files: %s. Ordinary learners with as many answers, at the engine's precision: asking where in doubt %.0f, asking at random %.0f. The engine with a random forest in place of our rules: %.0f. Of the wrong names given after cycle %d, no longer wrong at the end: %s; right names of then that are wrong at the end: %s. The answers are file endings." % (
-        CYCLES * engine.ASK, CYCLES, BUILDS, "; ".join(",".join(str(len(res["engine"][b][c]["good"])) for c in S) for b in res["engine"]), len(T), ", ".join("%.0f" % sum(mine[c]) for c in S), sum(his["ordinary"]), sum(his["random"]), sum(his["forest"]), EARLY,
-        ", ".join("%d of %d" % (r + z, w) for w, r, z, _ in fixed.values()), ", ".join(str(v[3]) for v in fixed.values()))
+    tail = "From no kind at all, up to %d answers in %d cycles, %d builds. Kinds found well after cycles 1 to 8: %s. Mean right names of %d test files: %s. Ordinary learners with as many answers, at the engine's precision: asking where in doubt %.0f, asking at random %.0f. The same questions as the engine, but its guesser alone: %.0f, a random forest in place of our rules: %.0f. The best rival is '%s'; engine minus it: %.2f to %.2f points (three builds of one sample; the level of each rival and the best rival are chosen on the test in their favour). Of the wrong names given after cycle %d, no longer wrong at the end: %s; right names of then that are wrong at the end: %s. By the older, harder bar (half of the early mistakes gone in each build) it %s. The ordinary learner that asks where in doubt: gone %s, spoilt %s; its guesser alone: gone %s, spoilt %s. Named at the end: %s of the test files. Go and Python disagree on %d answers; cycles 1 to 7 are Python only. The answers are file endings." % (
+        CYCLES * engine.ASK, CYCLES, BUILDS, "; ".join(",".join(str(len(res["engine"][b][c]["good"])) for c in S) for b in res["engine"]), len(T), ", ".join("%.0f" % sum(mine[c]) for c in S), sum(his["ordinary"]), sum(his["random"]), sum(his["guesser"]), sum(his["forest"]), best, 100 * rival[0], 100 * rival[1], EARLY,
+        ", ".join("%d of %d" % (r + z, w) for w, r, z, _ in fixed.values()), ", ".join(str(v[3]) for v in fixed.values()), "passes" if all(2 * (r + z) >= w for w, r, z, _ in fixed.values()) else "fails",
+        *[", ".join(f(v) for v in mended[w]) for w in ("ordinary", "guesser") for f in (lambda v: "%d of %d" % (v[1] + v[2], v[0]), lambda v: str(v[3]))],
+        ", ".join("%.0f%%" % (100 * s["named"] / len(T)) for s in last), sum(len(T) - v for v in same.values()))
     res["outcome"] = outcome({"kinds": [len(s["good"]) for s in last], "last": [(s["named"], s["named"] - s["right"]) for s in last], "early": [(s["named"], s["named"] - s["right"]) for s in early],
-                              "fixed": [(r + z, s) for _, r, z, s in fixed.values()], "net": net, "rows": rows, "rival": rival, "share": sum(mine[CYCLES]) / max(1, sum(his[best])),
+                              "fixed": [(r + z, s) for _, r, z, s in fixed.values()], "net": net, "beyond": beyond, "rows": rows, "rival": rival, "share": sum(mine[CYCLES]) / max(1, sum(his[best])),
                               "broken": ", ".join(sorted({t for k in dirs for t in tests[k]} - set(tests["original"]))), "floor": floor}, tail)
     print("OUTCOME", res["outcome"])
     with open(a.out, "w") as h:

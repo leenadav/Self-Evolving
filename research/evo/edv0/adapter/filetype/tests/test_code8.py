@@ -98,10 +98,12 @@ class T(unittest.TestCase):
             self.assertEqual(got[::2], got[1::2])                          # the remembered answer is the same
 
     def test_outcome(self):
-        base = dict(kinds=[12, 13, 11], early=[(100, 9)] * 3, last=[(100, 6)] * 3, fixed=[(6, 2)] * 3, net=(.01, .02), rows={"x": (.01, .02)}, rival=(-.01, .01), share=.99, broken="", floor="")
+        base = dict(kinds=[12, 13, 11], early=[(100, 9)] * 3, last=[(100, 6)] * 3, fixed=[(6, 2)] * 3, net=(.01, .02), beyond=(.001, .01), rows={"x": (.01, .02)}, rival=(-.01, .01), share=.99, broken="", floor="")
         ok = lambda **k: R.outcome(dict(base, **k), "")  # noqa: E731
-        self.assertTrue(ok().startswith("STARTING FROM NOTHING, KNOWS MORE AFTER EACH STEP AND CORRECTS ITSELF, AS GOOD AS"))
-        self.assertIn("BETTER THAN", ok(rival=(.001, .01)))
+        self.assertTrue(ok().startswith("STARTING FROM NOTHING, KNOWS MORE AFTER EACH STEP AND CORRECTS ITSELF"))
+        self.assertIn("CORRECTS ITSELF MORE THAN AN ORDINARY LEARNER DOES, AS GOOD AS", ok())
+        self.assertIn("CORRECTS ITSELF (AS A LEARNER THAT HEARS MORE ANSWERS DOES), AS GOOD AS", ok(beyond=(0, .01)))
+        self.assertIn("BETTER THAN ORDINARY METHODS", ok(rival=(.001, .01)))
         self.assertIn("WORSE THAN", ok(share=.9))
         for k in ({"kinds": [12, 13, 9]}, {"last": [(100, 11)] * 3}, {"last": [(100, 9)] * 3}, {"fixed": [(4, 4)] * 3}, {"net": (0, .1)}, {"rows": {"x": (0, .1)}}, {"broken": "TestX"}):
             self.assertTrue(ok(**k).startswith("DOES NOT KEEP"), k)
