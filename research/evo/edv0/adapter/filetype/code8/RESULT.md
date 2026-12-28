@@ -7,7 +7,7 @@ The sample is new files, not new kinds for us: common file types in package regi
 **Outcome line of the run (shortened):** STARTING FROM NOTHING, KNOWS MORE AFTER EACH STEP AND CORRECTS ITSELF MORE THAN AN ORDINARY LEARNER DOES, BETTER THAN ORDINARY METHODS.
 
 **How to read the two comparisons.**
-- *MORE THAN AN ORDINARY LEARNER DOES* is what the rule's test gives (0.04 to 0.52 points), but it is not solid, and I would not claim it. It comes from build 1 alone; in builds 2 and 3 the ordinary learner has the better balance (table below). The interval resamples owners, not builds.
+- *MORE THAN AN ORDINARY LEARNER DOES* is what the rule's test gives (0.04 to 0.52 points), but it is not solid, and I would not claim it (a reading after the run, not registered). It comes from build 1 alone; in builds 2 and 3 the ordinary learner has the better balance (table below). The interval resamples owners, not builds.
   In rehearsal 5 the same test gave the opposite. The engine with a random forest in place of our rules has a better balance in all three builds. I had given these words 5%.
 - *BETTER THAN ORDINARY METHODS* means exactly this: 0.46 to 0.99 points more right names than the best rival, on three builds of one sample. That rival is the same engine with a random forest in place of our rules.
 
@@ -56,7 +56,7 @@ Of the engine's 1,208 early mistakes 511 got the right name, 193 lost their name
 | the engine's questions, its guesser alone | 5,625 | 5,778 | 5,922 | 5,775 |
 | ordinary learner, asks at random | 5,588 | 5,634 | 5,704 | 5,642 |
 
-A second half beside the guesser helps here: both versions with one lead the guesser alone by about 300 names. Our rules as that second half are about 50 names ahead of a random forest. The two halves separately, at the engine's own settings: rules alone 5,774, guesser alone 5,910.
+A second half beside the guesser helps here: the engine leads the guesser alone (5,775, at its most favourable level) by 348 names, the version with a random forest by 295. Our rules as that second half are about 50 names ahead of a random forest. The two halves separately, at the engine's own fixed level instead of a matched one: rules alone 5,774, guesser alone 5,910 (more names, but fewer of them right than the engine's).
 
 **In the program.** Go and Python agree on all 7,406 files in all three builds; cycles 1 to 7 are Python only. The guesser adds a table of about 17 MB.
 
