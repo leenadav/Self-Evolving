@@ -1,4 +1,4 @@
-# FILETYPE-9: does the same engine, unchanged, work in a different field? Naming the language of a text. RULE rev 1
+# FILETYPE-9: does the same engine, unchanged, work in a different field? Naming the language of a text. RULE rev 2
 
 28 Dec 2026. Lee's card, 21:38Z: "yes, another field" (test the same engine, without changing it, in a completely different field). DEV ONLY, not counted.
 No spending, no protocol data, nothing sent to any project. The final side of the data has not been opened.
@@ -17,11 +17,14 @@ So the answers are heard, and the final names given, as "kinds of files", in an 
 - Two fifths of the groups are the test part, the rest four streams, each cut in two: eight cycles.
 
 **Verdict:** FILETYPE-8's, as its program prints it (its RULE rev 1): growth after cycles 2, 4 and 8; at least 90% of the names right in each build; more corrected than spoilt and a smaller share of wrong names; the wording after CORRECTS ITSELF; BETTER THAN, AS GOOD AS (97%) or WORSE THAN ordinary methods.
-**Its fifth bar, mimetype's own tests, does not count here, only its result is reported** (changed after rehearsal 2, see there): those tests want English text to have no name, and in this field every text is in some language; the file program only carries the engine.
+**Its fifth bar, mimetype's own tests, counts with two named exemptions** (written after a failure in rehearsal 2, see there): `TestDetect/utf8_txt` and `TestDetect/arrow_text_prefix`, the only two tests whose input is an English text, where the test wants no name and this field always has one. Their parent `TestDetect` is exempt only when nothing else in it fails.
+Any other failing test of mimetype is a miss of bar 5, a language name on its JSON fragments included; all failing tests are listed by name in RESULT.
 One bar is made harder here, read from the same line: at least **20 of the 40** languages found well after the last cycle in each build (the program asks for 10).
-- WORKS IN ANOTHER FIELD if the program's bars 1 to 4 and this one hold (so its line may say DOES NOT KEEP GETTING BETTER only if mimetype's tests are the single miss), and the ending is not WORSE THAN ORDINARY METHODS.
+- WORKS IN ANOTHER FIELD if the program's bars 1 to 4, bar 5 with its exemptions, and this one hold (the program's own line knows no exemption and may then say DOES NOT KEEP GETTING BETTER; the verdict is this rule's, not that line's), and the ending is not WORSE THAN ORDINARY METHODS.
 - WORKS IN ANOTHER FIELD, BUT ORDINARY METHODS DO BETTER if the bars hold and the ending is WORSE THAN.
-- DOES NOT CARRY OVER otherwise. Undecidable as in FILETYPE-8. No second draw, no second run.
+- DOES NOT CARRY OVER otherwise.
+The verdict sentence always goes on: "but names X% to Y% of the texts in languages it never met, wrongly" (the lowest and the highest build of `code9/outside.py`), and "(mimetype's two English-text tests exempted after a dev failure)".
+ Undecidable as in FILETYPE-8. No second draw, no second run.
 
 MORE THAN AN ORDINARY LEARNER DOES is reported with the per-build balances and is claimed only if the engine's balance is the better one in all three builds (FILETYPE-8 showed that the interval alone can rest on one build).
 
@@ -34,13 +37,13 @@ MORE THAN AN ORDINARY LEARNER DOES is reported with the per-build balances and i
 | early mistakes gone; right names spoilt | 1,131 of 1,318; 10 | 1,073 of 1,432; 23 |
 | ordinary learner, asks where in doubt | 7,237, leads by 0.4 to 0.9 points | 7,084, leads by 0.2 to 2.5 points |
 | guesser alone / random forest / asks at random | 7,164 / 7,138 / 6,057 | 6,921 / 6,961 / 6,383 |
-| the program's bars | all five hold, AS GOOD AS | 1 to 4 hold, AS GOOD AS; **bar 5 fails** in build 2 |
+| the program's bars | all five hold, AS GOOD AS | 1 to 4 hold, AS GOOD AS; **bar 5 fails** in build 2 (`utf8_txt` only) |
 
-- **The engine is no better than ordinary methods here**, slightly behind the best one. At its own fixed level its guesser alone does as well: our rules add nothing on languages. The ordinary learner also has the better balance of corrections in rehearsal 2.
+- **The engine is no better than ordinary methods here**, slightly behind the best one. At its own fixed level its guesser alone does as well: our rules add nothing on languages. In rehearsal 2 the ordinary learner has the better balance of corrections in builds 2 and 3, the engine in build 1 (gone minus spoilt 447, 243, 360 for the engine; 262, 953, 1,092 for it).
 - The bar of 20 languages was written after rehearsal 1.
-- *Bar 5 in rehearsal 2:* one build gives mimetype's English sample text the name of a language. By the program's line that is a fail. I took the bar out after seeing this, for the reason given above; the weakness behind it is measured instead, next.
+- *Bar 5 in rehearsal 2:* one build gives mimetype's English sample text the name of a language. By the program's line that is a fail. I exempted the two tests after seeing this, for the reason given above; the weakness behind it is measured, next.
 
-**Reported beside the verdict, no bar: languages it never met** (`code9/outside.py`). 30 texts of each of the 78 WiLI languages that whatlanggo knows, none of them on either side; every name given is wrong. In rehearsal 2 the engine names 763, 822 and 840 of 2,340 (33% to 36%), mostly after a relative it does know: Belarusian as Komi-Permyak, French as Arpitan, Croatian as Bosnian, Chinese as Literary Chinese. It has no way to say "a language I do not know" beyond its level.
+**In the verdict sentence, no bar: languages it never met** (`code9/outside.py`). 30 texts of each of the 78 WiLI languages that whatlanggo knows, none of them on either side; every name given is wrong. In rehearsal 2 the engine names 763, 822 and 840 of 2,340 (33% to 36%), mostly after a relative it does know: Belarusian as Komi-Permyak, French as Arpitan, Croatian as Bosnian, Chinese as Literary Chinese. It has no way to say "a language I do not know" beyond its level.
 
 **Limits known now.** Naming a language from a paragraph is an easy, well-known task for character sequences, and half of the engine is exactly such an ordinary learner; a pass shows that the whole loop carries over, not that our rules are needed. It is still text; pictures, sound or numbers are not tried. The labels are the Wikipedia edition's language: a quotation in another language keeps
 the edition's label. Some editions hold many near-equal texts written by programs, which makes them easier. The answers are right and come from us. Three builds share one sample. Some of the 40 languages have a close relative among them, some not, as the hash falls.
@@ -49,4 +52,6 @@ the edition's label. Some editions hold many near-equal texts written by program
 
 **Once:** `code9/draw.py --side final`, then `code8/run.py` on it, then `code9/outside.py` on the built programs. A crash may be fixed and disclosed before any score is printed; a result is not re-run. **Stop:** report to Lee, whatever the outcome.
 
-**Rev 1** (before the final side was opened), from the red team (RT-39) and CF: opaque ids and group names, near-equal texts linked and counted, the check on labels. From rehearsal 2: bar 5 reported instead of counted, and the count on languages never met. The engine and its program are unchanged.
+**Rev 1** (before the final side was opened), from the red team (RT-39) and CF: opaque ids and group names, near-equal texts linked and counted, the check on labels. From rehearsal 2: bar 5 loosened, and the count on languages never met. The engine and its program are unchanged.
+
+**Rev 2** (before the final side was opened), from both: bar 5 counts again except for two named tests; the share of wrong names on languages never met is part of the verdict sentence. No code changed.
