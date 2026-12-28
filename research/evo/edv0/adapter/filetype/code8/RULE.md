@@ -78,3 +78,5 @@ The present bar 4 is easier than the older one: by the older one rehearsal 4 fai
 
 **Frozen inputs** (sha256, first 8): exclusions: filetype3/train keys 3a90b4c2, filetype3/test rows b777703e, filetype4/sample rows 645a29f1, filetype5/sample rows 3ffa7303, filetype6/sample rows e43438c7, filetype7/sample rows f03880fa.
 Code: the commit in the review request. No change of bar, method or data after the draw. A crash may be fixed and disclosed; a result is not re-run. **Stop:** report to Lee, whatever the outcome.
+
+**Crash fix, before any file was chosen (28 Dec).** The first start of `draw.py` (sha 1c6bdaea) stopped after 27 minutes on a package index's reply that was cut off on the way, while asking for the owners of earlier samples. It had chosen, saved and printed nothing. `draw.py` now asks again after such a reply, and stops if four in a row are cut off; the seed, lists, order and limits are unchanged, and so are `engine.py` and `run.py`.

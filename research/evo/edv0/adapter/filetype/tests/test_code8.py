@@ -1,11 +1,13 @@
 """FILETYPE-8 on invented data only (no numpy, no learner)."""
 import importlib.util
+import json
 import math
 import os
 import re
 import subprocess
 import tempfile
 import unittest
+import unittest.mock
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -96,6 +98,16 @@ class T(unittest.TestCase):
             got = [int(x) for x in out.stdout.split("RUN   TestM\n")[1].split("---")[0].split()]
             self.assertEqual([None if j < 0 else names[j] for j in got[::2]], want)
             self.assertEqual(got[::2], got[1::2])                          # the remembered answer is the same
+
+    def test_cut_off_reply(self):
+        """The draw asks again after a reply that was cut off, and stops when four in a row were."""
+        draw = load("ft8_draw", "draw.py")
+        replies = iter(['{"a": ', '{"a": "b', '{"a": 1}'] + ['{"a": '] * 4)
+        ask = draw.patient(lambda u: json.loads(next(replies)))
+        with unittest.mock.patch.object(draw.time, "sleep"):
+            self.assertEqual(ask("u"), {"a": 1})
+            self.assertRaises(ValueError, ask, "u")
+        self.assertEqual(list(replies), [])
 
     def test_outcome(self):
         base = dict(kinds=[12, 13, 11], early=[(100, 9)] * 3, last=[(100, 6)] * 3, fixed=[(6, 2)] * 3, net=(.01, .02), beyond=(.001, .01), rows={"x": (.01, .02)}, rival=(-.01, .01), share=.99, broken="", floor="")

@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -17,6 +18,22 @@ sys.path[:0] = [FT, os.path.join(FT, "code3")]
 import sources  # noqa: E402
 
 B = sources.base
+
+
+def patient(ask):
+    """ask, where a reply cut off on the way is asked for again (the first try of this draw stopped on one, before any file was chosen)."""
+    def js(*a):
+        for k in range(4):
+            try:
+                return ask(*a)
+            except (ValueError, EOFError):
+                if k == 3:
+                    raise
+                time.sleep(2)
+    return js
+
+
+B.js, sources.js = patient(B.js), patient(sources.js)
 three = sources.load("ft3_draw", os.path.join(FT, "code3", "draw.py"))
 four = sources.load("ft4_draw", os.path.join(FT, "code4", "draw.py"))
 five = sources.load("ft5_draw", os.path.join(FT, "code5", "draw.py"))
