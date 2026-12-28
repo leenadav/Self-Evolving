@@ -4,7 +4,8 @@
 
 **Outcome line of the run (shortened):** DOES NOT FIND NEW KINDS WELL ENOUGH. Misses: 2 kinds found well, not 3; a simple method with as many answers finds as many: 2, 2, 2, 2, 2.
 
-The engine did find kinds of files without being told that they exist: 5 names from 30 answers, right on 857 of the 872 files that got one. But only two of them, Rust and cfg, were found well, and ordinary grouping finds two as well.
+The engine did find kinds that no rule named, from five answers per group: 5 names from 30 answers, right on 857 of the 872 files that got one. (The starting rules had files of several of these kinds as unnamed
+counterexamples, and the names are file endings.) But only two of them, Rust and cfg, were found well, and ordinary grouping finds two as well.
 **The same groups and names without the engine's rules** (nearest centre) find the same two well: 779 right of 791. My prediction was a pass with 60%; it was wrong.
 
 | bar | result | holds |
@@ -40,8 +41,8 @@ Not found, with 50 or more test files: TypeScript 369, txt 362 (not a kind by th
 | ordinary grouping, the tightest groups | Protobuf, SQL | the same | the same | the same | the same |
 | the engine's groups, tightest instead of agreeing | Protobuf, SQL | the same (no draw) | the same | the same | the same |
 
-**Seen afterwards, no bar, not a repair.** Groups that were mostly Protobuf (90, 82 and 79 files) and SQL (62 and 60) were there, and the engine's own check refused them: the five rules agreed on 58% to 67% for Protobuf (70% needed), and only 16 files
-of stream 4 were taken by the SQL rules (20 needed). Whether a milder check would have done better on new files is not known; changing it now would be tuning on this sample.
+**Seen afterwards, no bar, not a repair.** Three groups were mostly Protobuf (90 of 96 files, 82 of 88, 79 of 84), and the engine's own check refused them: the five rules agreed on 58%, 67% and 60% (70% needed). Two groups with 62 and 60 SQL files were refused
+because only 16 files of stream 4 were taken by their rules (20 needed), a third (64 SQL of 108) because the rules agreed on 15%. On this sample the agreement check chose Rust and cfg, and the two tightness methods chose Protobuf and SQL in every draw: they pick different kinds, and neither reached three. Whether a combination works is not tested. Whether a milder check would have done better on new files is not known; changing it now would be tuning on this sample.
 
 **Against the rehearsals.** Four rehearsals of the final method on spent files passed with 3, 3, 4 and 4 kinds against 2 to 3. The fourth (`rehearsal_B2.out`, 4 kinds, 40 answers, simple methods 3, 3, 3, 2, 3) came after RULE rev 1 and used FILETYPE-6's sample
 again, so it was no independent check. The method and the bars were set on those two samples; this sample was the first untouched test, and the lead did not repeat.
