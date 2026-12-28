@@ -15,7 +15,9 @@ import os
 import re
 
 LANGUAGES, MOST, LEAST, TEST = 40, 1000, 150, 400        # languages per side; texts of the commonest and the rarest; test part in thousandths
-RARE, SHARED = 4, 2                                      # two texts of a language that share this many words found in at most RARE of its texts are taken to be of one page
+RARE, SHARED, ALIKE = 4, 2, 0.5                                     # two texts of a language that share this many words found in at most RARE of its texts are taken to be of one page,
+#                                                          and so are two whose sets of three-character sequences overlap (Jaccard) by ALIKE or more
+RENAMED = {"txt", "mjs", "h", "cpp", "cc", "hpp"}          # labels that FILETYPE-8's program would rename or drop
 
 ALIAS = {"arb": "ara", "azj": "aze", "cmn": "zho", "pes": "fas", "ydd": "yid"}      # the detector's codes that WiLI writes otherwise
 
@@ -33,8 +35,25 @@ def sizes(n=LANGUAGES):
     return [round(MOST * (LEAST / MOST) ** (i / (n - 1))) for i in range(n)]
 
 
+def alike(texts, least, others=None):
+    """Pairs (a, b) of texts, b of others if given, whose sets of three-character sequences overlap by least or more (Jaccard)."""
+    bit = {}
+
+    def mask(t):
+        return sum(1 << bit.setdefault(g, len(bit)) for g in {t[i:i + 3] for i in range(len(t) - 2)})
+    A = [mask(t) for t in texts]
+    B = A if others is None else [mask(t) for t in others]
+    nA, nB = [x.bit_count() for x in A], [x.bit_count() for x in B]
+    for a, x in enumerate(A):
+        for b in range(a + 1 if others is None else 0, len(B)):
+            if nA[a] >= least * nB[b] and nB[b] >= least * nA[a]:
+                n = (x & B[b]).bit_count()
+                if n and n >= least * (nA[a] + nB[b] - n):
+                    yield a, b
+
+
 def pages(texts):
-    """A group number per text: texts linked by rare words they share. WiLI does not say which page a paragraph is from."""
+    """(a group number per text, how many further pairs near-equality joined). Texts linked by rare words they share, or nearly equal. WiLI does not say which page a paragraph is from."""
     words = [set(re.findall(r"\w{5,}", t)) for t in texts]
     where = collections.defaultdict(list)
     for i, w in enumerate(words):
@@ -48,10 +67,15 @@ def pages(texts):
             up[i] = up[up[i]]
             i = up[i]
         return i
+    def join(a, b):
+        a, b = top(a), top(b)
+        up[max(a, b)] = min(a, b)
+        return a != b
     for (a, b), n in sorted(pair.items()):
         if n >= SHARED:
-            up[max(top(a), top(b))] = min(top(a), top(b))
-    return [top(i) for i in range(len(texts))]
+            join(a, b)
+    more = sum(join(a, b) for a, b in alike(texts, ALIKE))
+    return [top(i) for i in range(len(texts))], more
 
 
 def part(group):
@@ -73,6 +97,8 @@ def main():
     mine = sorted((x for x in T if x[0] not in known and x[1] not in known and side(x[0]) == a.side), key=lambda x: h("filetype9pick:" + x[0]))
     print("languages in all %d, unknown to the detector and on this side %d" % (len(T), len(mine)))
     want = {x[0]: n for x, n in zip(mine, sizes())}
+    if set(want) & RENAMED:
+        raise SystemExit("a label that the program would rename: %s" % (set(want) & RENAMED))
     texts = collections.defaultdict(set)
     for s in ("train", "test"):
         with open(os.path.join(a.wili, "x_%s.txt" % s), encoding="utf8") as X, open(os.path.join(a.wili, "y_%s.txt" % s), encoding="utf8") as Y:
@@ -80,20 +106,29 @@ def main():
                 if y.strip() in want:
                     texts[y.strip()].add(x.strip())
     os.makedirs(os.path.join(a.out, "files"))
-    rows = []
+    drawn, copies = [], []
     for y, n in want.items():
         v = sorted(texts[y], key=lambda t: h("filetype9text:" + t))[:n]
-        for t, g in zip(v, pages(v)):
-            r = {"id": "%05d" % len(rows), "y": y, "group": "%s:%d" % (y, g)}
-            r["half"] = part(r["group"])
-            rows.append(r)
-            with open(os.path.join(a.out, "files", r["id"] + ".bin"), "wb") as f:
-                f.write(t.encode())
+        G, more = pages(v)
+        name = [hashlib.sha256(("filetype9group:%s:%d" % (y, g)).encode()).hexdigest()[:16] for g in G]       # nothing in a group or an id tells the language
+        drawn += [(t, y, g, part(g)) for t, g in zip(v, name)]
+        test, rest = [t for t, g in zip(v, name) if part(g) == "test"], [t for t, g in zip(v, name) if part(g) != "test"]
+        copies.append((y, len(v), len(set(G)), max(collections.Counter(G).values()), more, len(test), *[len({x for x, _ in alike(test, least, rest)}) for least in (.8, .5, .3)]))
+    drawn.sort(key=lambda d: h("filetype9id:" + d[0] + d[1]))
+    rows = []
+    for t, y, g, half in drawn:
+        rows.append({"id": "%05d" % len(rows), "y": y, "group": g, "half": half})
+        with open(os.path.join(a.out, "files", rows[-1]["id"] + ".bin"), "wb") as f:
+            f.write(t.encode())
     with open(os.path.join(a.out, "rows.json"), "w") as f:
         json.dump(rows, f)
     G = collections.Counter(r["group"] for r in rows)
     print(len(rows), "texts,", len(G), "groups, largest", G.most_common(4), collections.Counter(str(r["half"]) for r in rows))
-    print([(x[2], want[x[0]], sum(r["y"] == x[0] for r in rows)) for x in mine[:LANGUAGES]])
+    print("language, texts, groups, largest, joined by near-equality, test texts, of these alike to a text of the streams by .8, .5, .3 (Jaccard, three-character sequences)")
+    name = {x[0]: x[2] for x in mine}
+    for c in copies:
+        print("%-24s %5d %5d %5d %5d %5d %5d %5d %5d" % (name[c[0]], *c[1:]))
+    print("languages with 50 or more test texts: %d; joined by near-equality in all: %d" % (sum(c[5] >= 50 for c in copies), sum(c[4] for c in copies)))
 
 
 if __name__ == "__main__":
