@@ -7,6 +7,7 @@ The program's own line: STARTING FROM NOTHING, KNOWS MORE AFTER EACH STEP AND CO
 
 **What that means and does not mean.** The whole loop (find kinds, ask, add, correct) carries over to a field it was not shaped for, on 40 languages that were never tried before and that an existing detector does not list. It is still text, told apart by character sequences, a well-known and easy task.
 A pass shows that the loop carries over, not that our rules are needed: ordinary methods do as well, even a learner that asks about texts drawn at random.
+"Corrects itself" is true only as it is for any learner that hears more answers: gone minus spoilt is 251, 123, 156 for the engine and 130, 122, 540 for the ordinary learner, and the older, harder bar 4 fails here (45% of the early mistakes gone in build 2).
 
 | bar | result | holds |
 |---|---|---|
@@ -58,7 +59,7 @@ Engine minus the best rival: -1.4 to +0.6 points, no difference shown. At the en
 
 **The exempted tests** (moot, none failed). `utf8_txt` feeds mimetype's sample page `utf8.txt` (English prose with symbols), `arrow_text_prefix` one short English sentence. The other text inputs of `TestDetect` that expect plain text are broken or bare JSON, broken RTF, a line of accented letters in ISO-8859-1 and one word in UTF-16 or UTF-32; none was exempt.
 
-**Limits.** Three builds share one sample. The label is the Wikipedia edition's. WiLI does not say which page a paragraph is from; groups are a guess. No test text overlaps by 0.5 or more (Jaccard, three-character sequences) with a text of the streams; at 0.3 or more 723 do, 223 of them Crimean Tatar and 98 Tibetan. The answers are right and come from us.
+**Limits.** Three builds share one sample. The label is the Wikipedia edition's. WiLI does not say which page a paragraph is from; groups are a guess, and editions written by programs make big ones: 568 of Waray's 586 texts are one group, 224 of Minangkabau's 327. Such a group falls into one part as a whole (Waray has 7 test texts and is not judged). No test text overlaps by 0.5 or more (Jaccard, three-character sequences) with a text of the streams; at 0.3 or more 723 do, 223 of them Crimean Tatar and 98 Tibetan. The answers are right and come from us.
 
 **Sample.** 17,232 texts, 8,706 groups, 2,531 pairs joined for near-equality; streams of 944 to 1,840 texts per cycle. Seven languages have under 50 test texts and are not judged. WiLI-2018, wili-2018.zip md5 3dc5bd41 (checked). Its licence (ODbL) and size keep the texts out of the repository.
 
