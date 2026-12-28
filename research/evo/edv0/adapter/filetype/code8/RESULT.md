@@ -56,7 +56,7 @@ Of the engine's 1,208 early mistakes 511 got the right name, 193 lost their name
 | the engine's questions, its guesser alone | 5,625 | 5,778 | 5,922 | 5,775 |
 | ordinary learner, asks at random | 5,588 | 5,634 | 5,704 | 5,642 |
 
-A second half beside the guesser helps here: the engine leads the guesser alone (5,775, at its most favourable level) by 348 names, the version with a random forest by 295. Our rules as that second half are about 50 names ahead of a random forest. The two halves separately, at the engine's own fixed level instead of a matched one: rules alone 5,774, guesser alone 5,910 (more names, but fewer of them right than the engine's).
+A second half beside the guesser helps here: the engine leads the guesser alone (5,775, at its most favourable level) by 348 names, the version with a random forest by 295. Our rules as that second half are about 50 names ahead of a random forest. The two halves separately, at the engine's own fixed level instead of a matched one: rules alone 5,774, guesser alone 5,910, with 95.7%, 95.2% and 96.0% of its names right against the engine's 95.7%, 95.4% and 95.6%. The matched level costs the guesser names in builds 1 and 2 for a difference of 0.1 to 0.2 points; at its own level the engine leads it by 213 names, not 348.
 
 **In the program.** Go and Python agree on all 7,406 files in all three builds; cycles 1 to 7 are Python only. The guesser adds a table of about 17 MB.
 
