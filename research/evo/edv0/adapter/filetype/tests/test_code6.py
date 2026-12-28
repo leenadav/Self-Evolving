@@ -60,9 +60,9 @@ class T(unittest.TestCase):
 
     def test_outcome(self):
         rec = {f: (180, 175, 200) for f in R.NAME}
-        ok = lambda **k: R.outcome(dict(dict(harm=[.001, .01], better=[.001, .01], cost=[-.002, .002], fewer=4, wrong=[(20, 1000)], recall=rec, broken="", floor=""), **k), "")  # noqa: E731
+        ok = lambda **k: R.outcome(dict(dict(harm=[.001, .01], better=[.001, .01], cost=[-.002, .0009], limit=.001, fewer=4, wrong=[(20, 1000)], recall=rec, broken="", floor=""), **k), "")  # noqa: E731
         self.assertTrue(ok().startswith("CHECKING ITSELF LIMITS THE HARM OF WRONG ANSWERS, AND COSTS LITTLE"))
-        self.assertIn("BUT MAY COST", ok(cost=[-.002, .005]))
+        self.assertIn("BUT ITS COST WHEN ALL ANSWERS ARE RIGHT IS NOT SETTLED", ok(cost=[-.002, .001]))
         for k in ({"harm": [0, .01]}, {"better": [0, .01]}, {"fewer": 3}, {"wrong": [(1, 1000), (21, 1000)]}, {"recall": dict(rec, py=(180, 173, 200))}, {"broken": "TestX"}):
             self.assertTrue(ok(**k).startswith("CHECKING ITSELF SHOWS NO SOUND GAIN"), k)
         self.assertTrue(ok(floor="few").startswith("UNDECIDABLE"))

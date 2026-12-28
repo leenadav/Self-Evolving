@@ -1,4 +1,4 @@
-# FILETYPE-6: can the engine tell a harmful correction and undo it? RULE rev 0
+# FILETYPE-6: can the engine tell a harmful correction and undo it? RULE rev 1
 
 28 Dec 2026. Lee's card, 05:45Z: "yes, add a self-check" (the engine compares every correction with the version before and takes it over only if it is better; first on old files, then one run). DEV ONLY, not counted.
 No spending, no protocol data, no change to the real mimetype project. Nothing of the sample has been drawn. One trial draw of 8 packages per registry under another seed checked the code; no rule was run on it and it is deleted.
@@ -28,7 +28,7 @@ So with right answers the check does not help; its use is against harm. That is 
 new for each format apart (201 and 256, no better).
 
 **Two rehearsals of the whole script on FILETYPE-5's sample, disclosed.** The first (`newhost/filetype6/rehearsal1.out`) had only 30% wrong answers and ended in NO SOUND GAIN: such errors hardly hurt the engine that takes everything over (mean 209.8 against
-200.2, 187 with right answers), and the check was better in 2 of 5 draws only. **So the bars were moved to 70%, where there is harm to undo, after seeing that.** The second (`rehearsal2.out`, streams in reverse order, this script) passes every bar:
+200.2, 187 with right answers), and the check was better in 2 of 5 draws only. **So the bars were moved to 70%, where there is harm to undo, after seeing that.** The second (`rehearsal2.out`, streams in reverse order, this script before rev 1) passes every bar:
 
 | test mistakes of 8,293, before 268, after the first cycle 216 | checks | takes everything over | corrections from wrong answers refused |
 |---|---|---|---|
@@ -48,16 +48,23 @@ included; no equal head. Intervals resample groups.
 4. no format loses more than 3 points of recall against before;
 5. mimetype's own tests that pass today still pass, in all 6.
 
-Then an ending: AND COSTS LITTLE WHEN ALL ANSWERS ARE RIGHT if, with right answers, the 90% interval of (with the check minus without) lies below 0.5 points; otherwise BUT MAY COST SOMETHING WHEN ALL ANSWERS ARE RIGHT.
+Then an ending: AND COSTS LITTLE WHEN ALL ANSWERS ARE RIGHT if, with right answers, the 90% interval of (with the check minus without) lies below 0.1 points, or below 5% of the
+mistakes of the engine without the check if that is more (about 8 to 10 files); otherwise BUT ITS COST WHEN ALL ANSWERS ARE RIGHT IS NOT SETTLED. With one chain and builds that vary, the interval is about 0.25 points to each side unless the check
+refuses nothing, so the second ending is the likely one; it does not mean that a cost was found.
 If any of 1 to 5 fails: CHECKING ITSELF SHOWS NO SOUND GAIN. Undecidable if the starting rules make fewer than 100 mistakes on the test part, a stream has under 1,000 plain-text files, or a format has under 100 files in the test part. No second draw.
+
+**The result line itself says** that the wrong answers were put in by us in one cycle, that the checks heard right answers, that the bars were set at 70% after the 30% rehearsal failed bar 1, and how the 30% case does by bar 1.
 
 **Printed, no bar:** everything above for 30% wrong answers; every check of every chain: how many files differed, how many were asked, who was right how often, the decision, and the test mistakes of both versions, so also the decisions that were wrong.
 
 **Limits known now.** The wrong answers are made by us, at random, in one known cycle, and only for the marked files; the checks hear right answers. If the checks were wrong too, the engine could not tell. The judge is a parser, so such errors are a model of a bad
 source, not something seen. The check needs up to 50 answers per cycle and a next batch of files. Trying a new version on fresh files before use is common practice; what is tested is whether it works in this loop. 70% is a source that is wrong more often than right; nothing is claimed for
-other shares beyond the two shown. The first correction is never made from wrong answers here. Each chain is one build; builds vary.
+other shares beyond the two shown. For the same draw the wrong answers of the 30% case are a part of those of the 70% case, so the two are
+not independent. A pass confirms the second rehearsal on new files; it does not show that 70% was a natural choice. The first correction is never made from wrong answers here. Each chain is one build; builds vary.
 
-**Prediction.** LIMITS THE HARM: 90%. AND COSTS LITTLE, given that: 90%. The 30% case, by the same bar 1: 50%.
+**Rev 1** (before any draw), from the red team (RT-30): the limit for "costs little" was 0.5 points (about 41 files, too lenient); the result line carries the limits of the claim and the 30% case.
+
+**Prediction.** LIMITS THE HARM: 90%. AND COSTS LITTLE, given that: 35%. The 30% case, by the same bar 1: 50%.
 
 **Frozen inputs** (sha256, first 8): rules before = filetype2/result.json 16411bbf; training rows ea89d496; exclusions: filetype3/train keys 3a90b4c2, filetype3/test rows b777703e, filetype4/sample rows 645a29f1, filetype5/sample rows 3ffa7303.
 Code: the commit in the review request. No change of bar, method or data after the draw. A crash may be fixed and disclosed; a result is not re-run. **Stop:** report to Lee, whatever the outcome.

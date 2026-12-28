@@ -28,7 +28,7 @@ NAME = two.NAME
 STREAMS, ROUNDS, STEP, CHECK = 4, 2, 75, 50
 BAD_CYCLE, BAD_DRAWS = 2, 5
 HEAVY, LIGHT = 70, 30             # per cent of wrong answers; the bars are about HEAVY, LIGHT is printed
-KEEP, COST = 0.03, 0.005
+KEEP = 0.03
 _D = {}
 
 
@@ -92,7 +92,7 @@ def answers(rules):
 
 def outcome(b, tail):
     """b: harm, better, cost: 90% intervals of (takes everything minus decides) and (before minus decides) with wrong answers, (decides minus takes everything) with
-    right ones; fewer: draws in which deciding ends with fewer mistakes; wrong: (names, files) per deciding engine; recall; broken; floor."""
+    right ones; limit: how much of a cost still counts as little; fewer: draws in which deciding ends with fewer mistakes; wrong: (names, files) per deciding engine; recall; broken; floor."""
     if b["floor"]:
         return "UNDECIDABLE (dev, not counted): " + b["floor"]
     a = [] if b["harm"][0] > 0 else ["not clearly fewer mistakes than taking everything over"]
@@ -101,7 +101,7 @@ def outcome(b, tail):
     a += ["wrong names %d of %d, over 2%%" % w for w in b["wrong"] if w[0] > two.MAX_ALL * w[1]]
     a += ["%s forgot too much" % f for f, (o, n, k) in b["recall"].items() if n < o - KEEP * k]
     a += ["mimetype's own tests: " + b["broken"]] if b["broken"] else []
-    end = "AND COSTS LITTLE WHEN ALL ANSWERS ARE RIGHT" if b["cost"][1] < COST else "BUT MAY COST SOMETHING WHEN ALL ANSWERS ARE RIGHT"
+    end = "AND COSTS LITTLE WHEN ALL ANSWERS ARE RIGHT" if b["cost"][1] < b["limit"] else "BUT ITS COST WHEN ALL ANSWERS ARE RIGHT IS NOT SETTLED"
     return "%s (dev, not counted). %s%s" % ("CHECKING ITSELF SHOWS NO SOUND GAIN" if a else "CHECKING ITSELF LIMITS THE HARM OF WRONG ANSWERS, " + end, "Misses: " + "; ".join(a) + ". " if a else "", tail)
 
 
@@ -174,11 +174,16 @@ def main():
         w, count(True, w), sum(count(True, w)) / BAD_DRAWS, count(False, w), sum(count(False, w)) / BAD_DRAWS, refused(w), BAD_DRAWS)
     floor = "fewer than 100 old mistakes in the test part" if A["before"]["mistakes"] < 100 else "a stream has under 1,000 plain-text files" if min(res["streams"].values()) < 1000 else (
         "a format has under 100 files in the test part" if min(n.values()) < 100 else "")
-    tail = "Mistakes on %d test files: before %d. One cycle with wrong answers, %d draws. %s%sAll answers right: %d and %d. The check itself always got the judge's right answers." % (
-        len(T), A["before"]["mistakes"], BAD_DRAWS, say(HEAVY), say(LIGHT), A[label(True, (0, 0))]["mistakes"], A[label(False, (0, 0))]["mistakes"])
+    won = lambda w: sum(x < y for x, y in zip(count(True, w), count(False, w)))  # noqa: E731
+    light = ci["%d%% wrong: takes everything minus decides" % LIGHT]
+    say_light = "(By bar 1 alone the %d%% case %s: interval %.2f to %.2f points, fewer mistakes in %d of %d draws.) " % (
+        LIGHT, "holds" if light[0] > 0 and won(LIGHT) >= BAD_DRAWS - 1 else "fails", 100 * light[0], 100 * light[1], won(LIGHT), BAD_DRAWS)
+    tail = "The wrong answers were put in by us, among the marked files of one cycle only; the checks always heard right answers; the bars were set at %d%% after a rehearsal with %d%% failed bar 1. " % (HEAVY, LIGHT)
+    tail += "Mistakes on %d test files: before %d. One cycle with wrong answers, %d draws. %s%sAll answers right: %d and %d." % (
+        len(T), A["before"]["mistakes"], BAD_DRAWS, say(HEAVY), say(LIGHT) + say_light, A[label(True, (0, 0))]["mistakes"], A[label(False, (0, 0))]["mistakes"])
     res["rules"] = {k: {f: [[[(q, x.hex()) for q, x in c] for c in r] for r in rules[k][f]] for f in NAME} for k in mine}
     res["outcome"] = outcome({"harm": ci["%d%% wrong: takes everything minus decides" % HEAVY], "better": ci["%d%% wrong: before minus decides" % HEAVY], "cost": ci["all right: decides minus takes everything"],
-                              "fewer": sum(x < y for x, y in zip(count(True, HEAVY), count(False, HEAVY))), "wrong": [(A[k]["wrong_names"], len(rest)) for k in mine],
+                              "fewer": won(HEAVY), "limit": max(.001, .05 * A[label(False, (0, 0))]["mistakes"] / len(T)), "wrong": [(A[k]["wrong_names"], len(rest)) for k in mine],
                               "recall": {f: (A["before"]["right"][f], sum(A[k]["right"][f] for k in mine[1:]) / BAD_DRAWS, n[f]) for f in NAME},
                               "broken": ", ".join(sorted({t for k in mine for t in tests[k]} - set(tests["original"]))), "floor": floor}, tail)
     print("OUTCOME", res["outcome"])
