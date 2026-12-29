@@ -27,7 +27,7 @@ var (
 )
 
 // Start clears the records and starts recording; Stop stops and returns them.
-func Start() { recs, Dropped, on = recs[:0], 0, true }
+func Start()      { recs, Dropped, on = recs[:0], 0, true }
 func Stop() []Rec { on = false; return recs }
 
 func site(skip int) uint32 {

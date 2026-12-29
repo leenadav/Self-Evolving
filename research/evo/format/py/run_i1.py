@@ -8,7 +8,7 @@ Same seeds, test files, 20,000 questions and stored rivals as run2.py (FORMAT-2)
 Descriptive only (not rivals, under 'descriptive'): I1 with the structure layer OFF; engine 2 without the guard.
 FENCE (I1_RULE rev 2.5): no judged file is ever run through the parser by an engine or a rival, traced or not. Every
 engine and rival gets a Fenced oracle that answers a judged file 'refused' without running it and counts the case."""
-import hashlib, json, os, random, sys, time
+import gc, hashlib, json, os, random, sys, time
 os.environ['OMP_NUM_THREADS'] = '1'  # speed only
 from multiprocessing import Pool
 A = sys.argv[1:]; OUT = A[0]
@@ -16,6 +16,9 @@ OLD = {**{f: 'dev2' for f in ('png', 'gif', 'bmp', 'gzip', 'wav', 'jpeg', 'lz4',
 
 
 def sha(x): return hashlib.sha256(x).digest()
+
+
+forbid_order = [None]  # the judged digests in order (for a crash row's length)
 
 
 def fenced(Oracle):
@@ -48,20 +51,37 @@ class Scored:
     def scores(self, T): return self.fn(T)
 
 
-def arm(res, name, make, T, Fenced, f, budget, forbid, descriptive=False, scores=False):
-    o = Fenced(f, budget, forbid); t0 = time.time(); said = []; e = None
+def live_judged(forbid, lens):
+    """Judged bytes still alive in this process: every bytes object held by a tracked container, matched by digest."""
+    n = 0
+    for ob in gc.get_objects():
+        if isinstance(ob, dict): it = list(ob.keys()) + list(ob.values())
+        elif isinstance(ob, (list, tuple, set, frozenset)): it = ob
+        else: continue
+        for v in it:
+            if type(v) in (bytes, bytearray) and len(v) in lens and sha(bytes(v)) in forbid: n += 1
+    return n
+
+
+def arm(res, name, make, judged, Fenced, f, budget, forbid, lens, descriptive=False, scores=False):
+    """One arm. Judged bytes reach this process only for predict, after training (CF blocker on 61a0e8d): judged() rebuilds
+    them from the generator; they are dropped and collected again before the next arm, which checks none are alive."""
+    gc.collect(); alive = live_judged(forbid, lens)
+    assert alive == 0, 'judged bytes alive before training %s: %d' % (name, alive)
+    o = Fenced(f, budget, forbid); t0 = time.time(); said = []; e = None; T = None
     # I1_RULE rev 2.17: what an engine, rival or fuzzer receives holds digests only, never judged bytes
     assert all(isinstance(h, bytes) and len(h) == 32 for h in o.forbid) and not any(hasattr(v, '__len__') and len(v) > 32 for v in vars(o).values() if isinstance(v, (bytes, bytearray)))
     try:
         e = make(o, lambda *k: said.append(' '.join(map(str, k))[:600]))
+        T = judged()  # training is over: the judged bytes arrive now, for predict only
         s = [float(v) for v in e.scores(T)] if scores else [float(e.predict(x)) for x in T]
         rules = [k.text for k in e.rules]
     except Exception as x:  # a crash counts as "accepts everything"
-        s = [1.0] * len(T); rules = ['CRASH %r' % x]
+        s = [1.0] * len(forbid_order[0]); rules = ['CRASH %r' % x]
     res['descriptive' if descriptive else 'scores'][name] = s
     g = getattr(e, 'g', None)
     res['arms'][name] = dict(questions=o.used, seconds=round(time.time() - t0), fenced=o.fenced,
-                             fenced_share=round(o.fenced / max(1, getattr(o, 'fuzz_tried', 0) or o.used), 5), guard_unasked=getattr(g, 'unasked', None), share_base=getattr(o, 'fuzz_tried', 0) or o.used, rules=rules, said=said)
+                             fenced_share=round(o.fenced / max(1, getattr(o, 'fuzz_tried', 0) or o.used), 5), guard_unasked=getattr(g, 'unasked', None), share_base=getattr(o, 'fuzz_tried', 0) or o.used, live_judged_before_training=alive, rules=rules, said=said)
     o.close()
     # CF (I1_RULE rev 2.9): every training question is asked again through the PLAIN build. Nothing is fed back or
     # charged. Disagreements show answers that the traced build changed.
@@ -69,6 +89,7 @@ def arm(res, name, make, T, Fenced, f, budget, forbid, descriptive=False, scores
     if asked:
         p = type(o).__mro__[1](f); plain = p.many(asked); p.close()
         res['arms'][name]['plain_recheck'] = [len(asked), sum(1 for x, v in zip(asked, plain) if v != o.cache[x])]
+    del T, e, o, asked
 
 
 def task(a):
@@ -83,26 +104,42 @@ def task(a):
         print('TEST DIFFERED', f, b, 'try', again, flush=True)
     assert y == old['y'] and g == old['g'], 'not the same test'
     seeds = [s for s in R.good(f, random.Random('seeds %s %s %d' % (side, f, b)), R.K + 3) if s not in files][:R.K]
-    Fenced = fenced(Oracle); forbid = frozenset(sha(x) for x in T); assert not any(sha(x) in forbid for x in seeds), 'a seed is a judged input'; B = R.B
-    res = dict(format=f, build=b, y=y, z=old['z'], g=g, scores={}, descriptive={}, arms={})
+    H = [sha(x) for x in T]; forbid = frozenset(H); lens = frozenset(len(x) for x in T); forbid_order[0] = H
+    assert not any(sha(x) in forbid for x in seeds), 'a seed is a judged input'
+    z, ref = old['z'], dict(old['scores'])
+    del old, T, y, files, o; gc.collect()  # from here on no judged bytes or labels live in this process until predict
+
+    class NoLabels:  # rebuilding the judged bytes asks the parser nothing about them
+        def many(self, xs): return [False] * len(xs)
+
+    def judged():
+        t = random.Random('test %s %s' % (side, f)); fs = R.good(f, t, R.FILES); T, _, _ = test_set(fs, NoLabels(), t)
+        assert [sha(x) for x in T] == H, 'rebuilt judged set differs'
+        return T
+    Fenced = fenced(Oracle); B = R.B
+    res = dict(format=f, build=b, z=z, g=g, scores={}, descriptive={}, arms={})
     rnd = lambda: random.Random('engine 2 %s %d' % (f, b))
-    arm(res, 'engine', lambda o, say: EngineI1(o, seeds, rnd(), say, structure=True), T, Fenced, f, B, forbid)
-    arm(res, 'engine 2, same budget, guarded', lambda o, say: Engine2Guarded(o, seeds, rnd(), say), T, Fenced, f, B, forbid)
-    arm(res, 'trace-only rules', lambda o, say: TraceOnly(o, seeds, random.Random('trace-only %s %d' % (f, b)), say), T, Fenced, f, B, forbid)
-    arm(res, 'trace forest', lambda o, say: TraceForest(o, seeds, random.Random('trace forest %s %d' % (f, b)), say), T, Fenced, f, B, forbid, scores=True)
-    arm(res, 'I1, structure layer off', lambda o, say: EngineI1(o, seeds, rnd(), say, structure=False), T, Fenced, f, B, forbid, descriptive=True)
-    arm(res, 'engine 2 without the guard', lambda o, say: Engine2(o, seeds, rnd(), say), T, Fenced, f, B, forbid, descriptive=True)
+    arm(res, 'engine', lambda o, say: EngineI1(o, seeds, rnd(), say, structure=True), judged, Fenced, f, B, forbid, lens)
+    arm(res, 'engine 2, same budget, guarded', lambda o, say: Engine2Guarded(o, seeds, rnd(), say), judged, Fenced, f, B, forbid, lens)
+    arm(res, 'trace-only rules', lambda o, say: TraceOnly(o, seeds, random.Random('trace-only %s %d' % (f, b)), say), judged, Fenced, f, B, forbid, lens)
+    arm(res, 'trace forest', lambda o, say: TraceForest(o, seeds, random.Random('trace forest %s %d' % (f, b)), say), judged, Fenced, f, B, forbid, lens, scores=True)
+    arm(res, 'I1, structure layer off', lambda o, say: EngineI1(o, seeds, rnd(), say, structure=False), judged, Fenced, f, B, forbid, lens, descriptive=True)
+    arm(res, 'engine 2 without the guard', lambda o, say: Engine2(o, seeds, rnd(), say), judged, Fenced, f, B, forbid, lens, descriptive=True)
     # RT-47: no stored (unfenced) score is reused; FORMAT-1's engine and rivals re-run here, fenced, exactly as run.py calls them
     from engine import Engine; from rivals import RIVALS
     def f1_engine(o, say):
         r = random.Random('seeds %s %s %d' % (side, f, b)); R.good(f, r, R.K + 3)  # run.py hands Engine this generator, past the seeds
         return Engine(o, seeds, r, say)
-    arm(res, 'engine of FORMAT-1', f1_engine, T, Fenced, f, B, forbid)
+    arm(res, 'engine of FORMAT-1', f1_engine, judged, Fenced, f, B, forbid, lens)
     for n, m in RIVALS.items():
-        arm(res, n, lambda o, say, m=m, n=n: Scored(m(o, f, seeds, random.Random('%s %s %d' % (n, f, b)), B)), T, Fenced, f, B, forbid, scores=True)
-    res['stored_unfenced_reference'] = {n: v for n, v in old['scores'].items()}  # descriptive only, never judged
-    try: e = Engine2(Silent(seeds), seeds, random.Random(b)); res['scores']['engine 2, no questions'] = [float(e.predict(x)) for x in T]
-    except Exception as x: res['scores']['engine 2, no questions'] = [1.0] * len(T); res['arms']['engine 2, no questions'] = dict(rules=['CRASH %r' % x])
+        arm(res, n, lambda o, say, m=m, n=n: Scored(m(o, f, seeds, random.Random('%s %s %d' % (n, f, b)), B)), judged, Fenced, f, B, forbid, lens, scores=True)
+    res['stored_unfenced_reference'] = ref  # descriptive only, never judged
+    gc.collect(); e = None
+    try: e = Engine2(Silent(seeds), seeds, random.Random(b)); T = judged(); res['scores']['engine 2, no questions'] = [float(e.predict(x)) for x in T]
+    except Exception as x: res['scores']['engine 2, no questions'] = [1.0] * len(H); res['arms']['engine 2, no questions'] = dict(rules=['CRASH %r' % x])
+    # labels only now, after every arm: the runner's own scoring use
+    t = random.Random('test %s %s' % (side, f)); files = R.good(f, t, R.FILES); o = Oracle(f); T, y, g2 = test_set(files, o, t); o.close()
+    assert [sha(x) for x in T] == H and g2 == g; res['y'] = y
     m = res['arms']['engine']; res.update(rules=m['rules'], said=m['said'], questions=m['questions'], seconds=m['seconds'])
     json.dump(res, open('%s/%s_%d.json' % (OUT, f, b), 'w'))
     return f, b, m['questions'], m['seconds'], sum(a.get('fenced', 0) for a in res['arms'].values())

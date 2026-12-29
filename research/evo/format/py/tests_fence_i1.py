@@ -21,6 +21,16 @@ assert t2(s[0])[0] is True and o2.used == 2
 o3 = F('png', 1, frozenset(run_i1.sha(x) for x in s[:1])); o3(s[0])
 try: o3(s[1]); raise SystemExit('budget not enforced')
 except RuntimeError: pass
+o4 = F('png', 100, frozenset(run_i1.sha(x) for x in s[:1]))
+r = o4.many([s[0], s[0], s[1], s[1], s[2], s[0]])  # duplicates of a fenced and of unseen inputs in one call
+assert r == [False, False, True, True, o4.cache[s[2]], False] and o4.used == 3 and o4.fenced == 1, 'charge exact with duplicates'
+r = o4.many([s[1], s[0], s[2]]); assert o4.used == 3 and o4.fenced == 1, 'nothing new, nothing charged'
+o5 = F('png', 2, frozenset(run_i1.sha(x) for x in s[:1]))
+try: o5.many([s[0], s[1], s[2]]); raise SystemExit('a fenced question must count toward the budget')
+except RuntimeError: pass
+o5.close(); o4.close()
 for x in (t, t2): x.close()
 for x in (o, o2, o3): x.close()
+fz = frozenset([run_i1.sha(s[2])]); held = [bytes(s[2])]
+assert run_i1.live_judged(fz, frozenset([len(s[2])])) >= 1, 'the live-bytes scan must find a held judged input'
 print('fence tests: ok')
