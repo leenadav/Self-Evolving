@@ -1,6 +1,7 @@
 """Self-tests of core v2 item 3 (core/repair.py, Config.repair, default OFF): edits and ddmin, traced reads and locate, the W1 repair
 (refit and replace, non-vacuous), the W2 focused search (counted = visited), R4 charging, shares, and flags-off defaults.
 python3 -B tests/test_core_v2_repair.py   (no oracle, no numpy)"""
+import ast
 import os
 import random
 import sys
@@ -47,6 +48,13 @@ def engine(asked, repair=True, shares=SH, rq=None, kinds_on=True, two_sided=Fals
 
 
 class Repair(unittest.TestCase):
+    def test_repair_module_literals_inside_the_allowlist(self):
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "core", "repair.py")) as f:
+            tree = ast.parse(f.read())
+        lits = {n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, (int, float))
+                and not isinstance(n.value, bool)}
+        self.assertLessEqual(lits, {0, 1, 8, 256}, lits)
+
     def test_edits_apply_roundtrip(self):
         r = random.Random(1)
         for _ in range(200):
@@ -154,6 +162,39 @@ class Repair(unittest.TestCase):
         chk.many([x])
         _, _, rec = st.shrink(chk, [s0], x, lambda z, a: bool(a))
         self.assertTrue(rec["fence_touched"]); self.assertGreaterEqual(rec["fenced"], 1); self.assertEqual(rec["parent"], "nearest_seed")
+
+    def test_k1_order_repair_runs_before_any_confirm_question(self):
+        seen = {}
+        orig = R.RepairStage.run
+
+        def spy(self, engine, seeds):
+            seen["roles"] = set(engine.checker.first_role.values())
+            return orig(self, engine, seeds)
+        R.RepairStage.run = spy
+        try:
+            r = random.Random(9)
+            kc = K.KindConfig(**KC); chk = Checker(Raw(), budget=5000)
+            specs = [LearnerSpec("asker", lambda c, s, rr, say: Asker(c, [item(r, 3), item(r, 9)])),
+                     LearnerSpec("kinds", K.factory(kc, N_max=2 * 10 ** 6, shares={"kinds": 10 ** 6}))]
+            st = R.RepairStage(R.RepairConfig.load_global(), kc, 2 * 10 ** 6, SH)
+            mk = lambda x, s, rr: x + bytes([rr.randrange(256)])
+            UnifiedEngine(specs, Config({"asker": True, "kinds": True}, repair=True, K=8), chk, make_changed=mk, repair_stage=st).run(
+                [item(random.Random(5), 1 + i % 2) for i in range(12)], random.Random(3))
+        finally:
+            R.RepairStage.run = orig
+        self.assertNotIn("confirm", seen["roles"])                  # fails if the stage ever moves after confirmation
+        self.assertIn("confirm", set(chk.first_role.values()))
+
+    def test_w2_drops_programs_firing_on_known_accepted_and_prints_variant(self):
+        r = random.Random(9)
+        miss, ok = item(r, 1, 0), item(r, 3)
+        e, chk, st, _ = engine([miss, ok], kinds_on=False, two_sided=True)
+        self.assertEqual(st.stats()["variant"], "W1+W2")
+        for c in e.closed:
+            if c.proposers == ["repair"]:
+                self.assertTrue(K.holds(c.rule.prog, ok))
+        e, chk, st, _ = engine([miss], kinds_on=False)
+        self.assertEqual(st.stats()["variant"], "W1 only")
 
     def test_share_cap_and_refusals(self):
         r = random.Random(9)

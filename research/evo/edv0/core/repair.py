@@ -264,6 +264,7 @@ class RepairStage(object):
             raise ValueError("stated shares %s sum to %d, past N_max %d" % (shares, sum(shares.values()), N_max))
         self.rcfg, self.kcfg, self.share = rcfg, kcfg, shares["repair"]
         self.texts, self.records, self.charged, self.cached, self.capped, self.stop = {}, [], 0, 0, False, False
+        self.two_sided = False
 
     # -- counting
     def _visit(self, prog):
@@ -320,13 +321,13 @@ class RepairStage(object):
                 new.extend(self._repair_w1(c, seeds, w1, asked, chk))
         misses = [x for x, a in asked if not a and not any(c.rule.viol(x, c.learner.view(x)) for c in closed)]
         owner = progs[0].learner if progs else _Owner()       # a W2 repair is a kinds program, whichever learners are on
-        self.w2_skipped = 0
+        self.w2_skipped, self.two_sided = 0, bool(engine.cfg.two_sided)
         if not engine.cfg.two_sided:                          # RT54 J1b: W2 repair only with the two-sided check (F4) on
             self.w2_skipped, misses = len(misses), []
         for x in misses:
             if self.stop or self.charged >= self.rcfg.REPAIR_Q:
                 break
-            new.extend(self._repair_w2(x, seeds, chk, owner))
+            new.extend(self._repair_w2(x, seeds, chk, owner, [z for z, a in asked if a]))
         engine._record("repair", self.stats())
         return new
 
@@ -372,8 +373,9 @@ class RepairStage(object):
                     if s != node:
                         yield s
 
-    def _repair_w2(self, x, seeds, chk, learner):
+    def _repair_w2(self, x, seeds, chk, learner, accepted):
         xm, P, rec = self.shrink(chk, seeds, x, lambda z, a: not a)
+        accepted = list(accepted) + [z for z, a in self._items if a and chk.first_role.get(z) in ASKED_ROLES]
         rec.update(kind="W2", located=sorted(p for p in P if p != LEN), repairs=0, pins=0)
         out, memo = [], {}
         try:
@@ -385,7 +387,7 @@ class RepairStage(object):
                     acc = reads(s, xm)
                     if not (set().union(*acc.values()) & P if acc else False):
                         continue
-                    if all(K.holds(s, z) for z in seeds) and not K.holds(s, x):
+                    if all(K.holds(s, z) for z in seeds) and not K.holds(s, x) and all(K.holds(s, z) for z in accepted):  # CF 4
                         rec["repairs"] += 1; rec["pins"] += is_pin(s)
                         out.append(_cand(s, learner))
         except _Stop:
@@ -395,7 +397,8 @@ class RepairStage(object):
 
     def stats(self):
         rs = self.records
-        return dict(charged=self.charged, cached=self.cached, visited=len(self.texts), share=self.share, capped=self.capped,
+        return dict(variant="W1+W2" if self.two_sided else "W1 only",       # CF 1: which F3 variant ran (J1b)
+                    charged=self.charged, cached=self.cached, visited=len(self.texts), share=self.share, capped=self.capped,
                     W1=sum(r["kind"] == "W1" for r in rs), W2=sum(r["kind"] == "W2" for r in rs),
                     w2_skipped_two_sided_off=getattr(self, "w2_skipped", 0),
                     repairs=sum(r["repairs"] for r in rs), pins=sum(r["pins"] for r in rs), vacuous=sum(r.get("vacuous", 0) for r in rs),
