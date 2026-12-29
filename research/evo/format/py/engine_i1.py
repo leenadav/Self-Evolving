@@ -36,7 +36,8 @@ class Guard:
         self.name, self.budget = o.name, o.budget
     def left(self): return max(0, self.o.left() - self.keep)
     def many(self, xs):
-        new = [x for x in dict.fromkeys(xs) if x not in self.o.cache]
+        fs = getattr(self.o, 'fset', ())  # a fenced question already charged is not new
+        new = [x for x in dict.fromkeys(xs) if x not in self.o.cache and x not in fs]
         if len(new) <= self.left(): return self.o.many(xs)
         room = self.left(); ask = new[:room]
         if ask: self.o.many(ask)

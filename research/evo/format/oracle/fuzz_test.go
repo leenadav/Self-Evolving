@@ -23,7 +23,8 @@ func FuzzOne(f *testing.F) {
 	}
 	p := parsers[name]
 	// The fence (I1_RULE): FORBID names a file of sha256 hex lines, the judged inputs. Such an input is never parsed;
-	// it is written with answer byte '2' so the caller counts it. With no FORBID nothing changes.
+	// it is written with answer byte '2' so the caller counts it, and an all-zero input of the same length is parsed
+	// instead so the execution costs the same. With no FORBID nothing changes.
 	forbid := map[string]bool{}
 	if fp := os.Getenv("FORBID"); fp != "" {
 		h, err := os.Open(fp)
@@ -43,6 +44,7 @@ func FuzzOne(f *testing.F) {
 		c := byte('0')
 		if sum := sha256.Sum256(b); len(forbid) > 0 && forbid[hex.EncodeToString(sum[:])] {
 			c = '2'
+			safe(p, make([]byte, len(b))) // same-length zeros: the latency of a real run, answer thrown away
 		} else if safe(p, b) {
 			c = '1'
 		}

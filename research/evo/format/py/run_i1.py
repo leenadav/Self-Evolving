@@ -17,17 +17,24 @@ OLD = {**{f: 'dev2' for f in ('png', 'gif', 'bmp', 'gzip', 'wav', 'jpeg', 'lz4',
 
 def fenced(Oracle):
     class Fenced(Oracle):
-        """An oracle that never runs a judged file: such a question is answered 'refused' and counted, not asked."""
+        """An oracle that never runs a judged file (I1_RULE rev 2.10, COMMON rev 1.10). Such a question is CHARGED like any
+        other new question and answered 'refused'. To match a real refusal's latency, the parser is run on an all-zero
+        input of the same length, and its answer is thrown away. The judged file itself is never run and never cached
+        (no arm trains on a label the parser never gave), but it is counted."""
         def __init__(self, name, budget, forbid):
-            self.forbid, self.fenced = forbid, 0
+            self.forbid, self.fenced, self.fset = forbid, 0, set()
             super().__init__(name, budget)
         def many(self, xs):
             hit = [x for x in dict.fromkeys(xs) if x in self.forbid]
-            if hit:
-                self.fenced += len(hit); ok = [x for x in xs if x not in self.forbid]
-                ans = dict(zip(ok, super().many(ok))) if ok else {}
-                return [ans.get(x, False) for x in xs]
-            return super().many(xs)
+            if not hit: return super().many(xs)
+            new = [x for x in hit if x not in self.fset]; ok = [x for x in xs if x not in self.forbid]
+            todo = [x for x in dict.fromkeys(ok) if x not in self.cache]
+            if self.budget is not None and self.used + len(todo) + len(new) > self.budget: raise RuntimeError('budget')
+            if new:
+                for i in range(0, len(new), 64): self.send([bytes(len(x)) for x in new[i:i + 64]])  # latency only
+                self.fset.update(new); self.fenced += len(new); self.used += len(new)
+            ans = dict(zip(ok, super().many(ok))) if ok else {}
+            return [ans.get(x, False) for x in xs]
     return Fenced
 
 
@@ -38,7 +45,7 @@ class Scored:
 
 
 def arm(res, name, make, T, Fenced, f, budget, forbid, descriptive=False, scores=False):
-    o = Fenced(f, budget, forbid); t0 = time.time(); said = []
+    o = Fenced(f, budget, forbid); t0 = time.time(); said = []; e = None
     try:
         e = make(o, lambda *k: said.append(' '.join(map(str, k))[:600]))
         s = [float(v) for v in e.scores(T)] if scores else [float(e.predict(x)) for x in T]
@@ -46,8 +53,16 @@ def arm(res, name, make, T, Fenced, f, budget, forbid, descriptive=False, scores
     except Exception as x:  # a crash counts as "accepts everything"
         s = [1.0] * len(T); rules = ['CRASH %r' % x]
     res['descriptive' if descriptive else 'scores'][name] = s
-    res['arms'][name] = dict(questions=o.used, seconds=round(time.time() - t0), fenced=o.fenced, rules=rules, said=said)
+    g = getattr(e, 'g', None)
+    res['arms'][name] = dict(questions=o.used, seconds=round(time.time() - t0), fenced=o.fenced,
+                             fenced_share=round(o.fenced / max(1, getattr(o, 'fuzz_tried', 0) or o.used), 5), guard_unasked=getattr(g, 'unasked', None), share_base=getattr(o, 'fuzz_tried', 0) or o.used, rules=rules, said=said)
     o.close()
+    # CF (I1_RULE rev 2.9): every training question is asked again through the PLAIN build. Nothing is fed back or
+    # charged. Disagreements show answers that the traced build changed.
+    asked = [x for x in dict.fromkeys(o.log) if x in o.cache]
+    if asked:
+        p = type(o).__mro__[1](f); plain = p.many(asked); p.close()
+        res['arms'][name]['plain_recheck'] = [len(asked), sum(1 for x, v in zip(asked, plain) if v != o.cache[x])]
 
 
 def task(a):

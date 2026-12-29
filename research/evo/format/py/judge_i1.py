@@ -60,6 +60,15 @@ print('development formats among them: %s; formats of FORMAT-1\'s test: %s; unde
 print('learned by the half-error clause alone: %s; learned with entries that no development format needed: %s; 16 formats were tried, so 3 is a weak signal' % ([f for f in learned if f not in strict], star))
 fence = sum(a.get('fenced', 0) for X in D.values() for x in X for a in x.get('arms', {}).values())
 print('fence: judged files that an engine or rival asked about (answered refused, never run): %d' % fence)
+for f, X in sorted(D.items()):  # CF (I1_RULE rev 2.9): fence share, guard and plain re-check per format, build and arm
+    for x in sorted(X, key=lambda x: x['build']):
+        for n, a in x.get('arms', {}).items():
+            sh = a.get('fenced', 0) / max(1, a.get('share_base', a.get('questions', 0)))
+            print('ARM %-7s b%d %-40s fenced %4d share %.4f%s | guard unasked %s | plain re-check (asked, disagree) %s' % (
+                f, x['build'], n[:40], a.get('fenced', 0), sh, ' FLAG>0.5%' if sh > .005 else '', a.get('guard_unasked'), a.get('plain_recheck')))
+    flagged = sorted({n for x in X for n, a in x.get('arms', {}).items() if a.get('fenced', 0) / max(1, a.get('share_base', a.get('questions', 0))) > .005})
+    dis = sum((a.get('plain_recheck') or [0, 0])[1] for x in X for a in x.get('arms', {}).values())
+    print('FORMAT %-7s fenced-share flags: %s | plain re-check disagreements: %d' % (f, flagged or 'none', dis))
 need_rows = ('engine 2, same budget, guarded', 'trace-only rules', 'trace forest')
 assert all(n in x['scores'] for X in D.values() for x in X for n in need_rows), 'a binding I1 rival is missing'
 # RT-47: every judged row was run fenced in this run (no stored unfenced score); only the question-free row has no oracle

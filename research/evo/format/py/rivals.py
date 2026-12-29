@@ -51,6 +51,7 @@ def coverage(o, name, seeds, r, budget):
                 if len(x) == n and t[i] == 50: o.fenced += 1  # fenced: never parsed, never learned from
                 elif len(x) == n: got[x] = t[i] == 49
                 i += 4 + n
+    if fb: o.fuzz_tried = len(got) + o.fenced  # the fuzzer's own executions: the base of its fenced share
     coverage.note = '%d tried, %d accepted%s' % (len(got), sum(got.values()), '' if p == 0 else ' (exit %s)' % p)
     xs = r.sample(sorted(got), min(len(got), budget)); xs += [x for x in got if got[x]][:5000]; xs = list(dict.fromkeys(xs))
     return fit(both, xs, [got[x] for x in xs])
