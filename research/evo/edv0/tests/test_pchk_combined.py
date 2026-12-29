@@ -31,10 +31,13 @@ class T(unittest.TestCase):
             o.close()
 
     def test_byte_rule_counts_run_and_charge_the_oracle(self):
-        out = CC.byte_rule_counts("f1", items(), lambda: O.ProtocolOracle("f1", ("f1",), argv=FAKE), 400, builds=1)
+        fence = CC.CountingFence(lambda d: d[:1] == b"\x01" and len(d) % 2 == 0)
+        out = CC.byte_rule_counts("f1", items(), lambda: O.ProtocolOracle("f1", ("f1",), fence=fence, argv=FAKE), 400, builds=1)
         b = out["builds"][0]
         self.assertEqual(out["transport"], "tcp"); self.assertNotIn("error", b); self.assertLessEqual(b["questions"], 400); self.assertGreater(b["questions"], 0)
         self.assertIn("emitted", b); self.assertGreaterEqual(b["seeds"], 3)
+        self.assertGreater(b["would_be_fenced"], 0); self.assertEqual(b["would_be_fenced"], fence.n)       # counted, never applied: answers are the matcher's own
+        self.assertEqual(sum(b["by_role"].values()), b["questions"])
 
     def test_seed_draw_is_the_rules_draw(self):
         from core.questions import Checker

@@ -43,6 +43,17 @@ def sha_file(p):
         return hashlib.sha256(f.read()).hexdigest()
 
 
+class CountingFence(object):
+    """A fence that fences NOTHING and counts the questions the real fence WOULD have held (RT N3): an oracle fence callable (transport, data) -> False, with n += 1 on a match."""
+    def __init__(self, held):
+        self.held, self.n = held, 0
+
+    def __call__(self, transport, data):
+        if self.held(data):
+            self.n += 1
+        return False
+
+
 def draw_seeds(token, pool, build, ck):
     """The rule's seed draw: 5 draws with replacement, each asked (charged, propose) and kept if accepted; at most 20 draws. -> (seeds, draws)."""
     r = random.Random("protocol-checker seeds %s %d" % (token, build)); seeds, draws = [], 0
@@ -68,7 +79,7 @@ def byte_rule_counts(token, items, make_oracle, budget, builds=BUILDS):
     ad = types.SimpleNamespace(menu=build_menu(), mutate=mutate)
     out = []
     for b in range(builds):
-        raw = make_oracle(); ck = Checker(V.FixedTransport(raw, tr), budget, lambda x: hashlib.sha256(x).hexdigest()[:16])
+        raw = make_oracle(); fence = raw.fence; ck = Checker(V.FixedTransport(raw, tr), budget, lambda x: hashlib.sha256(x).hexdigest()[:16])
         rec = dict(build=b)
         try:
             seeds, draws = draw_seeds(token, pool, b, ck)
@@ -82,7 +93,7 @@ def byte_rule_counts(token, items, make_oracle, budget, builds=BUILDS):
         except Exception as x:   # recorded, never hidden: the bound of this build is then a lower bound
             rec["error"] = type(x).__name__
         roles = ck.ledger.by_role()
-        rec.update(questions=ck.used, by_role={r: v["questions"] for r, v in roles.items()}, budget=budget)
+        rec.update(would_be_fenced=getattr(fence, "n", None), questions=ck.used, by_role={r: v["questions"] for r, v in roles.items()}, budget=budget)
         ck.close(); out.append(rec)
     return dict(transport=tr, pool=len(pool), builds=out, emitted_max=max([r.get("emitted", 0) for r in out] or [0]))
 
@@ -167,24 +178,26 @@ def main(argv=None):
     final_fn = held_by(a.final, a.final_script, LD.msg_digest)
     items, counts = LD.load(LD.rows_of(LD.read_item(a.traffic)), LD.split_of(LD.read_item(a.split)))
     items, fenced, dropped = SCN.exclude(items, fence_fn, final_fn)
-    for fn in (fence_fn, final_fn):
-        if hasattr(fn, "close"):
-            fn.close()
+    if hasattr(final_fn, "close"):
+        final_fn.close()      # the SEL-FINAL-equal script is not needed after the exclusion; the fence script stays open for the would-be-fenced count
     fmap = OR.load_map(LD.read_item(os.environ[MAP_ENV]))
     toks = [t for t in a.tokens.split(",") if t]
     fams = {}
     for t in toks:
         if t not in fmap:
             raise SystemExit("token %s has no family in the map: not testable, do not list it" % t)
-        make = (lambda t=t: OR.ProtocolOracle(fmap[t], set(fmap.values())))
+        make = (lambda t=t: OR.ProtocolOracle(fmap[t], set(fmap.values()), fence=CountingFence(fence_fn)))
         raw = make()
         try:
             syn = SCN.count_family(t, items, raw, BUDGET)
         finally:
             raw.close()
+        syn["would_be_fenced"] = raw.fence.n
         byt = byte_rule_counts(t, items, make, BUDGET)
         fams[t] = dict(synthesis=syn, byte_rule=byt)
         print("%s synthesis emitted %d, byte-rule emitted_max %s" % (t, syn["emitted_core"], byt.get("emitted_max")), flush=True)
+    if hasattr(fence_fn, "close"):
+        fence_fn.close()
     scratch = a.scratch or tempfile.mkdtemp(prefix="pchk_fable_")
     if os.path.realpath(scratch).startswith(os.path.realpath(a.out) + os.sep) or os.path.realpath(scratch).startswith("/mnt/project-files"):
         raise SystemExit("the scratch must not be under --out or the mount: refused")
@@ -210,12 +223,15 @@ def main(argv=None):
         s = fams[t]["synthesis"]["emitted_core"]; b = fams[t]["byte_rule"].get("emitted_max", 0); f = fab[t]["distinct_texts_with_final"]
         bound[t] = dict(synthesis=s, byte_rule=b, fable=f, sum=s + b + f)
         fams[t]["fable"] = fab[t]
+    would = dict(synthesis=sum(fams[t]["synthesis"]["would_be_fenced"] for t in toks),
+                 byte_rule=sum(r.get("would_be_fenced") or 0 for t in toks for r in fams[t]["byte_rule"].get("builds", [])))
     worst = max(v["sum"] for v in bound.values())
     n_max = max(NMAX_FLOOR, worst)
     rec = dict(kind="combined counts-only dry run", rule_file_sha256=sha_file(a.rule), families=fams, bound=bound, byte_rule_skipped=skipped,
                declared=dict(byte_rule_transport="ONE per family: the transport holding most train-half originals; the real run must use the same choice or this bound does not cover it",
                              byte_rule_skip="a family or build with fewer than 3 train-half originals on that transport or fewer than 3 accepted seeds gets no byte-rule rules (the learner needs 3 seeds); the real run applies the same skip",
                              fable_units="near-groups only (the loader keeps no case-id stem)"),
+               would_be_fenced=dict(would, note="questions whose message the fence WOULD have held (digest match); nothing was fenced in this run, so the counts above are for unfenced questions; Fable asks none"),
                summary=dict(max_sum=worst, N_max=n_max, K=k_for(n_max), learner_budget=BUDGET - k_for(n_max), floor=NMAX_FLOOR, k_floor=k_for(NMAX_FLOOR),
                             per_learner_max=dict(synthesis=max(v["synthesis"] for v in bound.values()), byte_rule=max(v["byte_rule"] for v in bound.values()), fable=max(v["fable"] for v in bound.values())),
                             note="upper bound: texts are summed over learners; duplicates across learners count once in the real list; Fable counts the final fit of every configuration"),
