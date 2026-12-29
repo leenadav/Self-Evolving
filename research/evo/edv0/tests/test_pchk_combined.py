@@ -3,6 +3,7 @@ import os
 import random
 import sys
 import tempfile
+import types
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
@@ -31,13 +32,43 @@ class T(unittest.TestCase):
             o.close()
 
     def test_byte_rule_counts_run_and_charge_the_oracle(self):
-        fence = CC.CountingFence(lambda d: d[:1] == b"\x01" and len(d) % 2 == 0)
-        out = CC.byte_rule_counts("f1", items(), lambda: O.ProtocolOracle("f1", ("f1",), fence=fence, argv=FAKE), 400, builds=1)
+        """The driver's plumbing (seeds, budget, roles, would-be-fenced count, record) with a STAND-IN learner behind the real unified engine: the real byte-rule learner needs numpy,
+        which the CI fast job does not have; it is exercised by the FORMAT-2 replay and by the dry run itself."""
+        from core.engine import LearnerSpec
+        from core.learners import Learner
+
+        class Stub(Learner):
+            name = "composition"
+
+            def __init__(self, ck, seeds):
+                self.ck, self.seeds, self.texts = ck, seeds, set()
+
+            def reset(self): pass
+
+            def guess(self):
+                with self.ck.as_role("repair"):
+                    self.ck.many([s + bytes([i]) for s in self.seeds for i in range(6)])
+                self.texts = {"rule a", "rule b"}
+
+            def candidates(self): return []
+
+            def emitted(self): return set(self.texts)
+
+        wire = types.ModuleType("unified.wire"); wire.composition_spec = lambda ad: LearnerSpec("composition", lambda ck, seeds, rng, say: Stub(ck, seeds))
+        saved = sys.modules.get("unified.wire"); sys.modules["unified.wire"] = wire
+        try:
+            fence = CC.CountingFence(lambda d: d[:1] == b"\x01" and len(d) % 2 == 0)
+            out = CC.byte_rule_counts("f1", items(), lambda: O.ProtocolOracle("f1", ("f1",), fence=fence, argv=FAKE), 400, builds=1)
+        finally:
+            if saved is not None:
+                sys.modules["unified.wire"] = saved
+            else:
+                del sys.modules["unified.wire"]
         b = out["builds"][0]
         self.assertEqual(out["transport"], "tcp"); self.assertNotIn("error", b); self.assertLessEqual(b["questions"], 400); self.assertGreater(b["questions"], 0)
-        self.assertIn("emitted", b); self.assertGreaterEqual(b["seeds"], 3)
+        self.assertEqual(b["emitted"], 2); self.assertGreaterEqual(b["seeds"], 3)
         self.assertGreater(b["would_be_fenced"], 0); self.assertEqual(b["would_be_fenced"], fence.n)       # counted, never applied: answers are the matcher's own
-        self.assertEqual(sum(b["by_role"].values()), b["questions"])
+        self.assertEqual(sum(b["by_role"].values()), b["questions"]); self.assertGreater(b["by_role"].get("repair", 0), 0)
 
     def test_seed_draw_is_the_rules_draw(self):
         from core.questions import Checker
