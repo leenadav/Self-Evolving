@@ -309,7 +309,9 @@ class KindLearner(Learner):
     def _library_pass(self):
         """Item 5: every instance of every library kind, in library order, before the ordinary enumeration. Counted like any program."""
         from core import library as LIB
-        st = dict(planned=LIB.planned(self.library, self.cfg), evaluated=0, extension_evaluated=0, kinds_not_reached=0, admissible=0)
+        st = dict(planned=LIB.planned(self.library, self.cfg), evaluated=0, extension_evaluated=0, kinds_not_reached=0, admissible=0,
+                  extension_admissible=0)
+        self.from_extension = set()
         for e in self.library["kinds"]:
             reached = True
             for s in LIB.instances(e["tree"], self.cfg, self.seeds):
@@ -323,6 +325,8 @@ class KindLearner(Learner):
                 self.texts.setdefault(t, None)
                 if not unfit(s) and all(holds(s, x) for x in self.seeds):
                     self.survivors.append(s); self.from_library.add(t); st["admissible"] += 1
+                    if e["extension"]:                          # RT: reach beyond SIZE_MAX, reported apart from reordering
+                        self.from_extension.add(t); st["extension_admissible"] += 1
             st["kinds_not_reached"] += not reached
         self.library_stats = st
 
@@ -368,14 +372,18 @@ class KindLearner(Learner):
                           survivors_seeds=len(self.survivors), vacuous=vacuous, kinds_after_dedupe=len(self.kept),  # survivors per million evaluated: computed by the report
                           capped=self.capped, config=self.cfg.as_dict())
         if self.library_stats is not None:
-            self.stats["library"] = dict(self.library_stats, sha=_lib_sha(self.library), kinds=len(self.library["kinds"]))
+            off_capped = sum(count_formula(self.cfg).values()) > self.cap   # would the library-off run have been capped?
+            out = dict(self.library_stats, sha=_lib_sha(self.library), kinds=len(self.library["kinds"]), off_capped=off_capped)
+            if not off_capped and not self.library_stats["extension_evaluated"]:
+                out["outcome"] = "could not differ from library-off (order only)"   # COMPARE rev 0.20 section 4 string
+            self.stats["library"] = out
         self.say("kinds: %s" % self.stats)
 
     def candidates(self):
         out = [Candidate(text(s), Rule(s), self, kind=kind_of(s), polarity="reject") for s in self.kept]
         if self.library_stats is not None:
             for c in out:
-                c.from_library = c.text in self.from_library
+                c.from_library, c.from_extension = c.text in self.from_library, c.text in self.from_extension
         return out
 
     def emitted(self):

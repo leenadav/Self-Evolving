@@ -75,6 +75,7 @@ class Library(unittest.TestCase):
         self.assertEqual(full_off.stats["evaluated"], full_on.stats["evaluated"])                           # each text once
         self.assertEqual(len(full_on.emitted()), full_on.stats["evaluated"])
         self.assertFalse(full_off.stats["capped"])
+        self.assertEqual(full_on.stats["library"]["outcome"], "could not differ from library-off (order only)")
         cap = 60                                                    # the ordinary order reaches EQ only at program 100
         off, on = learner(seeds, EVAL_CAP=cap), learner(seeds, library=lib, EVAL_CAP=cap)
         self.assertTrue(off.stats["capped"] and on.stats["capped"])
@@ -84,6 +85,17 @@ class Library(unittest.TestCase):
         st = on.stats["library"]
         self.assertEqual(st["evaluated"], 4); self.assertEqual(st["kinds_not_reached"], 0); self.assertEqual(st["sha"], LIB.sha(lib))
         self.assertEqual(on.stats["evaluated"], cap); self.assertEqual(len(on.emitted()), cap)
+        self.assertTrue(st["off_capped"]); self.assertNotIn("outcome", st)
+
+    def test_extension_reach_reported_apart(self):
+        seeds = seeds_len_first(random.Random(7), 10)
+        ext = ("le", ("u", ("u", ("k", 0), 1, "big"), 1, "big"), ("k", 3))      # size 5 = SIZE_MAX + 1
+        lib = LIB.build(cands([ext]), "run-sha-A", "fmtA", K.KindConfig(**KC))
+        on = learner(seeds, library=lib)
+        st = on.stats["library"]
+        self.assertGreater(st["extension_evaluated"], 0); self.assertNotIn("outcome", st)
+        self.assertEqual(len(on.emitted()), on.stats["evaluated"])              # extension instances count toward N_max
+        self.assertTrue(all(c.from_library for c in on.candidates() if c.from_extension))
 
     def test_merge_leave_one_out(self):
         cfg = K.KindConfig(**KC)
