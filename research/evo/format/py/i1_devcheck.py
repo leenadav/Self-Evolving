@@ -21,6 +21,8 @@ else:
 e = E(o, seeds, random.Random('engine 2 %s %d' % (F, BUILD)), lambda *k: said.append(' '.join(map(str, k))[:300]))
 p = [e.predict(x) for x in T]; s = bal(y, p)
 res = dict(format=F, build=BUILD, engine=ENG, bal=s, questions=o.used, seconds=time.time() - t0, rules=[k.text for k in e.rules], said=said)
+base = getattr(e, 'e', e)  # per base rule: accepted and refused test inputs it refuses
+res['base_rules'] = [(k.text[:160], sum(1 for x, a in zip(T, y) if a and k.viol(x, base.view(x))), sum(1 for x, a in zip(T, y) if not a and k.viol(x, base.view(x)))) for k in base.rules]
 if hasattr(e, 'e'):  # I1: the base alone, and per I1 rule how many accepted and refused test inputs it refuses
     res['base_bal'] = bal(y, [e.e.predict(x) for x in T])
     res['i1_rules'] = [(k.text, sum(1 for x, a in zip(T, y) if a and k.viol(x, None)), sum(1 for x, a in zip(T, y) if not a and k.viol(x, None))) for k in e.mine]

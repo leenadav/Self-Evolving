@@ -139,10 +139,52 @@ class EngineI1:
                         out.append(Rule('I1 pointer: %s at %s %d, %+d, points at bytes %s' % (f, aname(anchor), off, d, sig.hex()),
                                         lambda b, V, anchor=anchor, off=off, f=f, d=d, sig=sig: (lambda p: p < 0 or (lambda r: r is None or b[r[0] + d:r[0] + d + len(sig)] != sig)(f.read(b, p)))(at(b, anchor, off)), 'i1-pointer'))
                 break
+        out += self.size_rules(A)
         seen, uniq = set(), []
         for k in out:
             if k.text not in seen: seen.add(k.text); uniq.append(k)
         return uniq
+
+    def size_rules(self, A):
+        """Counts: a confirmed number whose comparisons at one site run 0, 1, 2, ... (a loop bound). The file size, or a
+        lower bound of it, is fitted as c + sum of m x count over up to 3 counts with whole m in 1..64, exactly on every
+        seed (all seeds, not only the traced ones)."""
+        S = self.seeds; cnt = []
+        for (anchor, off, w, fi, v), s in A:
+            if fi == -1 or v is not None or FOLDS[fi].stop != 'count': continue
+            by = defaultdict(set)
+            for site, o in s.others: by[site].add(o)
+            if s.value >= 2 and any(set(range(min(s.value, 6))) <= os for os in by.values()):
+                vals = []
+                for b in S:
+                    p = at(b, anchor, off); r = FOLDS[fi].read(b, p) if p >= 0 else None
+                    if r is None: break
+                    vals.append(r[0])
+                if len(vals) == len(S): cnt.append(((anchor, off, fi), vals))
+        cnt = cnt[:8]; out = []; n = [len(b) for b in S]
+        import itertools
+        for k in (1, 2, 3):
+            for combo in itertools.combinations(range(len(cnt)), k):
+                for ms in itertools.product(range(1, 65), repeat=k) if k < 3 else itertools.product((1, 2, 4, 5, 6, 8, 16), repeat=k):
+                    tot = [sum(m * cnt[j][1][i] for m, j in zip(ms, combo)) for i in range(len(S))]
+                    cs = [a - t for a, t in zip(n, tot)]
+                    if len(set(cs)) == 1: kind = 'equal'
+                    elif min(cs) >= 0 and k >= 2: kind = 'at least'
+                    else: continue
+                    c = cs[0] if kind == 'equal' else min(cs)
+                    terms = [(cnt[j][0], m) for m, j in zip(ms, combo)]
+                    txt = 'I1 size: file size %s %d + %s' % ('=' if kind == 'equal' else '>=', c, ' + '.join('%d x %s at %s %d' % (m, FOLDS[fi], aname(an), of) for (an, of, fi), m in terms))
+                    def viol(b, V, terms=terms, c=c, kind=kind):
+                        t = c
+                        for (an, of, fi), m in terms:
+                            p = at(b, an, of); r = FOLDS[fi].read(b, p) if p >= 0 else None
+                            if r is None: return True
+                            t += m * r[0]
+                        return len(b) != t if kind == 'equal' else len(b) < t
+                    out.append((kind == 'equal', k, Rule(txt, viol, 'i1-size')))
+            if any(e for e, _, _ in out): break
+        out.sort(key=lambda z: (not z[0], z[1]))
+        return [r for _, _, r in out[:12]]
 
     def prune(self):
         """Engine 2's test, on the I1 rules only: random changes of the seeds; a rule broken by changes the parser
