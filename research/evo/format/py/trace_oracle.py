@@ -1,7 +1,7 @@
 """I1: traced questions. A traced question runs the parser built with comparison hooks and returns its answer plus the
 comparison records. Each traced question counts as one question of the same budget as the plain oracle, also when the
 plain answer is already known (the records are new information). Records carry opaque site ids only."""
-import os, struct, subprocess
+import hashlib, os, struct, subprocess
 from common import ROOT, _lim
 
 class Rec(tuple):
@@ -43,7 +43,7 @@ class Traced:
     def __call__(self, x):
         """(accepted, records, dropped). Costs one question of the shared budget unless this input was traced before."""
         if x in self.cache: return self.cache[x]
-        if x in getattr(self.o, 'forbid', ()):  # the fence (I1_RULE rev 2.10): charged, answered refused, never run or cached
+        if getattr(self.o, 'forbid', None) and hashlib.sha256(x).digest() in self.o.forbid:  # the fence (I1_RULE rev 2.10): charged, answered refused, never run or cached
             if x in self.o.fset: return False, [], 0
             if self.o.budget is not None and self.o.used + 1 > self.o.budget: raise RuntimeError('budget')
             self._one(bytes(len(x)))  # same-length zeros through the traced build: latency only, answer thrown away

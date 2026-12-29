@@ -8,11 +8,14 @@ Same seeds, test files, 20,000 questions and stored rivals as run2.py (FORMAT-2)
 Descriptive only (not rivals, under 'descriptive'): I1 with the structure layer OFF; engine 2 without the guard.
 FENCE (I1_RULE rev 2.5): no judged file is ever run through the parser by an engine or a rival, traced or not. Every
 engine and rival gets a Fenced oracle that answers a judged file 'refused' without running it and counts the case."""
-import json, os, random, sys, time
+import hashlib, json, os, random, sys, time
 os.environ['OMP_NUM_THREADS'] = '1'  # speed only
 from multiprocessing import Pool
 A = sys.argv[1:]; OUT = A[0]
 OLD = {**{f: 'dev2' for f in ('png', 'gif', 'bmp', 'gzip', 'wav', 'jpeg', 'lz4', 'bplist')}, **{f: 'final' for f in ('midi', 'qoi', 'npy', 'flac', 'tzif', 'pcap', 'tar', 'zip', 'wasm', 'xz', 'webp', 'tiff')}}
+
+
+def sha(x): return hashlib.sha256(x).digest()
 
 
 def fenced(Oracle):
@@ -20,14 +23,15 @@ def fenced(Oracle):
         """An oracle that never runs a judged file (I1_RULE rev 2.10, COMMON rev 1.10). Such a question is CHARGED like any
         other new question and answered 'refused'. To match a real refusal's latency, the parser is run on an all-zero
         input of the same length, and its answer is thrown away. The judged file itself is never run and never cached
-        (no arm trains on a label the parser never gave), but it is counted."""
+        (no arm trains on a label the parser never gave), but it is counted. The fence holds sha256 digests only, never
+        the judged bytes (I1_RULE rev 2.15)."""
         def __init__(self, name, budget, forbid):
             self.forbid, self.fenced, self.fset = forbid, 0, set()
             super().__init__(name, budget)
         def many(self, xs):
-            hit = [x for x in dict.fromkeys(xs) if x in self.forbid]
+            hit = [x for x in dict.fromkeys(xs) if sha(x) in self.forbid]
             if not hit: return super().many(xs)
-            new = [x for x in hit if x not in self.fset]; ok = [x for x in xs if x not in self.forbid]
+            new = [x for x in hit if x not in self.fset]; hs = set(hit); ok = [x for x in xs if x not in hs]
             todo = [x for x in dict.fromkeys(ok) if x not in self.cache]
             if self.budget is not None and self.used + len(todo) + len(new) > self.budget: raise RuntimeError('budget')
             if new:
@@ -77,7 +81,7 @@ def task(a):
         print('TEST DIFFERED', f, b, 'try', again, flush=True)
     assert y == old['y'] and g == old['g'], 'not the same test'
     seeds = [s for s in R.good(f, random.Random('seeds %s %s %d' % (side, f, b)), R.K + 3) if s not in files][:R.K]
-    Fenced = fenced(Oracle); forbid = frozenset(T); B = R.B
+    Fenced = fenced(Oracle); forbid = frozenset(sha(x) for x in T); B = R.B
     res = dict(format=f, build=b, y=y, z=old['z'], g=g, scores={}, descriptive={}, arms={})
     rnd = lambda: random.Random('engine 2 %s %d' % (f, b))
     arm(res, 'engine', lambda o, say: EngineI1(o, seeds, rnd(), say, structure=True), T, Fenced, f, B, forbid)
