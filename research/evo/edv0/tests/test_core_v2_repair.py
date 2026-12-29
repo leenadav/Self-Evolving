@@ -222,6 +222,13 @@ class Repair(unittest.TestCase):
         self.assertNotIn("in(1,{1,2})", [c.text for c in e.closed])
         noprobe = [t for t, x in recs.items() if x["probes"] == 0]
         self.assertEqual(ps.stats()["unprobed"], len(noprobe)); self.assertEqual(ps.stats()["fence_touched"], 0)
+        self.assertEqual(ps.stats()["skipped_repair_q"], 0)
+        ps2 = R.ProbeStage(R.RepairConfig(REPAIR_Q=0, SHRINK_MAX=64, PROBE_N=8, PROBE_TRIES=64, PROBE_TOL=0.0), mk)
+        UnifiedEngine([spec], Config({"kinds": True}, probe=True), Checker(Raw(), budget=5000), make_changed=mk, probe_stage=ps2).run(
+            seeds, random.Random(3))
+        st2 = ps2.stats()
+        self.assertGreater(st2["skipped_repair_q"], 0); self.assertEqual(st2["pruned"], 0)
+        self.assertEqual(st2["unprobed"] + st2["skipped_repair_q"], sum(x["probes"] == 0 for x in st2["records"]))
         self.assertTrue(noprobe and all(t in [c.text for c in e.closed] for t in noprobe))  # no fired probe: kept
         self.assertEqual(chk.ledger.by_phase()["probe"]["questions"], ps.stats()["charged"])
         self.assertNotIn("confirm", chk.ledger.by_role())

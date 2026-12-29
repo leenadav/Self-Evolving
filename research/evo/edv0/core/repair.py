@@ -291,7 +291,8 @@ class ProbeStage(object):
 
     def stats(self):
         rs = self.records
-        return dict(rules=len(rs), unprobed=sum(x["probes"] == 0 for x in rs), probes=sum(x["probes"] for x in rs), charged=self.charged,
+        return dict(rules=len(rs), unprobed=sum(x["probes"] == 0 and "skipped" not in x for x in rs),
+                    skipped_repair_q=sum("skipped" in x for x in rs), probes=sum(x["probes"] for x in rs), charged=self.charged,
                     fence_touched=sum(bool(x.get("fenced")) for x in rs),
                     pruned=sum(bool(x.get("pruned")) for x in rs), records=rs,
                     config=dict(PROBE_N=self.rcfg.PROBE_N, PROBE_TRIES=self.rcfg.PROBE_TRIES, PROBE_TOL=self.rcfg.PROBE_TOL))
