@@ -27,7 +27,7 @@ LEARNING_WORDS = ("search", "fit", "score", "threshold", "retry", "learn", "gues
 OPEN_ONLY_IN = "read_item"    # the one place an adapter opens a file: an item, mode 'rb'. The checker binary is started with subprocess.Popen, never opened
 
 
-UNIFIED_FIELDS = ("format", "traffic")   # adapters built for the unified engine. adapter/protocol (EDv0 detector-driving) predates it and is not one of them
+UNIFIED_FIELDS = ("format", "traffic", "sample")   # adapters built for the unified engine. adapter/protocol (EDv0 detector-driving) predates it and is not one of them
 # What one field may use beyond the common list (reviewed per field, ADAPTER_ALLOWLIST.md): the traffic field reads JSON-lines rows, so json.loads and nothing else of json
 FIELD_EXTRA_IMPORTS = {"traffic": {"json": {"loads"}}}   # and only in adapter/traffic/rows.py, inside the functions below (CF 20:20Z)
 JSON_LOADS_ONLY_IN = {"rows.py": ("filter_rows", "refused_needles")}
