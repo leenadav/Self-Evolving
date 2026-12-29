@@ -234,7 +234,7 @@ class ByteRuleLearner(Learner):
         if not hasattr(self, 'cands'):
             hot = []
             if self.depth == 0:  # far places only where a changed byte is refused in most files
-                for p in range(17, min(200, min(map(len, S)))):
+                for p in range(self.menu.limits.far[0], min(self.menu.limits.far[1], min(map(len, S)))):
                     a = self.ask([bytes(b[:p]) + bytes([b[p] ^ 1]) + bytes(b[p + 1:]) for b in S[:2]])
                     if not any(a): hot.append(p)
             self.cands = jumps(S, self.menu.jump_places[self.depth > 0], self.menu.jump_starts[self.depth > 0], self.folds, self.menu.jump_heads) 
@@ -242,7 +242,7 @@ class ByteRuleLearner(Learner):
             self.say('  ' * self.depth + 'ways to jump that fit all files:', len(self.cands), '; first', [str(c) for c in self.cands[:2]])
         tried = 0; best = None
         if len(self.cands) > 6 and self.left() > 1500:  # a quick look at many, then a closer look at those that grow
-            top = self.cands[:120 if self.depth == 0 else 40]; q = {id(c): self.grow(c, 5) for c in top if str(c) not in self.bans}
+            top = self.cands[:self.menu.limits.top[self.depth > 0]]; q = {id(c): self.grow(c, 5) for c in top if str(c) not in self.bans}
             self.cands = sorted(top, key=lambda c: -q.get(id(c), 0))
         for c in self.cands:
             if str(c) in self.bans: continue
@@ -285,9 +285,9 @@ class ByteRuleLearner(Learner):
             for (name, w), f in self.menu.sums.items():
                 for e in ('big', 'little'):
                     if got or (w == 1 and e == 'big'): continue
-                    for a in range(0, 13):
+                    for a in range(0, self.menu.limits.rec_sum_starts):
                         if all(t - w >= a and f(b[p + a:p + t - w]) == u(b, p + t - w, w, e) for b, p, t in recs) and len({b[p + a:p + t - w] for b, p, t in recs}) >= 3: got = RecSum(name, w, e, a, f); break
-            if not got and c.fixed and c.k >= 16:  # relation: a number in the head = sum over the head without it + c
+            if not got and c.fixed and c.k >= self.menu.limits.head_sum_min:  # relation: a number in the head = sum over the head without it + c
                 for f in self.folds:
                     for at in range(0, c.k):
                         if at == c.lo or got: continue
@@ -299,7 +299,7 @@ class ByteRuleLearner(Learner):
             for (name, w), f in self.menu.sums.items():
                 for e in ('big', 'little'):
                     for q in [None] + list(range(4, self.menu.head)):
-                        for a in range(0, 17):
+                        for a in range(0, self.menu.limits.file_sum_starts):
                             if got or w < 4 and q is not None: continue
                             at = [len(b) - w if q is None else q for b in S]
                             if all(x > a and x + w <= len(b) and f(b[a:x]) == u(b, x, w, e) for x, b in zip(at, S)) and len({b[a:x] for x, b in zip(at, S)}) >= 3: got = FileSum(name, w, e, a, q, 0, f)
@@ -317,7 +317,7 @@ class ByteRuleLearner(Learner):
         c, S, r = self.chain, self.seeds, self.r
         recs = [(b, p, t) for b in S for p, t in c.walk(b)[0]]; T = c.type
         if c.lo == 0:
-            for q in range(1, 5):
+            for q in range(1, self.menu.limits.type_bytes):
                 ty = [bytes(b[c.nend(b, p):c.nend(b, p) + q]) for b, p, t in recs]
                 if len(set(ty)) > max(2, .5 * len(ty)) or any(c.nend(b, p) + q > p + t for b, p, t in recs): break
                 c.ty = q
@@ -376,7 +376,7 @@ class ByteRuleLearner(Learner):
         c = self.chain; tail = self.sums[0].w if self.sums and isinstance(self.sums[0], RecSum) else 0
         L = [(ty, l) for ty, l in self.types.items() if len(l) >= 3]
         for n, (ty, l) in enumerate(sorted(L, key=lambda z: -len(z[1]))):
-            if self.left() < 2500 or n > 6: break
+            if self.left() < self.menu.limits.inside_min or n > self.menu.limits.inside_max: break
             home, sub = {}, []
             for b, i, rs in l:
                 p, t = rs[i]; q, z = c.body(b, p, t); z = min(z, p + t - tail) if tail else z; x = bytes(b[q:z])
@@ -421,7 +421,7 @@ class ByteRuleLearner(Learner):
                 ty = c.type(b, p); q0 = c.nend(b, p) + c.ty
                 if ty in self.sub: continue
                 if c.lo > 16:
-                    for q in range(0, min(c.k, 600), 1):
+                    for q in range(0, min(c.k, self.menu.limits.far_payload), 1):
                         if q < c.lo or p + q >= c.nend(b, p): out.setdefault((ty, q - 10000), []).append(p + q)
                     continue
                 for q in range(0, min(p + t - q0, self.menu.pay)):
@@ -438,7 +438,7 @@ class ByteRuleLearner(Learner):
             if any(f.covers_field(b, x, self) if not isinstance(f, FileSum) else f.at(b) <= x < f.at(b) + f.w for f in self.sums for b, x in H): continue
             seen = sorted({b[p] for b, p in H})
             def put(b, p, v): x = bytearray(b); x[p] = v; return self.fix(x)
-            if self.left() < 700: self.say('  ' * self.depth + 'questions used up at', a); break
+            if self.left() < self.menu.limits.probe_min: self.say('  ' * self.depth + 'questions used up at', a); break
             quick = [(b, p, v) for b, p in H[:2] for v in {b[p] ^ 1, r.randrange(256), 255} - {b[p]}]
             if sum(self.ask([put(*t) for t in quick])) > .7 * len(quick): continue
             tries = quick + [(b, p, v) for b, p in H for v in {r.randrange(256), r.randrange(256), b[p] ^ 1, (b[p] + 1) % 256, 0, 255} - {b[p]}]
@@ -492,18 +492,18 @@ class ByteRuleLearner(Learner):
             if b[p] + d > 255: return None
             x = bytearray(b); x[p] += d; y = self.shortest(x, bytes(1 << 17)); return None if y is None else y - z
         hot = {}
-        for p in range(min(112, min(map(len, S)))):
-            if self.left() < 3500: break
-            m = [bump(b, z, p, 8) for b, z in list(zip(S, base))[:3]]
+        for p in range(min(self.menu.limits.slope_window, min(map(len, S)))):
+            if self.left() < self.menu.limits.slope_min: break
+            m = [bump(b, z, p, self.menu.limits.slope_steps[0]) for b, z in list(zip(S, base))[:3]]
             if any(m): hot[p] = m
         # numbers: a place that moves the length, alone or joined with a neighbour that moves it 256 times as much; where both sides fit, both are tried
         opts = []
         for p in hot:
             if not any(x is not None for x in hot[p]): continue
-            own = [bump(b, z, p, 4) for b, z in list(zip(S, base))[:3]]; ways = []
+            own = [bump(b, z, p, self.menu.limits.slope_steps[1]) for b, z in list(zip(S, base))[:3]]; ways = []
             for o, q in (('little', p + 1), ('big', p - 1)):
                 if not 0 <= q < min(map(len, S)): continue
-                nb = [bump(b, z, q, 1) for b, z in list(zip(S, base))[:3]]; both = [(x / 4, y) for x, y in zip(own, nb) if x and y]
+                nb = [bump(b, z, q, self.menu.limits.slope_steps[2]) for b, z in list(zip(S, base))[:3]]; both = [(x / 4, y) for x, y in zip(own, nb) if x and y]
                 if both and all(abs(y - 256 * x) <= .03 * 256 * x for x, y in both): ways.append((p if o == 'little' else q, Fold(256, 0, 255, o, 'count', 2)))
             opts.append(ways or [(p, Fold(256, 0, 255, 'little', 'count', 1))])
         sets = [[]]
@@ -525,7 +525,7 @@ class ByteRuleLearner(Learner):
         data = list(zip(S, base))
         for p in hot:
             for b, z in list(zip(S, base))[:3]:
-                for d in (1, 5):
+                for d in self.menu.limits.data_steps:
                     if self.left() < 1500 or b[p] + d > 255: continue
                     x = bytearray(b); x[p] += d; y = self.shortest(x, bytes(1 << 17))
                     if y: data.append((bytes(x), y))
@@ -553,7 +553,7 @@ class ByteRuleLearner(Learner):
         best = None
         T = list(terms()); plus = [None]
         if not full: T = T[:1 + 63 * len(nums) ** 2]
-        for p in range(min(62, min(map(len, S)) - 1)):  # numbers that differ between files, wherever they stand, may enter with factor 1
+        for p in range(min(self.menu.limits.plus_window, min(map(len, S)) - 1)):  # numbers that differ between files, wherever they stand, may enter with factor 1
             for o in ('little', 'big'):
                 k = (p, Fold(256, 0, 255, o, 'count', 2)); vs = [val(b, k) for b in S]
                 if len(set(vs)) > 1 and all(v <= z for v, z in zip(vs, base)) and all(p != q[0] for q in nums): plus.append(k)
@@ -584,9 +584,9 @@ class ByteRuleLearner(Learner):
         """Drop what the parser contradicts (the core's contradiction check, on changed copies made by the adapter)."""
         S, r = self.seeds, self.r; self.stage('prune')
         def sample(it):
-            n = min(3000 if self.depth == 0 else 600, max(0, self.left())); xs = [self.mutate(r.choice(S), S, r) for _ in range(n // 2)]
+            n = min(self.menu.limits.prune_n[self.depth > 0], max(0, self.left())); xs = [self.mutate(r.choice(S), S, r) for _ in range(n // 2)]
             xs += [self.fix(x) for x in xs]; return list(dict.fromkeys(xs))
-        with self._role('repair'): self.rules = core_prune(self.rules, sample, self.ask, self.view, self.say, '  ' * self.depth)
+        with self._role('repair'): self.rules = core_prune(self.rules, sample, self.ask, self.view, self.menu.contradiction, self.say, '  ' * self.depth)
     def predict(self, b): V = self.view(b); return not any(k.viol(b, V) for k in self.rules)
     def why(self, b): V = self.view(b); return [k.text for k in self.rules if k.viol(b, V)]
     def verdict(self, b):

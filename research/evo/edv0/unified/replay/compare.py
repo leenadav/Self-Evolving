@@ -11,7 +11,21 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+LABEL = "replay mode: confirmation off, so this does not show no-harm for the K>0 config"
+print(LABEL)
 D = sys.argv[1]; S = sys.argv[2] if len(sys.argv) > 2 else "/mnt/project-files/newhost/format2/final2"
+def environment(oracle):
+    import hashlib
+    vs = {"python": sys.version.split()[0]}
+    for m in ("numpy", "sklearn", "lz4", "PIL"):
+        try:
+            vs[m] = __import__(m).__version__
+        except Exception:
+            vs[m] = "missing"
+    vs["go"] = subprocess.run(["go", "version"], capture_output=True, text=True).stdout.strip()
+    vs["oracle sha256"] = hashlib.sha256(open(oracle, "rb").read()).hexdigest()[:16] if oracle and os.path.exists(oracle) else "not given (set ORACLE=...)"
+    return vs
+print("environment:", environment(os.environ.get("ORACLE")))
 DEV = ("png", "gif", "bmp", "gzip", "wav", "jpeg", "lz4", "bplist")
 diff, n = [], 0
 for p in sorted(glob.glob(D + "/*_?.json")):
@@ -40,5 +54,8 @@ for l1, l2 in zip(mine, ref):
 for l in mine:
     if l.startswith(("LEARNED", "VERDICT", "mean over")):
         print(l)
+import hashlib
+raw = hashlib.sha256(b"".join(open(p, "rb").read() for p in sorted(glob.glob(D + "/*_?.json")))).hexdigest()[:16]
+print("manifest sha of the %d raw replay files: %s" % (n, raw)); print(LABEL)
 shutil.rmtree(tmp)
 sys.exit(0 if not diff and same and n == 24 else 1)

@@ -6,9 +6,31 @@ these options; which ones hold for a format is learned from the format's files a
 The values are exactly those inside FORMAT-2's engine2.py / engine.py, so the replay can be exact."""
 import zlib
 
+from adapter.format.config import CONTRADICTION
+
 
 class Menu:
     pass
+
+
+class Limits:
+    """Generic search limits of the composition search (U1: every literal other than 0, 1, -1 and len is listed with its origin). Origin of all of them:
+    engine2.py b077a933 (FORMAT-2), chosen in the FORMAT work before this move; none is fitted per format. Names say what each bounds."""
+    far = (17, 200)             # places beyond the start where a number may stand, tried only where a changed byte is refused
+    top = (120, 40)             # ways to jump looked at closely: top level, inside records
+    rec_sum_starts = 13         # a checksum over a record may start at byte 0..12 of the record
+    file_sum_starts = 17        # a checksum over the file may start at byte 0..16
+    head_sum_min = 16           # a head-sum relation is looked for only in record heads of at least this many bytes
+    type_bytes = 5              # a record type may be 1..4 bytes after the number
+    inside_min, inside_max = 2500, 6   # questions that must be left to look inside records, and the most record types looked into
+    far_payload = 600           # bytes of a far record probed one by one
+    probe_min = 700             # questions that must be left to probe a byte
+    slope_window = 112          # bytes at the start where a change moves the shortest accepted length
+    slope_min = 3500            # questions that must be left for the slope search
+    slope_steps = (8, 4, 1)     # sizes of the changes in the slope search
+    data_steps = (1, 5)         # changes added as formula data
+    plus_window = 62            # a 2-byte number that differs between files may enter the size formula within this many bytes
+    prune_n = (3000, 600)       # changed items asked in one contradiction pass: top level, inside records
 
 
 def _crc16(poly, init):
@@ -69,6 +91,7 @@ def build_menu():
     m.jump_heads = jump_heads
     m.jump_places = (range(0, 13), range(0, 9))   # where the number may stand in a record: top level, inside records
     m.jump_starts = (range(0, 49), range(0, 9))   # where the repeat may start
+    m.limits = Limits(); m.contradiction = CONTRADICTION
     m.head, m.tail, m.pay = 64, 8, 32             # bytes at the start, at the end, in a record's payload that are probed one by one
     m.bits = (1, 2, 4, 8, 16, 24, 32, 64)         # a byte that is one of these in all files may be 'bits per item' in a size formula
     m.product_factors, m.product_factors_bits, m.product_rounds = (1, 2, 3, 4, .125, .25, .5), (1, .125), (1, 2, 4)

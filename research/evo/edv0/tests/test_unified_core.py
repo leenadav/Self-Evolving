@@ -2,6 +2,7 @@
 both combine modes, many-label scoring, learner flags, closed candidate list, N_max, the confirmation stage (new behaviour), the ablation hook.
 python3 -B tests/test_unified_core.py   (no oracle, no numpy)"""
 import os
+import unittest
 import random
 import sys
 import tempfile
@@ -63,13 +64,19 @@ class R:
     def viol(self, x, V): return self.ch in x
 
 
+def test_contradiction_tolerance_is_the_fields():
+    rules = [R("a", "no a")]; items = ["a", "a", "b", "b"]; ans = [True, False, True, True]   # fired twice, accepted once: bad/n = .5
+    assert [k.text for k in CD.contradicted(rules, items, ans, lambda x: None, (.4, .7))] == ["no a"]
+    assert CD.contradicted(rules, items, ans, lambda x: None, (.6, .9)) == []
+
+
 def test_contradiction_check_and_hook():
     rules = [R("z", "no z"), R("a", "no a")]
     items = ["zz", "az", "ab", "bb", "aa", "zb"]; ans = [False, False, True, True, True, False]
-    out = CD.contradicted(rules, items, ans, lambda x: None); assert [k.text for k in out] == ["no a"] and rules[0].n == 3 and rules[0].bad == 0
-    left = CD.prune([R("z", "no z"), R("a", "no a")], lambda it: items, lambda xs: ans, lambda x: None); assert [k.text for k in left] == ["no z"]
+    out = CD.contradicted(rules, items, ans, lambda x: None, (.4, .7)); assert [k.text for k in out] == ["no a"] and rules[0].n == 3 and rules[0].bad == 0
+    left = CD.prune([R("z", "no z"), R("a", "no a")], lambda it: items, lambda xs: ans, lambda x: None, (.4, .7)); assert [k.text for k in left] == ["no z"]
     try:
-        CD.contradicted(rules, items, ans, lambda x: None, "probe_and_prune"); raise AssertionError("did not raise")
+        CD.contradicted(rules, items, ans, lambda x: None, (.4, .7), "probe_and_prune"); raise AssertionError("did not raise")
     except NotImplementedError:
         pass
 
@@ -141,9 +148,15 @@ def test_split_scoring_both_modes_and_multilabel():
     rep = SC.ablation_report(dict(combined={"balanced": .9}), dict(combined={"balanced": .5})); assert rep["full"]["balanced"] == .9 and rep["ablated"]["balanced"] == .5
 
 
+
+class UnifiedCoreTests(unittest.TestCase):
+    pass
+
+
+for _name, _fn in sorted(list(globals().items())):
+    if _name.startswith("test_") and callable(_fn):
+        setattr(UnifiedCoreTests, _name, lambda self, f=_fn: f())
+
+
 if __name__ == "__main__":
-    n = 0
-    for k, v in sorted(globals().items()):
-        if k.startswith("test_"):
-            v(); n += 1; print("ok", k)
-    print("%d tests ok" % n)
+    unittest.main()

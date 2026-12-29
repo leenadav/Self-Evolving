@@ -9,3 +9,8 @@ CONFIG = dict(
     min_fire=1,                    # confirmation: a rule must fire on at least this many fresh items
     check="mostly_accepted",       # engine 2's own contradiction check; probe-and-prune is a hook only
 )
+
+# The contradiction tolerance of the core check (rev 1.2 point 3; the Baselines lane found it hard-coded in the core). A rule is dropped when the share of
+# its firings that the checker accepted exceeds min(first, second * base), base being the share of changed items the checker accepted.
+# Origin: engine2.py b077a933 (FORMAT-2), where it was min(.4, .7 * base). The format adapter sets engine 2's own value so the replay matches.
+CONTRADICTION = (0.4, 0.7)

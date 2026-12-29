@@ -5,7 +5,10 @@ there is no local answer, no cache across runs and no pre-filtering. Each distin
   propose   a learner's questions while it proposes rules
   repair    questions asked while repairing, shrinking or contradiction-checking
   confirm   the confirmation stage: fresh questions no learner saw (charged to the budget)
-  fenced    an item the fence refuses (known by key only): charged, answered refused, never run
+  fenced    an item the fence refuses (known by its key only): charged, answered refused, never run. The fence holds the adapter's keys, 16 hex digits
+            of a sha256 (64 bits), so no judged item is held, only a truncated digest. LATENCY: a fenced item is answered at once, with no sleep and no
+            parse, so its answer time differs from a parsed refusal's (I1 matched it to the cost of parsing an all-zero input of the same length). A field
+            test with a non-empty fence must either add that latency rule or declare in its prereg that no arm reads timing. The FORMAT-2 replay has an empty fence.
 The adapter supplies `raw`: an object with answer(list_of_items) -> list of `answer_type` (default bool) and close()."""
 import hashlib
 
