@@ -162,3 +162,8 @@ def confirm(tr, b, recs, spans, budget, say=lambda *a: None):
                 hit = hit or (r.w != 0 and v == want)
         s.confirmed = hit
     return used
+
+
+def spans_json(sid, spans):
+    """Typed spans of one seed in the interface format agreed with the structure layer (i1/structure/INTERFACE.md)."""
+    return [s.as_json(sid) for s in sorted(spans, key=lambda s: (s.start, s.end))]
