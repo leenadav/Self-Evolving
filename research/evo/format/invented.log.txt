@@ -1,0 +1,45 @@
+15:28:57 tables 1000 [1.0, 0.717] last 1s
+15:29:00 records 1010 [0.997, 0.983] last 0s
+15:29:00 tables 1001 [1.0, 0.674] last 1s
+15:29:01 records 1003 [1.0, 0.965] last 1s
+15:29:02 records 1005 [1.0, 0.982] last 1s
+15:29:05 tables 1002 [1.0, 0.716] last 2s
+15:29:06 tables 1003 [1.0, 0.673] last 2s
+15:29:07 tables 1004 [1.0, 0.692] last 2s
+15:29:12 tables 1005 [1.0, 0.626] last 3s
+15:29:13 tables 1006 [1.0, 0.657] last 2s
+15:29:14 tables 1007 [1.0, 0.652] last 2s
+15:29:14 tables 1008 [1.0, 0.656] last 1s
+15:29:16 tables 1009 [1.0, 0.687] last 1s
+15:29:18 tables 1010 [1.0, 0.706] last 1s
+15:29:19 tables 1011 [1.0, 0.738] last 1s
+15:29:22 blocks 1001 [1.0, 0.658] last 1s
+15:29:29 blocks 1000 [1.0, 0.69] last 1s
+15:29:29 blocks 1004 [1.0, 0.698] last 1s
+15:29:38 blocks 1005 [1.0, 0.689] last 1s
+15:29:39 blocks 1003 [1.0, 0.682] last 1s
+15:29:41 blocks 1006 [1.0, 0.695] last 1s
+15:29:45 blocks 1007 [1.0, 0.666] last 1s
+15:29:52 blocks 1008 [1.0, 0.665] last 2s
+15:29:53 blocks 1009 [1.0, 0.645] last 1s
+15:30:02 blocks 1011 [1.0, 0.677] last 1s
+15:30:12 blocks 1002 [1.0, 0.642] last 6s
+15:30:34 blocks 1010 [1.0, 0.5] last 3s
+15:31:02 farblocks 1002 [1.0, 0.611] last 17s
+15:31:41 farblocks 1000 [1.0, 0.496] last 6s
+15:33:18 farblocks 1004 [0.499, 0.496] last 25s
+15:34:24 farblocks 1006 [1.0, 0.624] last 14s
+15:35:18 farblocks 1003 [1.0, 0.491] last 45s
+15:36:04 farblocks 1005 [1.0, 0.494] last 12s
+15:37:53 farblocks 1009 [0.488, 0.632] last 17s
+15:39:04 farblocks 1007 [1.0, 0.496] last 6s
+15:40:16 farblocks 1010 [1.0, 0.622] last 23s
+15:40:18 farblocks 1008 [1.0, 0.497] last 9s
+CRASH farblocks 1001 Engine2 RuntimeError('budget')
+15:40:54 farblocks 1001 [0.5, 0.497] last 19s
+15:42:05 farblocks 1011 [1.0, 0.497] last 10s
+records usable 3 of 12; engine 2 at 0.90 or more: 3; engine 1: 3 [1.0, 1.0, 1.0] [0.96, 0.98, 0.98]
+tables usable 12 of 12; engine 2 at 0.90 or more: 12; engine 1: 0 [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0] [0.72, 0.67, 0.72, 0.67, 0.69, 0.63, 0.66, 0.65, 0.66, 0.69, 0.71, 0.74]
+blocks usable 12 of 12; engine 2 at 0.90 or more: 12; engine 1: 0 [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0] [0.69, 0.66, 0.64, 0.68, 0.7, 0.69, 0.7, 0.67, 0.66, 0.64, 0.5, 0.68]
+farblocks usable 12 of 12; engine 2 at 0.90 or more: 9; engine 1: 0 [1.0, 0.5, 1.0, 1.0, 0.5, 1.0, 1.0, 1.0, 1.0, 0.49, 1.0, 1.0] [0.5, 0.5, 0.61, 0.49, 0.5, 0.49, 0.62, 0.5, 0.5, 0.63, 0.62, 0.5]
+exit 0

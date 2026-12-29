@@ -1,0 +1,87 @@
+Tue Dec 29 15:26:09 UTC 2026
+15:26:21 gif 0 11100 5 ["byte 0 is 0x47 ('G')"]
+15:26:28 png 1 18489 8 ['each record ends with its crc32 (4 bytes, big) over the record from +4']
+15:26:31 gif 1 10820 5 ["byte 0 is 0x47 ('G')"]
+15:26:33 png 2 17085 12 ['each record ends with its crc32 (4 bytes, big) over the record from +4']
+15:26:35 png 0 13787 13 ['each record ends with its crc32 (4 bytes, big) over the record from +4']
+15:26:40 gif 2 11590 6 ["byte 0 is 0x47 ('G')"]
+15:26:47 gzip 0 11529 3 ['byte 0 is 0x1f']
+15:26:47 bmp 2 9816 5 ["byte 0 is 0x42 ('B')"]
+15:26:51 bmp 1 9614 8 ["byte 0 is 0x42 ('B')"]
+15:26:54 gzip 1 5071 3 ['byte 0 is 0x1f']
+15:26:56 gzip 2 5058 4 ['byte 0 is 0x1f']
+15:27:05 bmp 0 10199 16 ["byte 0 is 0x42 ('B')"]
+15:27:15 wav 0 4498 11 ['from byte 12 repeat: read fold[acc * 256 + byte, last byte highest, 4 bytes] at +4, go on by number + 8, rounded up to 2; the last record may be cut short']
+15:27:17 jpeg 0 13258 5 ['byte 0 is 0xff']
+15:27:29 jpeg 1 10649 6 ['byte 0 is 0xff']
+15:27:30 wav 1 4411 16 ['from byte 12 repeat: read fold[acc * 256 + byte, last byte highest, 4 bytes] at +4, go on by number + 8, rounded up to 2; the last record may be cut short']
+15:27:31 wav 2 4179 14 ['from byte 12 repeat: read fold[acc * 256 + byte, last byte highest, 4 bytes] at +4, go on by number + 8, rounded up to 2; the last record may be cut short']
+15:27:31 jpeg 2 12207 6 ['byte 0 is 0xff']
+15:27:41 bplist 0 5885 4 ["byte 0 is 0x62 ('b')"]
+15:27:41 lz4 2 6465 5 ['byte 0 is 0x04']
+15:27:41 lz4 1 19633 5 ['byte 0 is 0x04']
+15:27:41 lz4 0 5735 5 ['byte 0 is 0x04']
+15:27:50 bplist 2 5599 4 ["byte 0 is 0x62 ('b')"]
+15:27:51 bplist 1 8104 4 ["byte 0 is 0x62 ('b')"]
+15:28:01 qoi 0 18439 5 ["byte 0 is 0x71 ('q')"]
+15:28:10 qoi 1 11565 4 ["byte 0 is 0x71 ('q')"]
+15:28:20 midi 0 13442 29 ["a record of type b'MThd\\x00\\x00' must be there"]
+15:28:20 qoi 2 19199 5 ["byte 0 is 0x71 ('q')"]
+15:28:22 midi 1 14284 29 ["a record of type b'MThd' must be there"]
+15:28:27 midi 2 13285 25 ["a record of type b'MThd\\x00' must be there"]
+15:28:31 npy 1 11454 6 ['byte 0 is 0x93']
+15:28:33 npy 0 11997 7 ['byte 0 is 0x93']
+15:28:34 npy 2 11415 6 ['byte 0 is 0x93']
+15:28:39 flac 0 5149 5 ["byte 0 is 0x66 ('f')"]
+15:28:42 flac 1 5166 5 ["byte 0 is 0x66 ('f')"]
+15:28:45 flac 2 5159 5 ["byte 0 is 0x66 ('f')"]
+15:28:48 tzif 0 12495 8 ["byte 0 is 0x54 ('T')"]
+multiprocessing.pool.RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/multiprocessing/pool.py", line 125, in worker
+    result = (True, func(*args, **kwds))
+                    ~~~~^^^^^^^^^^^^^^^
+  File "/home/user/fmt/py/run2.py", line 14, in task
+    assert y == old['y'] and g == old['g'], 'not the same test'
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: not the same test
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/user/fmt/py/run2.py", line 28, in <module>
+    for x in p.imap_unordered(task, [(f, b) for f in (A[1:] or OLD) for b in range(3)], chunksize=1): print(time.strftime('%H:%M:%S'), *x, flush=True)
+             ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/multiprocessing/pool.py", line 873, in next
+    raise value
+AssertionError: not the same test
+exit 1
+Tue Dec 29 15:28:50 UTC 2026
+resumed with run2.py 3643ffcb Tue Dec 29 15:32:44 UTC 2026
+15:33:33 pcap 1 2814 24 ['from byte 24 repeat: read fold[acc * 256 + byte, last byte highest, 4 bytes] at +8, go on by the end of the number + number + 4']
+15:33:34 tzif 2 9214 24 ["byte 0 is 0x54 ('T')"]
+15:33:37 pcap 0 2674 25 ['from byte 24 repeat: read fold[acc * 256 + byte, last byte highest, 4 bytes] at +8, go on by the end of the number + number + 4']
+15:33:45 tzif 1 9988 34 ["byte 0 is 0x54 ('T')"]
+15:34:51 pcap 2 2910 31 ['from byte 24 repeat: read fold[acc * 256 + byte, last byte highest, 4 bytes] at +8, go on by the end of the number + number + 4']
+15:35:29 zip 0 5926 12 ["byte 0 is 0x50 ('P')"]
+15:36:04 zip 1 5829 20 ["byte 0 is 0x50 ('P')"]
+15:36:56 zip 2 5835 23 ["byte 0 is 0x50 ('P')"]
+15:38:31 wasm 0 16619 44 ['from byte 8 repeat: read fold[acc * 128 + (byte & 127), last byte highest, while the high bit is set] at +1, go on by the end of the number + number']
+15:40:13 wasm 1 17051 59 ['from byte 6 repeat: read fold[acc * 128 + (byte & 127), first byte highest, while the high bit is set] at +1, go on by the end of the number + number']
+15:40:58 wasm 2 18393 20 ['from byte 4 repeat: read fold[acc * 128 + (byte & 127), last byte highest, while the high bit is set] at +1, go on by the end of the number + number']
+15:41:13 xz 0 7608 7 ['crc32 (4 bytes, little) of the bytes from 6 stands at byte 8']
+15:41:29 xz 1 7849 7 ['crc32 (4 bytes, little) of the bytes from 6 stands at byte 8']
+15:41:48 xz 2 8776 8 ['crc32 (4 bytes, little) of the bytes from 6 stands at byte 8']
+15:42:05 webp 0 13340 9 ["byte 0 is 0x52 ('R')"]
+15:42:21 webp 1 16491 8 ["byte 0 is 0x52 ('R')"]
+15:42:36 webp 2 19914 7 ["byte 0 is 0x52 ('R')"]
+15:42:51 tiff 0 10754 6 ["byte 0 is 0x49 ('I')"]
+15:43:10 tiff 1 18842 12 ["byte 0 is 0x49 ('I')"]
+15:43:28 tiff 2 18163 6 ["byte 0 is 0x49 ('I')"]
+15:45:52 tar 2 3856 478 ['fold[acc * 8 + (byte - 48), first byte highest, while a digit] at +148 = sum of the record head bytes +0..+511 without it, +224']
+15:46:07 tar 0 4378 481 ['fold[acc * 8 + (byte - 48), first byte highest, while a digit] at +148 = sum of the record head bytes +0..+511 without it, +224']
+15:47:05 tar 1 3322 503 ['fold[acc * 8 + (byte - 48), first byte highest, while a digit] at +148 = sum of the record head bytes +0..+511 without it, +224']
+exit2 0
+Tue Dec 29 15:47:05 UTC 2026
