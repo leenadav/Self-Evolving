@@ -20,7 +20,7 @@ class NMaxExceeded(Exception):
     pass
 
 
-V2_DEFAULTS = dict(two_sided=False, choice="random")  # core v2 flags; all OFF reproduces core v1 exactly
+V2_DEFAULTS = dict(two_sided=False, choice="random", over_cap="raise")  # core v2 flags; all OFF reproduces core v1 exactly
 
 
 class Config(object):
@@ -30,13 +30,19 @@ class Config(object):
                    verdict accepts, as decided, an item on which an admitted accept-firing rule fires and no admitted reject rule fires.
       choice       (item 2) the question-choice policy for PROPOSE and REPAIR questions, given to the checker (Checker.choose): 'random' (v1)
                    keeps the learner's own order; 'split' asks the items that split the learner's current candidate rules most evenly.
-                   It never touches the confirmation set, which stays non-adaptive (CF rule R3): fresh changed items in the maker's order."""
+                   It never touches the confirmation set, which stays non-adaptive (CF rule R3): fresh changed items in the maker's order.
+      over_cap     (item 1, COMPARE rev 0.2 rule) what happens when the learners emit more than N_max distinct rule texts: 'raise' (v1)
+                   raises NMaxExceeded; 'cap' keeps the first N_max texts of the emission ledger (learner order, then each learner's own
+                   emission order: emitted_order() if it has one, else its texts sorted), drops every other candidate BEFORE confirmation,
+                   labels the run capped and records the overflow. No re-run."""
     def __init__(self, flags, combine=SC.RULES_FIRST, K=0, N_max=None, tolerance=0.0, min_fire=1, check="mostly_accepted",
-                 two_sided=False, choice="random"):
+                 two_sided=False, choice="random", over_cap="raise"):
         self.flags, self.combine, self.K, self.N_max, self.tolerance, self.min_fire, self.check = dict(flags), combine, K, N_max, tolerance, min_fire, check
         if choice not in ("random", "split"):
             raise ValueError("choice must be 'random' or 'split'")
-        self.two_sided, self.choice = two_sided, choice
+        if over_cap not in ("raise", "cap"):
+            raise ValueError("over_cap must be 'raise' or 'cap'")
+        self.two_sided, self.choice, self.over_cap = two_sided, choice, over_cap
 
     def as_dict(self):
         d = dict(flags=self.flags, combine=self.combine, K=self.K, N_max=self.N_max, tolerance=self.tolerance, min_fire=self.min_fire, check=self.check)
@@ -59,6 +65,7 @@ class UnifiedEngine(object):
     def __init__(self, specs, config, checker, make_changed=None, say=lambda *a: None, store=None):
         self.specs, self.cfg, self.checker, self.make_changed, self.say, self.store = specs, config, checker, make_changed, say, store
         self.learners, self.closed, self.admitted, self.emitted, self.confirm_stats = [], [], [], set(), {}
+        self.capped, self.overflow = False, 0
 
     def run(self, seeds, rng):
         seeds = list(seeds)
@@ -76,7 +83,18 @@ class UnifiedEngine(object):
                 else:
                     c.proposers = [sp.name]; merged[c.text] = c
         self.closed = list(merged.values())
-        if self.cfg.N_max is not None and len(self.emitted) > self.cfg.N_max:
+        if self.cfg.N_max is not None and len(self.emitted) > self.cfg.N_max and self.cfg.over_cap == "cap":
+            ledger = {}
+            for ln in self.learners:
+                order = ln.emitted_order() if hasattr(ln, "emitted_order") else sorted(ln.emitted())
+                for t in order:
+                    ledger.setdefault(t, None)
+            keep = set(list(ledger)[:self.cfg.N_max])
+            self.capped, self.overflow = True, len(self.emitted) - self.cfg.N_max
+            self.closed = [c for c in self.closed if c.text in keep]
+            self._record("n_max", dict(emitted=len(self.emitted), N_max=self.cfg.N_max, capped=True, overflow=self.overflow,
+                                       candidates_kept=len(self.closed)))
+        elif self.cfg.N_max is not None and len(self.emitted) > self.cfg.N_max:
             self._record("n_max", dict(emitted=len(self.emitted), N_max=self.cfg.N_max))
             raise NMaxExceeded("%d distinct rule texts emitted, N_max is %d" % (len(self.emitted), self.cfg.N_max))
         self.admitted = self._confirm(seeds, rng) if self.cfg.K > 0 else list(self.closed)

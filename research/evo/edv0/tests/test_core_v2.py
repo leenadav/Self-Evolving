@@ -107,6 +107,24 @@ def test_split_choice_for_propose_questions_only():
     assert c2.choice == "split" and e1.confirm_stats == e2.confirm_stats
 
 
+def test_over_cap_raise_is_v1_and_cap_keeps_ledger_prefix():
+    from core.engine import NMaxExceeded
+    cands = [("c%d" % i, lambda x: False, "reject") for i in range(5)]
+    assert Config({"l": True}, over_cap="raise").as_dict() == Config({"l": True}).as_dict()       # default: v1 sha
+    try:
+        run(cands, N_max=3); raise AssertionError("did not raise")
+    except NMaxExceeded:
+        pass
+    e, _ = run(cands, N_max=3, over_cap="cap")                                     # no emitted_order: texts sorted
+    assert e.capped and e.overflow == 2 and [c.text for c in e.closed] == ["c0", "c1", "c2"]
+    e, _ = run(cands, N_max=5, over_cap="cap")
+    assert not e.capped and len(e.closed) == 5
+    try:
+        Config({}, over_cap="void"); raise AssertionError("did not raise")
+    except ValueError:
+        pass
+
+
 class CoreV2Tests(unittest.TestCase):
     pass
 

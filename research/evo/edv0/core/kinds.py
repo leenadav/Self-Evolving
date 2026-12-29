@@ -302,7 +302,7 @@ class KindLearner(Learner):
         self.stats = {}
 
     def reset(self):
-        self.evaluated, self.texts, self.survivors, self.capped = 0, set(), [], False
+        self.evaluated, self.texts, self.survivors, self.capped = 0, {}, [], False
         self.by_size = {}
 
     def guess(self):
@@ -314,7 +314,7 @@ class KindLearner(Learner):
                     self.capped = True
                     break
                 self.evaluated += 1; n += 1
-                self.texts.add(text(s))  # every evaluated program, fitted or not, counts toward N_max (CF finding 1)
+                self.texts.setdefault(text(s), None)  # every evaluated program, fitted or not, counts toward N_max (CF finding 1)
                 if unfit(s):
                     continue
                 if all(holds(s, x) for x in self.seeds):
@@ -348,6 +348,10 @@ class KindLearner(Learner):
 
     def emitted(self):
         return set(self.texts)
+
+    def emitted_order(self):
+        """The emission ledger in ledger order (size, then enumeration order), for the engine's over_cap='cap' rule."""
+        return list(self.texts)
 
 
 def check_shares(N_max, shares):

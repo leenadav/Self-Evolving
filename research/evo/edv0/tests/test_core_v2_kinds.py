@@ -144,6 +144,13 @@ class Kinds(unittest.TestCase):
         chk = Checker(Raw(), budget=50)
         on = UnifiedEngine([spec], Config({"kinds": True}), chk).run(seeds, random.Random(3))
         self.assertIn("eq(len,u(0,1,big))", [c.text for c in on.admitted])
+        full = len(on.emitted)
+        cap = UnifiedEngine([spec], Config({"kinds": True}, N_max=full // (1 + 1), over_cap="cap"), Checker(Raw(), budget=50)).run(
+            seeds, random.Random(3))
+        order = on.learners[0].emitted_order()
+        self.assertTrue(cap.capped); self.assertEqual(cap.overflow, full - full // (1 + 1))
+        self.assertTrue(all(c.text in set(order[:full // (1 + 1)]) for c in cap.closed))
+        self.assertIn("eq(len,u(0,1,big))", [c.text for c in cap.closed])    # small programs come first in ledger order
         self.assertEqual(chk.ledger.n if hasattr(chk.ledger, "n") else len(chk.ledger.rows), 0)  # the search asks no questions
 
 
