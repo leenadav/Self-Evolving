@@ -121,7 +121,8 @@ class T(unittest.TestCase):
         self.assertLessEqual(len(asked), 200)
     def test_a_rejects_bad_stride(self):
         g, _, r = fitted(a_make, a_ok, 2)
-        b, _ = a_make(r); bad = b[:-32] + bytes(16) + bytes(32)
+        b, _ = a_make(r); n = int(b[4:11], 8); q = 32 + n + (-n % 16)
+        bad = b[:q] + b'XX' + b[q + 2:]  # the second record, found only by following the first one's size
         self.assertFalse(a_ok(bad)); self.assertIs(S.check(g, bad), False)
     def test_b_count(self):
         g, _, r = fitted(b_make, b_ok, 3)

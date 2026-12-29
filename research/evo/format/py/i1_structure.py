@@ -59,7 +59,7 @@ def _fld(sp):
 
 
 # ---------- observed loops ----------
-def _usable(sp): return sp.get('confirmed') is not False and sp.get('loop') is not None
+def _usable(sp): return sp.get('confirmed', True) is True and sp.get('loop') is not None  # only confirmed spans
 
 
 def _iters(spans):
@@ -115,6 +115,21 @@ def _fit_loop(site, groups, top):
             if len(vals) != 1: continue
             ent['value'] = vals.pop().hex()
         tmpl[str(s)] = ent
+    # bytes that are the same at the same offset in every record (first 16 bytes), traced or not
+    allr = [r for r in recs if r[2] is not None] or recs
+    k = min([16] + [r[2] - r[1] for r in allr if r[2] is not None])
+    off = 0
+    while off < k:
+        if len({r[0][r[1] + off] if r[1] + off < len(r[0]) else None for r in allr}) == 1 and \
+                not any(t['off'] <= off < t['off'] + t['w'] for t in tmpl.values()):
+            z = off
+            while z < k and len({r[0][r[1] + z] if r[1] + z < len(r[0]) else None for r in allr}) == 1 and \
+                    not any(t['off'] <= z < t['off'] + t['w'] for t in tmpl.values()): z += 1
+            if z - off >= 2:
+                tmpl['bytes@%d' % off] = {'w': z - off, 'kind': 'const', 'endian': None, 'base': None, 'use': None,
+                                          'off': off, 'value': bytes(allr[0][0][allr[0][1] + off:allr[0][1] + z]).hex()}
+            off = z
+        else: off += 1
     rows = [(r[2] - r[1], {s: _dec(t, r[0], r[1] + t['off']) for s, t in tmpl.items()}) for r in inner]
     uses = {k: t.get('use') for k, t in tmpl.items()}
     stride = _fit_stride(rows, uses)
@@ -125,16 +140,39 @@ def _fit_loop(site, groups, top):
             per = {k: _fit_stride(r, uses) for k, r in by.items()}
             if all(per.values()): stride = {'type': 'tag', 'site': t, 'per': {str(k): v for k, v in per.items()}}; break
     if stride is None: return None
+    # tail: the same bytes end every record (all groups, the last record included), 2..8 bytes
+    ends = []
+    for d, spans, lo, hi, anc in groups:
+        for j, p in enumerate(anc):
+            q = anc[j + 1] if j + 1 < len(anc) else _next({'stride': stride, 'tmpl': tmpl}, d, p)
+            if q is None or q > hi or q - p < 2: ends = None; break
+            ends.append(bytes(d[max(p, q - 8):q]))
+        if ends is None: break
+    tail = b''
+    if ends:
+        k = min(len(e) for e in ends)
+        while len(tail) < k and len({e[len(e) - len(tail) - 1:] for e in ends}) == 1: tail = ends[0][len(ends[0]) - len(tail) - 1:]
     starts = {g[4][0] - g[2] for g in groups if g[4]}
     if len(starts) != 1: return None
     rule = {'site': str(site), 'tmpl': tmpl, 'stride': stride, 'start': starts.pop(), 'driver': None,
+            'tail': tail.hex() if len(tail) >= 2 else None,
             'parent': None, 'confirmed': False}
     # driver 1: terminator = the last anchor's bytes are the same in every group and unlike every earlier anchor
     aw = max(1, min(r[3][site]['end'] - r[3][site]['start'] for r in recs if site in r[3]))
     lastv = {bytes(g[0][g[4][-1]:g[4][-1] + aw]) for g in groups if g[4]}
     earlier = {bytes(r[0][r[1]:r[1] + aw]) for r in inner}
-    if len(lastv) == 1 and not lastv & earlier:
+    if len(lastv) == 1 and not lastv & earlier and sum(1 for g in groups if g[4]) >= 2:
         rule['driver'] = {'type': 'terminator', 'value': lastv.pop().hex(), 'w': aw}
+        return rule
+    # driver 1b: terminator = the same 8 bytes stand where the walk of the last record ends, in every group, and
+    # no record starts with them (the parser's end marker, even if the trace shows no comparison there)
+    tv, firsts8 = set(), {bytes(r[0][r[1]:r[1] + 8]) for r in recs}
+    for d, spans, lo, hi, anc in groups:
+        if not anc: continue
+        e = _next(rule, d, anc[-1])
+        tv.add(None if e is None or e + 8 > hi else bytes(d[e:e + 8]))
+    if len(tv) == 1 and None not in tv and not tv & firsts8 and sum(1 for g in groups if g[4]) >= 2:
+        rule['driver'] = {'type': 'terminator', 'value': tv.pop().hex(), 'w': 8}
         return rule
     # driver 2 (top level only): count = a non-looping field whose value is the record count in every seed
     if top:
@@ -192,9 +230,14 @@ def walk(rule, d, lo=0, hi=None, why=False):
         for t in rule['tmpl'].values():
             if 'value' in t and bytes(d[p + t['off']:p + t['off'] + t['w']]).hex() != t['value']:
                 return res(False, 'end' if p + t['off'] + t['w'] > hi else 'const')
+        for t in rule['tmpl'].values():
+            if t['kind'] in ('text_number', 'varint') and p + t['off'] + t['w'] <= hi and _dec(t, d, p + t['off']) is None:
+                return res(False, 'field')
         q = _next(rule, d, p)
         if q is None or q <= p: return res(False, 'size')
         if q > hi: return res(False, 'end')
+        tl = rule.get('tail')
+        if tl and bytes(d[q - len(tl) // 2:q]).hex() != tl: return res(False, 'tail')
         recs.append((p, q)); p = q
     return res(None)
 
@@ -262,16 +305,17 @@ def _variants(grammar, rule, d):
         dup = dup and _resize(grammar, rule, d, dup, p, n)
         drop = drop and _resize(grammar, rule, d, drop, p, -n)
     out = [(dup, True), (drop, True)]
-    consts = [t for t in rule['tmpl'].values() if 'value' in t]
-    if consts:
-        a = p + consts[0]['off']
-        out.append((d[:a] + bytes([d[a] ^ 0x5a]) + d[a + 1:], False))
+    for key, t in rule['tmpl'].items():  # probes: does the parser check this constant? (dropped if not)
+        if 'value' in t:
+            a = p + t['off']
+            out.append((d[:a] + bytes([d[a] ^ 0x5a]) + d[a + 1:], 'const_ok:' + key))
+    if rule.get('tail'):
+        out.append((d[:q - 1] + bytes([d[q - 1] ^ 0x5a]) + d[q:], 'tail_ok'))
     if rule['parent'] is None:
         # probes (not votes): may the repetition also end at the end of the file?
         end = recs[-1][1]
         if drv['type'] == 'terminator' and end < len(d): out.append((d[:end], 'end_ok'))
         if drv['type'] == 'fill' and drv['trailer'] > 0: out.append((d[:end], 'end_ok'))
-        if drv['type'] == 'fill' and drv['trailer'] == 0: out.append((d + b'\x00', False))
     return [(b, w) for b, w in out if b is not None]
 
 
@@ -283,7 +327,7 @@ def _shifts(seeds, its, site, grammar, par):
     firsts = set()
     for (d, sps), it in zip(seeds, its):
         if site not in it: continue
-        a = it[site][0]['start']
+        a = min(sp['start'] for sp in it[site])
         if par is None: firsts.add(a)
         else:
             regs = _regions(grammar, grammar['rules'][par], d) or []
@@ -295,6 +339,14 @@ def _shifts(seeds, its, site, grammar, par):
             t = sp.get('target')
             if sp['kind'] == 'checksum' and t and t[0] <= a < t[1]: out.append(a - t[0])
     if len(firsts) == 1: out.append(firsts.pop())
+    near = None  # a confirmed constant just before the first anchor, at the same distance in every seed
+    for (d, sps), it in zip(seeds, its):
+        if site not in it: continue
+        a = min(sp['start'] for sp in it[site])
+        here = {a - sp['start'] for sp in sps if sp['kind'] == 'const' and sp.get('confirmed', True) is True
+                and 0 < a - sp['start'] <= 16}
+        near = here if near is None else near & here
+    out += sorted(near or ())
     return list(dict.fromkeys(x for x in out if x >= 0))
 
 
@@ -315,6 +367,44 @@ def _edits(d, r):
 PROBES = 24
 
 
+def _chain(seeds, its, site):
+    """For a numeric site whose spans include noise, keep the spans that link into chains: span x is followed by a
+    span at x.start + roundup(value, m) + c. (m, c) is the pair with the most links over all seeds (at least one link in
+    every seed with two or more such spans). Returns per-seed anchor lists, or None."""
+    best = None
+    for m in ROUND:
+        for c in range(-16, 17):
+            links, ok = 0, True
+            for (d, sps), it in zip(seeds, its):
+                v = [sp for sp in it.get(site, []) if sp['kind'] in ('uint', 'text_number', 'varint')]
+                if not v: continue
+                at = {sp['start'] for sp in v}
+                k = 0
+                for sp in v:
+                    x = _dec(_fld(sp), d, sp['start'])
+                    if isinstance(x, int) and (-(-x // m) * m) + c > 0 and sp['start'] + (-(-x // m) * m) + c in at: k += 1
+                if k < 1 and len(v) >= 2: ok = False; break
+                links += k
+            if ok and links and (best is None or links > best[0]): best = (links, m, c)
+    if best is None: return None
+    _, m, c = best
+    out = []
+    for (d, sps), it in zip(seeds, its):
+        v = sorted((sp for sp in it.get(site, []) if sp['kind'] in ('uint', 'text_number', 'varint')), key=lambda x: x['start'])
+        at = {sp['start']: sp for sp in v}
+        nxt = {}
+        for sp in v:
+            x = _dec(_fld(sp), d, sp['start'])
+            if isinstance(x, int) and (-(-x // m) * m) + c > 0 and sp['start'] + (-(-x // m) * m) + c in at: nxt[sp['start']] = sp['start'] + (-(-x // m) * m) + c
+        heads = [a for a in nxt if a not in nxt.values()]
+        chain = [v[0]['start']] if len(v) == 1 else []
+        if heads:
+            a = min(heads); chain = [a]
+            while a in nxt: a = nxt[a]; chain.append(a)
+        out.append(chain)
+    return out
+
+
 def fit(spans_by_seed, ask, budget):
     """Grammar for the seeds. ask(bytes) -> bool is one question; at most `budget` questions are asked."""
     seeds = [(bytes(d), sps) for _, (d, sps) in sorted(spans_by_seed.items())]
@@ -330,6 +420,10 @@ def fit(spans_by_seed, ask, budget):
                 if used[0] >= budget: break
                 used[0] += 1; a = bool(ask(b)); rule.setdefault('log', []).append((len(b), want, a))
                 if want == 'end_ok': ends.append(a)
+                elif str(want).startswith('const_ok:'):
+                    if a: rule['tmpl'].pop(want[9:], None)  # the parser does not check this constant
+                elif want == 'tail_ok':
+                    if a: rule['tail'] = None  # the parser does not check the record's last bytes
                 else: votes.append(a == want)
         if ends and len(set(ends)) == 1: rule['driver']['end_ok'] = ends[0]
         elif ends: votes.append(False)  # the end behaves differently across seeds: not one rule
@@ -362,10 +456,10 @@ def fit(spans_by_seed, ask, budget):
         rule['votes'] = [sum(votes), len(votes)]
         rule['confirmed'] = len(votes) >= 2 and all(votes)
 
-    def _try(s, shift, par, depth):
+    def _try(s, shift, par, depth, alt=None):
         groups = []
-        for (d, sps), it in zip(seeds, its):
-            anc = [sp['start'] - shift for sp in it.get(s, [])]
+        for si, ((d, sps), it) in enumerate(zip(seeds, its)):
+            anc = [sp['start'] - shift for sp in it.get(s, [])] if alt is None else [a - shift for a in alt[si]]
             if par is None: regs = [(0, len(d))]
             else:
                 regs = []
@@ -373,7 +467,7 @@ def fit(spans_by_seed, ask, budget):
                     v, recs = walk(grammar['rules'][par], d, lo, hi)
                     regs += recs if v else []
             for lo, hi in regs: groups.append((d, sps, lo, hi, [x for x in anc if lo <= x < hi]))
-        if par is not None and sum(len(g[4]) for g in groups) != sum(len(it.get(s, [])) for it in its):
+        if par is not None and alt is None and sum(len(g[4]) for g in groups) != sum(len(it.get(s, [])) for it in its):
             return None  # not every record of this loop lies inside the parent's records
         r = _fit_loop(s, groups, par is None)
         if r is not None: r['parent'], r['depth'], r['shift'] = par, depth, shift
@@ -386,8 +480,10 @@ def fit(spans_by_seed, ask, budget):
         for par in parents:
             for s in sites:
                 if s in placed or (par is not None and grammar['rules'][par]['site'] == str(s)): continue
-                for shift in _shifts(seeds, its, s, grammar, par):
-                    r = _try(s, shift, par, depth)
+                chained = _chain(seeds, its, s)
+                for shift, alt in [(x, None) for x in _shifts(seeds, its, s, grammar, par)] + \
+                        ([(x, chained) for x in _shifts(seeds, its, s, grammar, par)] if chained else []):
+                    r = _try(s, shift, par, depth, alt)
                     if r is None: continue
                     grammar['rules'].append(r)
                     confirm(r)
