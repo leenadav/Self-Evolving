@@ -1,4 +1,4 @@
-# UNI-WAF declaration, rev 1.1 (CF tier-2 findings 1-3 fixed): the WAF adapter and the WAF loop as a plug-in (declared BEFORE any run)
+# UNI-WAF declaration, rev 1.1 (CF tier-2 findings 1-3 fixed): the WAF adapter and the WAF loop as a plug-in (declared BEFORE any run) ; rev 1.2: the plug-in test moved out of CI (needs numpy)
 
 Rev 1 (rev 0 kept as DECLARATION_WAF_rev0_24355166.md) takes the CF's tier-1 rulings (29 Dec ~20:41Z, text only) and the Engineer's API
 answer (20:34Z). Changes:
@@ -36,7 +36,7 @@ research/evo/edv0/core at PR #546 head b26da7cf. `unified/tools/freeze.py --chec
 | learners/waf/plugin.py | 5e7a1db3 | the WAF loop's learner: top(), fit(), job() **byte-identical to newhost/waf10/run.py (12b82309)** |
 | unified/replay/waf10_replay.py | 72878f86 | the replay harness: waf10/run.py with the learner moved into the engine; full diff in HARNESS_DIFF.txt (1e654af7). **Not executed** (no data) |
 | unified/waf/waf_bytediff.py | ff4dcca6 | prints the plug-in's diff against waf8, waf10 and waf12; exit 0 only if plug-in == waf10 |
-| tests/test_waf_plugin.py | 4f513ff1 | plug-in vs the old job() text, synthetic data, all six arms |
+| unified/waf/check_waf_plugin.py | 61b328a3 | plug-in vs the old job() text, synthetic data, all six arms (was tests/test_waf_plugin.py 4f513ff1; moved in rev 1.2, run by hand: CI has no numpy/scikit-learn and a skip fails a CI suite) |
 | tests/test_waf_adapter.py | 42595efa | adapter with a fake checker: answers, budget, failed control stops |
 | tests/test_unified_adapter.py | 73e69061 | the allowlist test, extended with the field "waf" (see D1) |
 
@@ -53,7 +53,7 @@ check mostly_accepted (unused). Budget per job 200 (= STEP 100 × ROUNDS 2); the
 - The one change of behaviour: confirm() asks the core Checker (counted, ledgered, role "repair") instead of reading the HIT table.
 
 ## Tests (run here, synthetic only; Python 3.13.18, numpy 2.6.0, scikit-learn 1.10.0, scipy 1.18.1)
-- test_waf_plugin: **on all six arms (before, judge, ordinary, silent, random, all) the plug-in's result dict and model file bytes equal those
+- check_waf_plugin (hand-run, scikit-learn venv): **on all six arms (before, judge, ordinary, silent, random, all) the plug-in's result dict and model file bytes equal those
   of the old job() text** run with the old confirm(). The plug-in's charged questions equal the old "asked" (0 for before and judge). Nothing
   is admitted by the engine's check. Only role "repair" appears (every ask is in a refit round or the "all" sweep). The budget raises. Flag off runs nothing. 4 of 4 pass.
 - test_waf_adapter: 4 of 4. test_unified_adapter (allowlist, with the waf field): 3 of 3 (an earlier note said 6; that count included other tests). waf_bytediff: exit 0.
