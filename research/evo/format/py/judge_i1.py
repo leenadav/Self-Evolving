@@ -1,10 +1,25 @@
-"""I1 verdict from run_i1.py's files: python judge_i1.py OUT. judge2.py unchanged in its counting, plus:
+"""I1 verdict from run_i1.py's files: python judge_i1.py OUT EXCLUSION.jsonl EXCLUSION_SHA256.
+EXCLUSION (KH-ledgered, I1_RULE rev 2.17) lists judged inputs seen in development; the judge drops every listed
+input's whole test-file group (the file and all its changed copies) from every row, and reads the exclusion from that
+file only. judge2.py unchanged in its counting, plus:
 every non-engine row of 'scores' is a rival (so the idea-off arm and both trace rivals bind), the fence must show 0
 judged files asked, and the descriptive arms (structure layer off, engine 2 without the guard) are printed beside."""
 import glob, json, random, re, sys
 import numpy as np
 D = {}
 for p in sorted(glob.glob(sys.argv[1] + '/*_?.json')): x = json.load(open(p)); D.setdefault(x['format'], []).append(x)
+import hashlib
+EX, EXSHA = sys.argv[2], sys.argv[3]
+assert hashlib.sha256(open(EX, 'rb').read()).hexdigest() == EXSHA, 'exclusion file differs from the ledgered sha'
+drop = {}
+for line in open(EX): e = json.loads(line); drop.setdefault(e['format'], set()).add(e['group'])
+for f, X in D.items():
+    for x in X:
+        keep = [i for i, gi in enumerate(x['g']) if gi not in drop.get(f, ())]
+        for k in ('y', 'g', 'z'): x[k] = [x[k][i] for i in keep]
+        for part in ('scores', 'descriptive'):
+            for n in x.get(part, {}): x[part][n] = [x[part][n][i] for i in keep]
+    print('EXCLUDED %-7s groups %s, %d judged inputs left' % (f, sorted(drop.get(f, ())), len(X[0]['y'])))
 want = 20 if 'midi' in D and 'png' in D else 8
 assert len(D) == want and all(sorted(x['build'] for x in X) == [0, 1, 2] for X in D.values()), 'INCOMPLETE: %s' % {f: len(X) for f, X in D.items()}
 def ba(y, p, w):

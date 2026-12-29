@@ -40,6 +40,7 @@ def coverage(o, name, seeds, r, budget):
         env = dict(os.environ, FMT=name, SEEDS=d + '/s', OUT=d + '/o', GOMEMLIMIT='1GiB')
         fb = getattr(o, 'forbid', None)  # the fence of run_i1.py (sha256 digests): judged inputs are never parsed (none in run.py)
         if fb:
+            assert all(isinstance(h, bytes) and len(h) == 32 for h in fb), 'the fuzzer gets digests only'
             open(d + '/forbid', 'w').write(''.join(h.hex() + '\n' for h in fb)); env['FORBID'] = d + '/forbid'
         try: p = subprocess.run([ROOT + '/oracle/fuzz.test', '-test.fuzz=FuzzOne', '-test.run=^$', '-test.fuzztime=%dx' % (5 * budget), '-test.parallel=1', '-test.fuzzcachedir=' + d + '/c'], env=env, cwd=d, capture_output=True, timeout=300).returncode
         except subprocess.TimeoutExpired: p = 'stopped after 300 s'

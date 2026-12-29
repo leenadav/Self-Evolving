@@ -50,6 +50,8 @@ class Scored:
 
 def arm(res, name, make, T, Fenced, f, budget, forbid, descriptive=False, scores=False):
     o = Fenced(f, budget, forbid); t0 = time.time(); said = []; e = None
+    # I1_RULE rev 2.17: what an engine, rival or fuzzer receives holds digests only, never judged bytes
+    assert all(isinstance(h, bytes) and len(h) == 32 for h in o.forbid) and not any(hasattr(v, '__len__') and len(v) > 32 for v in vars(o).values() if isinstance(v, (bytes, bytearray)))
     try:
         e = make(o, lambda *k: said.append(' '.join(map(str, k))[:600]))
         s = [float(v) for v in e.scores(T)] if scores else [float(e.predict(x)) for x in T]
@@ -81,7 +83,7 @@ def task(a):
         print('TEST DIFFERED', f, b, 'try', again, flush=True)
     assert y == old['y'] and g == old['g'], 'not the same test'
     seeds = [s for s in R.good(f, random.Random('seeds %s %s %d' % (side, f, b)), R.K + 3) if s not in files][:R.K]
-    Fenced = fenced(Oracle); forbid = frozenset(sha(x) for x in T); B = R.B
+    Fenced = fenced(Oracle); forbid = frozenset(sha(x) for x in T); assert not any(sha(x) in forbid for x in seeds), 'a seed is a judged input'; B = R.B
     res = dict(format=f, build=b, y=y, z=old['z'], g=g, scores={}, descriptive={}, arms={})
     rnd = lambda: random.Random('engine 2 %s %d' % (f, b))
     arm(res, 'engine', lambda o, say: EngineI1(o, seeds, rnd(), say, structure=True), T, Fenced, f, B, forbid)
