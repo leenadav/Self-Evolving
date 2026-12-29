@@ -52,6 +52,8 @@ class T(unittest.TestCase):
             self.assertEqual(n, 19); self.assertEqual(sorted(res), ["f1", "t2"])
             self.assertGreater(res["f1"]["distinct_texts_with_final"], 0); self.assertEqual(res["f1"]["configurations"], 153)
             self.assertEqual(os.listdir(d), ["fable_bound.json"])    # the rows are not left behind
+            self.assertEqual(res["f1"]["texts_by_returns"], res["f1"]["distinct_texts_with_final"])   # the independent count equals the builds' count
+            self.assertEqual(res["f1"]["learner_calls"], res["f1"]["builds"])
 
     def test_kh_script_interface_hex_lines_one_or_zero(self):
         import stat

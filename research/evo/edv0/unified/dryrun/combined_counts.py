@@ -21,7 +21,9 @@ import math
 import os
 import random
 import subprocess
+import shutil
 import sys
+import tempfile
 import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -101,14 +103,19 @@ def fable_counts(items, tokens, scratch):
                 f.write(json.dumps(dict(hex=data.hex(), transport=transport, label=t, source="%s-%d" % (t, i))) + "\n"); n += 1
     targets = [hashlib.sha256(t.encode()).hexdigest()[:8] for t in tokens]
     outj = os.path.join(scratch, "fable_bound.json")
-    r = subprocess.run([sys.executable, "-B", os.path.join(EDV0, "learners", "fable", "bound.py"), fable_dev, tr, outj] + targets, cwd=fable_dev, stdout=subprocess.DEVNULL)
-    if r.returncode != 0:
-        raise SystemExit("fable bound run failed, rc %d" % r.returncode)
-    if FP.listing(fable_dev) != before:
-        raise SystemExit("fable_dev changed during the run")
-    with open(outj) as f:
-        res = json.load(f)
-    os.remove(tr)     # the scratch rows hold messages: never left behind
+    try:
+        r = subprocess.run([sys.executable, "-B", os.path.join(EDV0, "learners", "fable", "bound.py"), fable_dev, tr, outj] + targets, cwd=fable_dev, stdout=subprocess.DEVNULL)
+        if r.returncode != 0:
+            raise SystemExit("fable bound run failed, rc %d" % r.returncode)
+        if FP.listing(fable_dev) != before:
+            raise SystemExit("fable_dev changed during the run")
+        with open(outj) as f:
+            res = json.load(f)
+    finally:
+        if os.path.exists(tr):
+            os.remove(tr)     # the scratch rows hold messages: removed on every exit path
+    if res.pop("_mismatch", None):
+        raise SystemExit("Fable text count: the builds and the returned lists disagree (%s): refused" % sorted(res))
     back = {hashlib.sha256(t.encode()).hexdigest()[:8]: t for t in tokens}
     return {back[k]: v for k, v in res.items()}, n
 
@@ -144,7 +151,8 @@ def main(argv=None):
     from adapter.pchk.config import BUDGET, MAP_ENV, BIN_ENV
     ap = argparse.ArgumentParser()
     ap.add_argument("--traffic", required=True); ap.add_argument("--split", required=True); ap.add_argument("--out", required=True)
-    ap.add_argument("--tokens", required=True); ap.add_argument("--scratch", default="")
+    ap.add_argument("--tokens", required=True); ap.add_argument("--scratch", default="", help="default: a fresh directory under /tmp, removed on every exit path")
+    ap.add_argument("--rule", required=True, help="path of the RULE file this run is for; its sha256 is recorded")
     ap.add_argument("--fence", default=""); ap.add_argument("--fence-script", default="")
     ap.add_argument("--final", default=""); ap.add_argument("--final-script", default="")
     a = ap.parse_args(argv)
@@ -167,12 +175,26 @@ def main(argv=None):
         byt = byte_rule_counts(t, items, make, BUDGET)
         fams[t] = dict(synthesis=syn, byte_rule=byt)
         print("%s synthesis emitted %d, byte-rule emitted_max %s" % (t, syn["emitted_core"], byt.get("emitted_max")), flush=True)
-    scratch = a.scratch or os.path.join(a.out, "_scratch")
-    fab, nrows = fable_counts(items, toks, scratch)
+    scratch = a.scratch or tempfile.mkdtemp(prefix="pchk_fable_")
+    if os.path.realpath(scratch).startswith(os.path.realpath(a.out) + os.sep) or os.path.realpath(scratch).startswith("/mnt/project-files"):
+        raise SystemExit("the scratch must not be under --out or the mount: refused")
     try:
-        os.rmdir(scratch)
-    except OSError:
-        pass
+        fab, nrows = fable_counts(items, toks, scratch)
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+    bad = {t: [r.get("error") for r in fams[t]["byte_rule"].get("builds", []) if r.get("error")] for t in toks}
+    bad = {t: v for t, v in bad.items() if v}
+    if bad:
+        print("REFUSED: byte-rule build(s) raised an exception, so the bound would be a lower bound; no N_max, no K: %s" % json.dumps(bad, sort_keys=True))
+        return 2
+    skipped = {}
+    for t in toks:
+        b = fams[t]["byte_rule"]
+        if "skipped" in b:
+            skipped[t] = b["skipped"]
+        for r in b.get("builds", []):
+            if "skipped" in r:
+                skipped.setdefault(t, []); skipped[t] = (skipped[t] if isinstance(skipped[t], list) else [skipped[t]]) + ["build %d: %s" % (r["build"], r["skipped"])]
     bound = {}
     for t in toks:
         s = fams[t]["synthesis"]["emitted_core"]; b = fams[t]["byte_rule"].get("emitted_max", 0); f = fab[t]["distinct_texts_with_final"]
@@ -180,7 +202,10 @@ def main(argv=None):
         fams[t]["fable"] = fab[t]
     worst = max(v["sum"] for v in bound.values())
     n_max = max(NMAX_FLOOR, worst)
-    rec = dict(kind="combined counts-only dry run", rule="PROTOCOL_CHECKER_RULE rev 0.18", families=fams, bound=bound,
+    rec = dict(kind="combined counts-only dry run", rule_file_sha256=sha_file(a.rule), families=fams, bound=bound, byte_rule_skipped=skipped,
+               declared=dict(byte_rule_transport="ONE per family: the transport holding most train-half originals; the real run must use the same choice or this bound does not cover it",
+                             byte_rule_skip="a family or build with fewer than 3 train-half originals on that transport or fewer than 3 accepted seeds gets no byte-rule rules (the learner needs 3 seeds); the real run applies the same skip",
+                             fable_units="near-groups only (the loader keeps no case-id stem)"),
                summary=dict(max_sum=worst, N_max=n_max, K=k_for(n_max), learner_budget=BUDGET - k_for(n_max), floor=NMAX_FLOOR, k_floor=k_for(NMAX_FLOOR),
                             per_learner_max=dict(synthesis=max(v["synthesis"] for v in bound.values()), byte_rule=max(v["byte_rule"] for v in bound.values()), fable=max(v["fable"] for v in bound.values())),
                             note="upper bound: texts are summed over learners; duplicates across learners count once in the real list; Fable counts the final fit of every configuration"),
