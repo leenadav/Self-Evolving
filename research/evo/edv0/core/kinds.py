@@ -296,8 +296,9 @@ class KindLearner(Learner):
     name = "kinds"
     kind = "rules"
 
-    def __init__(self, checker, seeds, rng, say, cfg, make_changed=None, share=None):
+    def __init__(self, checker, seeds, rng, say, cfg, make_changed=None, share=None, library=None):
         self.checker, self.seeds, self.say, self.cfg, self.make_changed = checker, list(seeds), say, cfg, make_changed
+        self.library = library  # item 5 (core/library.py): kinds from a frozen field-A library, evaluated first; None or empty = off
         self.cap = cfg.EVAL_CAP if share is None else min(cfg.EVAL_CAP, share)  # this learner's stated share of N_max
         self.stats = {}
 
@@ -305,14 +306,39 @@ class KindLearner(Learner):
         self.evaluated, self.texts, self.survivors, self.capped = 0, {}, [], False
         self.by_size = {}
 
+    def _library_pass(self):
+        """Item 5: every instance of every library kind, in library order, before the ordinary enumeration. Counted like any program."""
+        from core import library as LIB
+        st = dict(planned=LIB.planned(self.library, self.cfg), evaluated=0, extension_evaluated=0, kinds_not_reached=0, admissible=0)
+        for e in self.library["kinds"]:
+            reached = True
+            for s in LIB.instances(e["tree"], self.cfg, self.seeds):
+                if self.evaluated >= self.cap:
+                    self.capped, reached = True, False
+                    break
+                t = text(s)
+                if t in self.texts:
+                    continue
+                self.evaluated += 1; st["evaluated"] += 1; st["extension_evaluated"] += bool(e["extension"])
+                self.texts.setdefault(t, None)
+                if not unfit(s) and all(holds(s, x) for x in self.seeds):
+                    self.survivors.append(s); self.from_library.add(t); st["admissible"] += 1
+            st["kinds_not_reached"] += not reached
+        self.library_stats = st
+
     def guess(self):
         memo = {}
+        self.from_library, self.library_stats = set(), None
+        if self.library and self.library.get("kinds"):
+            self._library_pass()
         for size in range(1, self.cfg.SIZE_MAX + 1):
             n = 0
             for s in statements(self.cfg, size, self.seeds, memo=memo):
                 if self.evaluated >= self.cap:
                     self.capped = True
                     break
+                if self.library_stats is not None and text(s) in self.texts:
+                    continue  # RT56 L2: a text the library pass evaluated counts once
                 self.evaluated += 1; n += 1
                 self.texts.setdefault(text(s), None)  # every evaluated program, fitted or not, counts toward N_max (CF finding 1)
                 if unfit(s):
@@ -341,10 +367,16 @@ class KindLearner(Learner):
         self.stats = dict(evaluated=self.evaluated, emitted=len(self.texts), by_size=dict(self.by_size),
                           survivors_seeds=len(self.survivors), vacuous=vacuous, kinds_after_dedupe=len(self.kept),  # survivors per million evaluated: computed by the report
                           capped=self.capped, config=self.cfg.as_dict())
+        if self.library_stats is not None:
+            self.stats["library"] = dict(self.library_stats, sha=_lib_sha(self.library), kinds=len(self.library["kinds"]))
         self.say("kinds: %s" % self.stats)
 
     def candidates(self):
-        return [Candidate(text(s), Rule(s), self, kind=kind_of(s), polarity="reject") for s in self.kept]
+        out = [Candidate(text(s), Rule(s), self, kind=kind_of(s), polarity="reject") for s in self.kept]
+        if self.library_stats is not None:
+            for c in out:
+                c.from_library = c.text in self.from_library
+        return out
 
     def emitted(self):
         return set(self.texts)
@@ -363,11 +395,16 @@ def check_shares(N_max, shares):
         raise ValueError("stated shares %s sum to %d, past N_max %d" % (shares, sum(shares.values()), N_max))
 
 
-def factory(cfg, make_changed=None, N_max=None, shares=None):
+def _lib_sha(lib):
+    from core import library as LIB
+    return LIB.sha(lib)
+
+
+def factory(cfg, make_changed=None, N_max=None, shares=None, library=None):
     """A LearnerSpec factory for UnifiedEngine: LearnerSpec('kinds', factory(cfg, adapter.make_changed, N_max, shares)), turned on by
     Config.flags['kinds'] (default off). make_changed is the field adapter's own change maker, used only to build the dedupe probe.
     N_max and shares come from the field RULE; the plug-in refuses to run if the shares sum past N_max, and evaluates at most
     min(EVAL_CAP, its share) programs (over that: capped, in ledger order)."""
     check_shares(N_max, shares or {})
     share = shares["kinds"]
-    return lambda checker, seeds, rng, say: KindLearner(checker, seeds, rng, say, cfg, make_changed, share)
+    return lambda checker, seeds, rng, say: KindLearner(checker, seeds, rng, say, cfg, make_changed, share, library)
