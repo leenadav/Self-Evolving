@@ -1,9 +1,8 @@
-# UNI-FT declaration, rev 1 (CF tier-1 rulings, Engineer and PI answers; rev 0.1 kept as DECLARATION_FT_rev0.1_98971c1d.md): the FILETYPE adapter for the one engine
+# UNI-FT declaration, rev 2 (FILETYPE-11 harness added; rev 1 kept as DECLARATION_FT_rev1_28cdcc57.md, rev 0.1 as DECLARATION_FT_rev0.1_98971c1d.md): the FILETYPE adapter for the one engine
 
 29 Dec 2026, Synthesis lane. The coordinator relayed Lee's unify order (18:22Z, 18:28Z) and asked for this adapter on UNI-WAF's terms: a narrow
 adapter, the core unchanged, and this declaration to the CF before any replay run. **No run on real data has happened, and none is asked for here.**
-The replay spec is REPLAY_FILETYPE.md rev 2.1 (Baselines lane). This rev covers FILETYPE-10 only. FILETYPE-11 needs the Go host, and its harness is the
-next step.
+The replay spec is REPLAY_FILETYPE.md rev 2.1 (Baselines lane). Rev 1 covered FILETYPE-10. Rev 2 adds the FILETYPE-8/11 harness (section at the end).
 
 ## What runs where
 - **Core: unchanged.** `unified/tools/freeze.py --check unified/CORE_FROZEN.txt` prints "core identical to the freeze, sha 29df5b38".
@@ -13,7 +12,7 @@ next step.
   It has no copy maker and no rule kinds. config.py 9a544411 holds:
   - CONFIG: flag filetype_loop, combine "averaging", K 0, N_max None. Config sha b80c8793.
   - WEIGHTS (0.5, 1.0) and BUDGET 800 (100 per cycle for 8 cycles).
-- **Plug-in** `learners/filetype/plugin.py` 8c59dc04, flag `filetype_loop`, kind fallback, candidates [].
+- **Plug-in** `learners/filetype/plugin.py` 19f8daf2 (was 8c59dc04 in rev 1; job8() and the `which` switch added, job() unchanged), flag `filetype_loop`, kind fallback, candidates [].
   - The old engine's learning code is NOT copied. code8/engine.py b3d7a25f and code10/familiar.py a1a15cad run from the old tree (PR #545 c8b5a0b5).
   - Every old file the harness loads is checked against `unified/filetype/OLD_FILES.txt` 7f195a29 (35 files; renamed from OLD_FILES.sha256 because CI's pin check reads every *.sha256 as a sidecar of tracked files), and the run stops on any difference.
   - job() is the old cycle of code10/run.py main() for one arm and build; LOOP_DIFF.txt d442c7ed shows it beside the old text.
@@ -61,7 +60,6 @@ next step.
   limitation that I did not change; the PI logged it for the batched core v2 change. At K = 0 nothing depends on it. **For any K > 0 field with string answers it
   would matter**, because the confirmation stage would read the ledger's bool.
 - **D8 not covered.**
-  - The FILETYPE-11 harness (code8/run.py, Go host build) is not built.
   - The replay itself has not been run. It needs the redraw under rev 2.1 (WiLI stays off the mount and out of git), the addendum naming the core,
     adapter and flag shas, and the runner named by the PI.
   - The 40-minute end-to-end check is not in CI; the unit tests are.
@@ -75,3 +73,21 @@ engine's loop, ledger or combine. I asked the Engineer to withdraw it in writing
 
 ## Runner (PI 21:16Z)
 This lane runs the FT replays, and the CF re-runs them. The order is: (1) the two old-path runs, to establish whether the old path reproduces here at all; (2) the unified path only if the old-path branch allows a reading. Nothing runs before the CF clears it.
+
+## FILETYPE-8/11 harness (rev 2)
+- `unified/replay/ft11_replay.py` 9cb5ca94: code8/run.py (36576b51) with the changes in HARNESS_DIFF_FT11.txt 3cd438d4. Plug-in job8() is the engine arm's
+  cycle, beside the old text in LOOP_DIFF_FT11.txt 12879534.
+- Only the three ENGINE arms run through the one engine, each as one UnifiedEngine.run with its own Checker. The answer is kind(y), as the old
+  answer() gave it. The rivals stay in the harness as they were: the ordinary learner asking where in doubt, the one asking at random, and the
+  guesser alone and the forest, which hear what the engine hears. They are ordinary baselines, not the engine, and they hear labels from the rows as before.
+  I declare this split: the core Checker counts the engine's questions only.
+- The Go build, the Go detection of the test files after the last cycle, and mimetype's own tests are unchanged (host.build and install from the old tree).
+- **Evidence (made-up data):** `e2e_synthetic.py --ft 11` 89f5136b, on a made-up 5,900-file sample with mimetype v1.4.17 (Go module cache) and the local Go:
+  - old code8/run.py vs ft11_replay.py: **result.json byte-equal** (sha256 bbe78602…), exit 0;
+  - per engine arm 800/799/800 questions (propose 100/99/100, repair 700);
+  - Go equals Python on 1,500 of 1,500 test files in each build; mimetype's own tests have no failures in any build;
+  - the outcome is "UNDECIDABLE (dev, not counted): a cycle has under 500 plain-text files". That floor is the made-up sample's size. The whole pipeline still ran, including the Go builds.
+- **Not covered:**
+  - The FILETYPE-11 replay itself is not run. It needs the Speech Commands redraw under rev 2.1 (code11/draw.py; rows.json 8662fde1 and f11f.draw byte-equal), then code11/beside.py and code11/verdict.py, which do not change.
+  - The Go used here is go1.24.7. FILETYPE-11's run used go1.27.5 (FILETYPE_VERSIONS.md), so a replay must use go1.27.5 and record it.
+  - The same old-path rule (D6) applies to FILETYPE-11: two old-path runs first.

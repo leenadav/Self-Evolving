@@ -16,9 +16,11 @@ from core.learners import Learner
 from core.scoring import AVERAGING, Verdict, combine
 
 G = ("p", "engine", "familiar", "guess", "judge", "remember", "strangers", "centre", "matched", "tops", "ruled", "table",
-     "S", "T", "R", "X", "own", "truth", "role", "first", "MET", "CYCLES", "said", "log", "t0", "clock")   # what the loop reads from the runner
+     "S", "T", "R", "X", "own", "truth", "role", "first", "MET", "CYCLES", "said", "log", "t0", "clock",
+     "forest", "sums", "halves", "LEVELS", "EARLY")   # what the loop reads from the runner (the last five: FILETYPE-8/11's code8/run.py only)
 p = engine = familiar = guess = judge = remember = strangers = centre = matched = tops = ruled = table = None
 S = T = R = X = own = truth = role = first = MET = CYCLES = said = log = t0 = clock = None
+forest = sums = halves = LEVELS = EARLY = None
 WEIGHTS = (0.5, 1.0)        # (rules, guesser): engine.WEIGHT = 0.5
 
 
@@ -97,22 +99,63 @@ def job(k, ask):
     return heard
 
 
+def job8(k, ask):
+    """One engine arm and build through all cycles: code8/run.py 36576b51 main()'s cycle (FILETYPE-8, run unchanged by FILETYPE-11), for k = ("engine", b)
+    only; the ordinary and random arms are rivals, not the engine, and stay in the runner. Also fills the two rivals that hear what this arm hears
+    (said["guesser", b], said["forest", b]) as the old cycle did. Returns (heard, rules, P) for the Go build after the last cycle."""
+    b = k[1]
+    heard, rules, P = {}, {}, None
+    for c in S:
+        note = None
+        if c == 1:
+            q = first[b - 1]
+        else:
+            names, new = P[0], P[2]
+            v = ruled(rules, S[c])
+            q, note = engine.questions(engine.pick(v, len(S[c])), [names[w.index(max(w))] for w in new], engine.doubtful(together_core(names, new, v)), "%d-%d" % (b, c))
+            q = q[:engine.ASK]
+        heard.update(hear(ask, [S[c][i] for i in q], c))                       # the only place where the engine hears labels
+        if note is not None:
+            log.append({"build": b, "cycle": c, "rules and guesser disagree on": note, "of": len(S[c])})
+        P = p.map(guess, [(c, heard)], 1)[0]
+        seen = [i for d in range(1, c + 1) for i in S[d]]
+        names, old = P[0], P[1]
+        sure = {i: names[w.index(max(w))] for i, w in zip(seen, old) if max(w) >= engine.SURE}
+        jobs = [(y, pos, neg) for y, pos, neg in engine.lessons(heard, sure, "%d-%d" % (b, c))]
+        got = p.map(engine.learn, [([X[i] for i in pos + neg], [own[i] for i in pos + neg], len(pos)) for _, pos, neg in jobs], 1)
+        rules = {y: r for (y, _, _), r in zip(jobs, got)}
+        v, names, W = ruled(rules, T), P[0], P[3]
+        said[k][c] = engine.say(names, together_core(names, W, v), engine.LEVEL)
+        said["guesser", b][c] = {lv: engine.say(names, W, lv) for lv in LEVELS}
+        halves[k][c] = {"rules alone": engine.pick(v, len(T)), "guesser alone": engine.say(names, W, engine.LEVEL)}
+        s = sums(said[k][c], truth)
+        print("%5.0fs cycle %d %s %d: %d answers, %d kinds found well, right %d of %d names" % (clock() - t0, c, k[0], b, len(heard), len(s["good"]), s["right"], s["named"]), flush=True)
+        if c in (EARLY, CYCLES):
+            W = p.map(forest, [(c, heard, sure, P[0], P[3], b)], 1)[0]
+            said["forest", b][c] = {lv: engine.say(P[0], W, lv) for lv in LEVELS}
+    return heard, rules, P
+
+
 class FiletypeLoopLearner(Learner):
     name = "filetype_loop"
     kind = "fallback"
 
-    def __init__(self, ask, k):
-        self.ask, self.k, self.heard = ask, k, None
+    def __init__(self, ask, k, which=10):
+        self.ask, self.k, self.which, self.heard, self.out = ask, k, which, None, None
 
     def reset(self):
-        self.heard = None
+        self.heard = self.out = None
 
     def guess(self):
-        self.heard = job(self.k, self.ask)
+        """which = 10: FILETYPE-10's cycle (code10/run.py); 8: FILETYPE-8/11's (code8/run.py)."""
+        if self.which == 8:
+            self.out = job8(self.k, self.ask); self.heard = self.out[0]
+        else:
+            self.heard = job(self.k, self.ask)
 
     def candidates(self):
         return []                   # ordinary learner: nothing is offered to the engine's admission check
 
 
-def factory(k):
-    return lambda checker, seeds, rng, say: FiletypeLoopLearner(checker, k)
+def factory(k, which=10):
+    return lambda checker, seeds, rng, say: FiletypeLoopLearner(checker, k, which)
