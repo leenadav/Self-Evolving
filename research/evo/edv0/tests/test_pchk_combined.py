@@ -1,0 +1,61 @@
+"""Smoke tests of the combined dry-run pieces on SYNTHETIC items and the stand-in matcher (no real family, no real traffic). python3 -B tests/test_pchk_combined.py"""
+import os
+import random
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
+sys.path[:0] = [ROOT, os.path.join(ROOT, "unified", "dryrun")]
+from adapter.pchk import oracle as O, view as V
+import combined_counts as CC
+
+FAKE = [sys.executable, "-B", os.path.join(HERE, "fake_xmatch.py")]
+
+
+def items():
+    r = random.Random(3)
+    return {"f1": [("tcp", b"\x01" + bytes(r.randrange(40, 120) for _ in range(8 + i))) for i in range(6)] + [("udp", b"\x01zz")],
+            "t2": [("tcp", b"\x02" + bytes(r.randrange(40, 120) for _ in range(8 + i))) for i in range(6)],
+            "t3": [("tcp", b"\x03" + bytes(r.randrange(40, 120) for _ in range(8 + i))) for i in range(6)]}
+
+
+class T(unittest.TestCase):
+    def test_primary_transport_and_view(self):
+        its = items()["f1"]
+        self.assertEqual(V.primary_transport(its), "tcp"); self.assertEqual(len(V.on_transport(its, "tcp")), 6); self.assertIsNone(V.primary_transport([]))
+        o = O.ProtocolOracle("f1", ("f1",), argv=FAKE)
+        try:
+            self.assertEqual(V.FixedTransport(o, "tcp").answer([b"\x01a", b"\x02a"]), [True, False])
+        finally:
+            o.close()
+
+    def test_byte_rule_counts_run_and_charge_the_oracle(self):
+        out = CC.byte_rule_counts("f1", items(), lambda: O.ProtocolOracle("f1", ("f1",), argv=FAKE), 400, builds=1)
+        b = out["builds"][0]
+        self.assertEqual(out["transport"], "tcp"); self.assertNotIn("error", b); self.assertLessEqual(b["questions"], 400); self.assertGreater(b["questions"], 0)
+        self.assertIn("emitted", b); self.assertGreaterEqual(b["seeds"], 3)
+
+    def test_seed_draw_is_the_rules_draw(self):
+        from core.questions import Checker
+        o = O.ProtocolOracle("f1", ("f1",), argv=FAKE); ck = Checker(V.FixedTransport(o, "tcp"), 100)
+        try:
+            pool = V.on_transport(items()["f1"], "tcp")
+            s1, d1 = CC.draw_seeds("f1", pool, 0, ck); s2, d2 = CC.draw_seeds("f1", pool, 0, Checker(V.FixedTransport(o, "tcp"), 100))
+            self.assertEqual((s1, d1), (s2, d2)); self.assertEqual(len(s1), 5); self.assertEqual(d1, 5)
+        finally:
+            ck.close()
+
+    def test_fable_bound_counts_texts_and_leaves_fable_dev_unchanged(self):
+        with tempfile.TemporaryDirectory() as d:
+            res, n = CC.fable_counts(items(), ["f1", "t2"], d)
+            self.assertEqual(n, 19); self.assertEqual(sorted(res), ["f1", "t2"])
+            self.assertGreater(res["f1"]["distinct_texts_with_final"], 0); self.assertEqual(res["f1"]["configurations"], 153)
+            self.assertEqual(os.listdir(d), ["fable_bound.json"])    # the rows are not left behind
+
+    def test_k_formula(self):
+        self.assertEqual(CC.k_for(5000), 225); self.assertEqual(CC.k_for(50000), 270)
+
+
+if __name__ == "__main__":
+    unittest.main()
