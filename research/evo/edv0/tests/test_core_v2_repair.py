@@ -11,7 +11,7 @@ from core import kinds as K
 from core import repair as R
 from core.engine import Config, LearnerSpec, UnifiedEngine
 from core.learners import Learner
-from core.questions import Checker
+from core.questions import Checker, default_key
 
 KC = dict(KMAX=3, W=(1,), VMAX=8, SIZE_MAX=4, EVAL_CAP=10 ** 7)
 SH = {"kinds": 10 ** 6, "repair": 10 ** 6}
@@ -36,13 +36,13 @@ class Asker(Learner):  # a stand-in for another learner whose PROPOSE questions 
     def emitted(self): return set()
 
 
-def engine(asked, repair=True, shares=SH, rq=None, kinds_on=True):
+def engine(asked, repair=True, shares=SH, rq=None, kinds_on=True, two_sided=False):
     r = random.Random(5); seeds = [item(r, 1 + i % 2) for i in range(12)]
     kc = K.KindConfig(**KC); chk = Checker(Raw(), budget=5000)
     specs = [LearnerSpec("asker", lambda c, s, rr, say: Asker(c, asked)),
              LearnerSpec("kinds", K.factory(kc, N_max=sum(shares.values()), shares={"kinds": shares["kinds"]}))]
     st = R.RepairStage(rq or R.RepairConfig.load_global(), kc, sum(shares.values()), shares) if repair else None
-    e = UnifiedEngine(specs, Config({"asker": True, "kinds": kinds_on}, repair=repair), chk, repair_stage=st)
+    e = UnifiedEngine(specs, Config({"asker": True, "kinds": kinds_on}, repair=repair, two_sided=two_sided), chk, repair_stage=st)
     return e.run(seeds, random.Random(3)), chk, st, seeds
 
 
@@ -114,7 +114,7 @@ class Repair(unittest.TestCase):
     def test_w2_focused_search_counts_every_visited_program(self):
         r = random.Random(9)
         miss = item(r, 1, 0)                                  # refused (byte 2 is 0); with only the asker on, no rule fires on it
-        e, chk, st, seeds = engine([miss], kinds_on=False)
+        e, chk, st, seeds = engine([miss], kinds_on=False, two_sided=True)
         w2 = [x for x in st.stats()["records"] if x["kind"] == "W2"]
         self.assertTrue(w2 and w2[0]["repairs"] > 0)
         self.assertEqual(st.stats()["visited"], len(st.emitted_order()))
@@ -123,9 +123,41 @@ class Repair(unittest.TestCase):
             if c.proposers == ["repair"]:
                 self.assertTrue(c.rule.viol(miss))
 
+    def test_w2_off_unless_two_sided_and_pins_flagged(self):
+        r = random.Random(9)
+        miss = item(r, 1, 0)
+        e, chk, st, _ = engine([miss], kinds_on=False)                  # RT54 J1b: two-sided off, no W2 repair
+        self.assertEqual(st.stats()["W2"], 0); self.assertEqual(st.stats()["w2_skipped_two_sided_off"], 1)
+        e, chk, st, _ = engine([miss], kinds_on=False, two_sided=True)
+        rep = [c for c in e.closed if c.proposers == ["repair"]]
+        self.assertEqual(st.stats()["pins"], sum(c.pin for c in rep))  # J1a: every repair carries its pin flag, counted
+        self.assertTrue(any(c.pin for c in rep) and any(not c.pin for c in rep))
+        self.assertTrue(all(c.pin == c.text.startswith(("in(", "all(")) for c in rep if not c.text.startswith("all(")))
+
+    def test_never_reads_confirm_or_fenced_entries(self):
+        r = random.Random(9)
+        miss = item(r, 1, 0)
+        kc = K.KindConfig(**KC); chk = Checker(Raw(), budget=5000, fence={default_key(miss)})
+        with chk.as_role("confirm"):
+            chk.many([item(r, 1, 0)])                                    # RT54 K1: a confirm-role refused item is never a miss
+        chk.many([miss])                                                 # fenced: refused by design, never a counterexample
+        st = R.RepairStage(R.RepairConfig.load_global(), kc, 10 ** 6, {"repair": 10 ** 6})
+        e = UnifiedEngine([], Config({}, repair=True, two_sided=True), chk, repair_stage=st)
+        e.closed = []
+        self.assertEqual(st.run(e, [item(r, 1)]), []); self.assertEqual(st.stats()["W2"], 0)
+
+    def test_shrink_marks_fence_touched(self):
+        s0 = bytes([5, 1, 160, 190, 92]); x = bytes([5, 3, 200, 7, 9])
+        fenced = bytes([5, 3, 200, 190, 92])
+        chk = Checker(Raw(), budget=100, fence={default_key(fenced)})
+        st = R.RepairStage(R.RepairConfig.load_global(), K.KindConfig(**KC), 10, {"repair": 10})
+        chk.many([x])
+        _, _, rec = st.shrink(chk, [s0], x, lambda z, a: bool(a))
+        self.assertTrue(rec["fence_touched"]); self.assertGreaterEqual(rec["fenced"], 1); self.assertEqual(rec["parent"], "nearest_seed")
+
     def test_share_cap_and_refusals(self):
         r = random.Random(9)
-        e, chk, st, _ = engine([item(r, 1, 0)], shares={"kinds": 10 ** 6, "repair": 50}, kinds_on=False)
+        e, chk, st, _ = engine([item(r, 1, 0)], shares={"kinds": 10 ** 6, "repair": 50}, kinds_on=False, two_sided=True)
         self.assertTrue(st.stats()["capped"]); self.assertEqual(st.stats()["visited"], 50)
         with self.assertRaises(ValueError):
             R.RepairStage(R.RepairConfig.load_global(), K.KindConfig(**KC), 10, {"kinds": 8, "repair": 8})

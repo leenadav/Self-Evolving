@@ -136,7 +136,10 @@ class UnifiedEngine(object):
             self.confirm_stats[c.text] = st
             if ok:
                 out.append(c)
-        self._record("confirm", dict(K=len(xs), asked=len(xs), admitted=len(out), of=len(self.closed)))
+        rec = dict(K=len(xs), asked=len(xs), admitted=len(out), of=len(self.closed))
+        if self.cfg.two_sided:  # RT54 J1b: the share of accepted changed copies in the confirmation draw is printed (v1 record unchanged)
+            rec["accepted_in_draw"] = sum(bool(a) for a in y)
+        self._record("confirm", rec)
         return out
 
     def _record(self, stage, payload):

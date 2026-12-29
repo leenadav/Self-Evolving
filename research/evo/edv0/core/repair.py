@@ -13,7 +13,9 @@ C  repair: W1 replaces only the located part (an S3 set is refitted over the see
    those that hold on every seed and fire on the refused item.
 Every program visited by C is a new text counted toward the 'repair' share of N_max (check_shares); over the share: capped, ledger order.
 Repaired candidates are added beside the old ones and go through the same confirmation stage. Items answered in a shrink may serve as
-counterexamples for later repairs of the same rule only. Part D (probe-and-prune) is not here: it waits for its own COMPARE slot."""
+counterexamples for later repairs of the same rule only. A repair never reads a confirm-role or fenced cache entry (RT54 K1): only items
+whose FIRST role is propose or repair are counterexamples. W2 runs only when Config.two_sided is on (RT54 J1b); every repair carries a
+seed-value-pin flag (J1a/c). Part D (probe-and-prune) is not here: it waits for its own COMPARE slot."""
 import difflib
 import json
 import os
@@ -221,6 +223,25 @@ def _node(prog, path):
 
 # ---- C: the repair stage ------------------------------------------------------------------------------------------------------------------
 
+def is_pin(prog):
+    """RT54 J1: a seed-value pin is an S3 statement (or an S5 over one): 'the byte at p is one of the fitted values'. Pins are counted,
+    flagged on their candidate, and the report prints a row with them removed."""
+    while prog[0] == "all":
+        prog = prog[-1]
+    return prog[0] == "in"
+
+
+def _cand(prog, learner):
+    c = Candidate(K.text(prog), K.Rule(prog), learner, kind=K.kind_of(prog), polarity="reject")
+    c.pin = is_pin(prog)
+    return c
+
+
+def _sha(x):
+    import hashlib
+    return hashlib.sha256(x).hexdigest()
+
+
 def is_term(node):
     return node[0] in ("len", "k", "pos", "u", "+", "-", "*", "//", "mod")
 
@@ -255,7 +276,9 @@ class RepairStage(object):
     def _ask(self, checker, x, rec):
         if checker.seen(x):
             self.cached += 1; rec["cached"] += 1
-            return checker.many([x])[0]
+            a = checker.many([x])[0]
+            self._items.append((x, a))
+            return a
         if rec["charged"] >= self.rcfg.SHRINK_MAX or self.charged >= self.rcfg.REPAIR_Q:
             raise _Stop()
         with checker.as_role("repair"):
@@ -265,13 +288,19 @@ class RepairStage(object):
             except RuntimeError:
                 raise _Stop()
         self.charged += 1; rec["charged"] += 1
+        if checker.first_role.get(x) == "fenced":         # RT54 K2: a fenced item reads as refused by design
+            rec["fenced"] += 1; rec["fence_touched"] = True
+        else:
+            self._items.append((x, a))
         return a
 
     def shrink(self, checker, seeds, x, keep):
         """keep(item, answer) -> bool. Returns (shrunk item, touched positions, record)."""
+        self._items = []                                   # this shrink's answered items: reused for this rule's repair only (CF b)
         s = min(seeds, key=lambda z: len(edits(z, x)))
         D = edits(s, x)
-        rec = dict(edits=len(D), charged=0, cached=0)
+        rec = dict(edits=len(D), charged=0, cached=0, fenced=0, fence_touched=False,
+                   parent="nearest_seed", counterexample=_sha(x))  # RT54 K3: the parent is always the nearest seed
         kept, capped = ddmin(len(D), lambda idx: keep(apply(s, [D[i] for i in idx]),
                                                        self._ask(checker, apply(s, [D[i] for i in idx]), rec)))
         E = [D[i] for i in kept]
@@ -291,6 +320,9 @@ class RepairStage(object):
                 new.extend(self._repair_w1(c, seeds, w1, asked, chk))
         misses = [x for x, a in asked if not a and not any(c.rule.viol(x, c.learner.view(x)) for c in closed)]
         owner = progs[0].learner if progs else _Owner()       # a W2 repair is a kinds program, whichever learners are on
+        self.w2_skipped = 0
+        if not engine.cfg.two_sided:                          # RT54 J1b: W2 repair only with the two-sided check (F4) on
+            self.w2_skipped, misses = len(misses), []
         for x in misses:
             if self.stop or self.charged >= self.rcfg.REPAIR_Q:
                 break
@@ -303,9 +335,10 @@ class RepairStage(object):
         xm, P, rec = self.shrink(chk, seeds, w1[0], lambda z, a: bool(a) and not K.holds(prog, z))
         path = locate(prog, xm, P)
         node = _node(prog, path)
-        accepted = [x for x, a in asked if a] + [z for z, a in chk.cache.items() if a and chk.first_role.get(z) == "repair"]
-        refused_old = [x for x, a in asked if not a and not K.holds(prog, x)]
-        rec.update(kind="W1", rule=c.text, located=K.text(node), located_size=size(node), repairs=0, vacuous=0)
+        own = [(z, a) for z, a in self._items if chk.first_role.get(z) in ASKED_ROLES]
+        accepted = [x for x, a in asked if a] + [z for z, a in own if a]
+        refused_old = [x for x, a in asked + own if not a and not K.holds(prog, x)]
+        rec.update(kind="W1", rule=c.text, located=K.text(node), located_size=size(node), repairs=0, vacuous=0, pins=0)
         out = []
         try:
             for alt in self._alternatives(prog, path, node, seeds, accepted):
@@ -315,8 +348,8 @@ class RepairStage(object):
                 if not any(not K.holds(alt, z) for z in refused_old):
                     rec["vacuous"] += 1                       # CF (a): never counted as a repair that survived
                     continue
-                rec["repairs"] += 1
-                out.append(Candidate(K.text(alt), K.Rule(alt), c.learner, kind=K.kind_of(alt), polarity="reject"))
+                rec["repairs"] += 1; rec["pins"] += is_pin(alt)
+                out.append(_cand(alt, c.learner))
         except _Stop:
             self.stop = True
         self.records.append(rec)
@@ -341,7 +374,7 @@ class RepairStage(object):
 
     def _repair_w2(self, x, seeds, chk, learner):
         xm, P, rec = self.shrink(chk, seeds, x, lambda z, a: not a)
-        rec.update(kind="W2", located=sorted(p for p in P if p != LEN), repairs=0)
+        rec.update(kind="W2", located=sorted(p for p in P if p != LEN), repairs=0, pins=0)
         out, memo = [], {}
         try:
             for sz in range(1, self.kcfg.SIZE_MAX + 1):
@@ -353,17 +386,22 @@ class RepairStage(object):
                     if not (set().union(*acc.values()) & P if acc else False):
                         continue
                     if all(K.holds(s, z) for z in seeds) and not K.holds(s, x):
-                        rec["repairs"] += 1
-                        out.append(Candidate(K.text(s), K.Rule(s), learner, kind=K.kind_of(s), polarity="reject"))
+                        rec["repairs"] += 1; rec["pins"] += is_pin(s)
+                        out.append(_cand(s, learner))
         except _Stop:
             self.stop = True
         self.records.append(rec)
         return out
 
     def stats(self):
+        rs = self.records
         return dict(charged=self.charged, cached=self.cached, visited=len(self.texts), share=self.share, capped=self.capped,
-                    W1=sum(r["kind"] == "W1" for r in self.records), W2=sum(r["kind"] == "W2" for r in self.records),
-                    records=self.records, config=self.rcfg.as_dict())
+                    W1=sum(r["kind"] == "W1" for r in rs), W2=sum(r["kind"] == "W2" for r in rs),
+                    w2_skipped_two_sided_off=getattr(self, "w2_skipped", 0),
+                    repairs=sum(r["repairs"] for r in rs), pins=sum(r["pins"] for r in rs), vacuous=sum(r.get("vacuous", 0) for r in rs),
+                    counterexamples=len({r["counterexample"] for r in rs if r["repairs"]}),      # RT54 J2
+                    fenced=sum(r["fenced"] for r in rs), fence_touched=sum(r["fence_touched"] for r in rs),
+                    parent_nearest_seed=sum(r["parent"] == "nearest_seed" for r in rs), records=rs, config=self.rcfg.as_dict())
 
     def emitted_order(self):
         return list(self.texts)
