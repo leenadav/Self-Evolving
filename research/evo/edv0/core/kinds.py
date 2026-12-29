@@ -1,0 +1,306 @@
+"""Core v2 item 1: invented rule kinds through a small generic language (ITEM1_PRIMITIVES.md rev 2, sha 874bdff9).
+
+A program is a typed tree built only from the primitives of that list. Terms (integers):
+    ("len",)              P1  len(x)
+    ("k", i)              P2  a small integer 0 <= i <= KMAX, enumerated, never copied from a file
+    ("pos",)                  the walk position (only inside a walk's step or a for-every statement)
+    ("u", p, w, e)        P4  unsigned read at position p, width w in W, byte order e in {big, little}
+    ("+"|"-"|"*", a, b)   P5  integer arithmetic
+    ("ru", a, b)          P6  the least multiple of b that is >= a (b > 0)
+Statements (a rule is violated, i.e. fires, when its statement is false on an item):
+    ("eq", a, b)          S1  a == b
+    ("le", a, b)          S2  a <= b
+    ("in", p, V)          S3  the byte at p is in V, V fitted from the seeds (at most VMAX values)
+    ("walk", p0, step)    S4  from p0, p <- p + step(p) ends exactly at len(x)
+    ("all", p0, step, s)  S5  the walk ends at len(x) and s holds at every position it visits
+Every bound is a field config parameter (KindConfig); this module holds no numeric literal except 0, 1, 8 and 256 (a test scans it).
+P7 (byte sum/xor) is not here: it is SUPPLIED, in the adapter's menu (rev 2, point 1).
+
+Multiplicity (R2): every program the search evaluates is counted and its text is returned by emitted(), so it counts toward N_max. Over
+EVAL_CAP, evaluation stops in enumeration order and the run is labelled "capped". The learner asks no questions (seeds only)."""
+import hashlib
+import random
+
+from core.learners import Candidate, Learner
+
+ORDERS = ("big", "little")
+BINOPS = ("+", "-", "*", "ru")
+DEDUPE_LABEL = "corev2/item1/dedupe/v1"
+
+
+class KindConfig(object):
+    """The bounds, all stated per field before a run and reported as SUPPLIED. Defaults live in the field's config, not here."""
+    KEYS = ("KMAX", "W", "VMAX", "SIZE_MAX", "EVAL_CAP", "DEDUPE_N", "walks")
+
+    def __init__(self, KMAX, W, VMAX, SIZE_MAX, EVAL_CAP, DEDUPE_N=256, walks=True):
+        self.KMAX, self.W, self.VMAX, self.SIZE_MAX, self.EVAL_CAP = KMAX, tuple(W), VMAX, SIZE_MAX, EVAL_CAP
+        self.DEDUPE_N, self.walks = DEDUPE_N, walks  # walks=False is the S4/S5 ablation (rev 2, point 4)
+
+    def as_dict(self):
+        return {k: (list(v) if isinstance(v, tuple) else v) for k, v in ((k, getattr(self, k)) for k in self.KEYS)}
+
+
+# ---- evaluation ---------------------------------------------------------------------------------------------------------------------------
+
+def term(t, x, pos=None):
+    """The integer value of term t on item x, or None where it is undefined (a read past the end, round-up by b <= 0, pos outside a walk)."""
+    op = t[0]
+    if op == "len":
+        return len(x)
+    if op == "k":
+        return t[1]
+    if op == "pos":
+        return pos
+    if op == "u":
+        _, tp, w, e = t
+        p = term(tp, x, pos)
+        if p is None or p < 0 or p + w > len(x):
+            return None
+        return int.from_bytes(x[p:p + w], e)
+    _, ta, tb = t
+    a, b = term(ta, x, pos), term(tb, x, pos)
+    if a is None or b is None:
+        return None
+    if op == "+":
+        return a + b
+    if op == "-":
+        return a - b
+    if op == "*":
+        return a * b
+    if b <= 0:
+        return None
+    return -(-a // b) * b
+
+
+def walk(x, p0, step, pos=None):
+    """The positions a walk visits, or None if it does not end exactly at len(x). A step that is undefined or not positive ends it (false).
+    At most len(x) steps are possible (WMAX = len(x), rev 2)."""
+    p = term(p0, x, pos)
+    if p is None or p < 0 or p > len(x):
+        return None
+    seen = []
+    while p < len(x):
+        seen.append(p)
+        st = term(step, x, p)
+        if st is None or st <= 0:
+            return None
+        p += st
+    return seen if p == len(x) else None
+
+
+def holds(s, x, pos=None):
+    op, first, second, *rest = s
+    if op in ("eq", "le"):
+        a, b = term(first, x, pos), term(second, x, pos)
+        return a is not None and b is not None and (a == b if op == "eq" else a <= b)
+    if op == "in":
+        p = term(first, x, pos)
+        return p is not None and 0 <= p < len(x) and x[p] in second
+    ps = walk(x, first, second, pos)
+    if ps is None:
+        return False
+    return op == "walk" or all(holds(rest[0], x, q) for q in ps)
+
+
+def text(t):
+    """The program's text: its identity for N_max, dedupe and the ledger."""
+    op = t[0]
+    if op in ("len", "pos"):
+        return op
+    if op == "k":
+        return str(t[1])
+    if op == "u":
+        _, tp, w, e = t
+        return "u(%s,%d,%s)" % (text(tp), w, e)
+    if op == "in":
+        _, tp, vals = t
+        return "in(%s,{%s})" % (text(tp), ",".join(str(v) for v in sorted(vals)))
+    return "%s(%s)" % (op, ",".join(text(c) for c in t[1:]))
+
+
+def kind_of(t):
+    """The kind: the program with its integer holes and fitted sets left open."""
+    op = t[0]
+    if op == "k":
+        return "k"
+    if op in ("len", "pos"):
+        return op
+    if op == "u":
+        _, tp, w, e = t
+        return "u(%s,%d,%s)" % (kind_of(tp), w, e)
+    if op == "in":
+        return "in(%s,V)" % kind_of(t[1])
+    return "%s(%s)" % (op, ",".join(kind_of(c) for c in t[1:]))
+
+
+# ---- enumeration --------------------------------------------------------------------------------------------------------------------------
+
+def terms(cfg, size, with_pos=False, _memo=None):
+    """Every term of exactly `size` nodes, in a fixed order."""
+    memo = {} if _memo is None else _memo
+    key = (size, with_pos)
+    if key in memo:
+        return memo[key]
+    out = []
+    if size == 1:
+        out = [("len",)] + [("k", i) for i in range(cfg.KMAX + 1)] + ([("pos",)] if with_pos else [])
+    elif size > 1:
+        for p in terms(cfg, size - 1, with_pos, memo):
+            out.extend(("u", p, w, e) for w in cfg.W for e in ORDERS)
+        for a in range(1, size - 1):
+            for ta in terms(cfg, a, with_pos, memo):
+                for tb in terms(cfg, size - 1 - a, with_pos, memo):
+                    out.extend((op, ta, tb) for op in BINOPS)
+    memo[key] = out
+    return out
+
+
+def pairs(cfg, size, with_pos, memo):
+    for a in range(1, size - 1):
+        for ta in terms(cfg, a, with_pos, memo):
+            for tb in terms(cfg, size - 1 - a, with_pos, memo):
+                yield ta, tb
+
+
+def statements(cfg, size, seeds, with_pos=False, memo=None, inner=True):
+    """Every statement of exactly `size` nodes. S3's V is fitted here from the seeds (None if it would exceed VMAX or a read is undefined;
+    such a program is still yielded, as None, so that it is counted)."""
+    memo = {} if memo is None else memo
+    for ta, tb in pairs(cfg, size, with_pos, memo):
+        yield ("eq", ta, tb)
+        yield ("le", ta, tb)
+    for p in terms(cfg, size - 1, with_pos, memo):
+        yield ("in", p, None) if with_pos else fit_in(cfg, p, seeds)  # inside a walk, V is fitted over the visited positions
+    if cfg.walks and not with_pos:
+        for a in range(1, size - 1):
+            for p0 in terms(cfg, a, False, memo):
+                for st in terms(cfg, size - 1 - a, True, memo):
+                    yield ("walk", p0, st)
+        if inner:
+            for a in range(1, size - 1):
+                for b in range(1, size - 1 - a):
+                    c = size - 1 - a - b
+                    for p0 in terms(cfg, a, False, memo):
+                        for st in terms(cfg, b, True, memo):
+                            for s in statements(cfg, c, seeds, True, memo, inner=False):
+                                if s[0] == "in":
+                                    s = fit_in(cfg, s[1], seeds, (p0, st))
+                                yield None if s is None else ("all", p0, st, s)
+
+
+def fit_in(cfg, p, seeds, in_walk=None):
+    """S3's fitted set: the byte values at p on the seeds (at every visited position when inside a walk). None (counted, never kept) if a
+    read is undefined, a walk does not end at len(x), or more than VMAX values are seen."""
+    vals = set()
+    for x in seeds:
+        where = [None] if in_walk is None else walk(x, in_walk[0], in_walk[1])
+        if where is None:
+            return None
+        for q in where:
+            v = term(p, x, q)
+            if v is None or v < 0 or v >= len(x):
+                return None
+            vals.add(x[v])
+            if len(vals) > cfg.VMAX:
+                return None
+    return ("in", p, frozenset(vals))
+
+
+def count_formula(cfg):
+    """The counts the enumerator must produce per size (rev 2, point 5), computed without enumerating; T counts terms, Tp terms with pos."""
+    L = cfg.KMAX + 1 + 1
+    R, B = len(ORDERS) * len(cfg.W), len(BINOPS)
+    T, Tp = {1: L}, {1: L + 1}
+    for s in range(1, cfg.SIZE_MAX + 1):
+        if s > 1:
+            T[s] = R * T[s - 1] + B * sum(T[a] * T[s - 1 - a] for a in range(1, s - 1))
+            Tp[s] = R * Tp[s - 1] + B * sum(Tp[a] * Tp[s - 1 - a] for a in range(1, s - 1))
+
+    def flat(s, tt):
+        if s <= 1:
+            return 0
+        return len(("eq", "le")) * sum(tt[a] * tt[s - 1 - a] for a in range(1, s - 1)) + tt[s - 1]
+
+    out = {}
+    for s in range(1, cfg.SIZE_MAX + 1):
+        n = flat(s, T)
+        if cfg.walks:
+            n += sum(T[a] * Tp[s - 1 - a] for a in range(1, s - 1))
+            n += sum(T[a] * Tp[b] * flat(s - 1 - a - b, Tp) for a in range(1, s - 1) for b in range(1, s - 1 - a))
+        out[s] = n
+    return out
+
+
+# ---- the learner --------------------------------------------------------------------------------------------------------------------------
+
+def dedupe_strings(cfg, seeds):
+    """DEDUPE_N fixed random byte strings (rng label corev2/item1/dedupe/v1), with lengths drawn from the seeds' lengths."""
+    r = random.Random(int.from_bytes(hashlib.sha256(DEDUPE_LABEL.encode()).digest(), "big"))
+    lens = sorted({len(x) for x in seeds}) or [0]
+    return [bytes(r.randrange(256) for _ in range(r.choice(lens))) for _ in range(cfg.DEDUPE_N)]
+
+
+class Rule(object):
+    def __init__(self, prog):
+        self.prog, self.text = prog, text(prog)
+
+    def viol(self, item, view=None):
+        return not holds(self.prog, item)
+
+
+class KindLearner(Learner):
+    """Enumerates programs by size and keeps those whose statement holds on every seed. Asks no questions."""
+    name = "kinds"
+    kind = "rules"
+
+    def __init__(self, checker, seeds, rng, say, cfg):
+        self.checker, self.seeds, self.say, self.cfg = checker, list(seeds), say, cfg
+        self.stats = {}
+
+    def reset(self):
+        self.evaluated, self.texts, self.survivors, self.capped = 0, set(), [], False
+        self.by_size = {}
+
+    def guess(self):
+        memo = {}
+        for size in range(1, self.cfg.SIZE_MAX + 1):
+            n = 0
+            for s in statements(self.cfg, size, self.seeds, memo=memo):
+                if self.evaluated >= self.cfg.EVAL_CAP:
+                    self.capped = True
+                    break
+                self.evaluated += 1; n += 1
+                if s is None:
+                    continue
+                t = text(s)
+                self.texts.add(t)
+                if all(holds(s, x) for x in self.seeds):
+                    self.survivors.append(s)
+            self.by_size[size] = n
+            if self.capped:
+                break
+        self._dedupe()
+
+    def _dedupe(self):
+        probe = self.seeds + dedupe_strings(self.cfg, self.seeds)
+        keep = {}
+        for s in self.survivors:
+            sig = tuple(holds(s, x) for x in probe)
+            if sig not in keep or len(text(s)) < len(text(keep[sig])):
+                keep[sig] = s
+        self.kept = sorted(keep.values(), key=lambda s: (len(text(s)), text(s)))
+        self.stats = dict(evaluated=self.evaluated, by_size=dict(self.by_size), survivors_seeds=len(self.survivors),
+                          kinds_after_dedupe=len(self.kept),  # survivors per million evaluated: computed by the report
+                          capped=self.capped, config=self.cfg.as_dict())
+        self.say("kinds: %s" % self.stats)
+
+    def candidates(self):
+        return [Candidate(text(s), Rule(s), self, kind=kind_of(s), polarity="reject") for s in self.kept]
+
+    def emitted(self):
+        return set(self.texts)
+
+
+def factory(cfg):
+    """A LearnerSpec factory for UnifiedEngine: LearnerSpec('kinds', factory(cfg)), turned on by Config.flags['kinds'] (default off)."""
+    return lambda checker, seeds, rng, say: KindLearner(checker, seeds, rng, say, cfg)

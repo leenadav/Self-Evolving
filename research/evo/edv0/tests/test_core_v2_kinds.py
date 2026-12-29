@@ -1,0 +1,119 @@
+"""Self-tests of core v2 item 1 (core/kinds.py, flag 'kinds', default OFF): the language's literal allowlist, the count formula against the
+enumerator, evaluation of each primitive, the S4 ablation, dedupe, R2 counting and the engine plug-in.
+python3 -B tests/test_core_v2_kinds.py   (no oracle, no numpy)"""
+import ast
+import os
+import random
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, HERE)
+from core import kinds as K
+from core.engine import Config, LearnerSpec, UnifiedEngine
+from core.questions import Checker
+
+def src():
+    with open(os.path.join(HERE, "core", "kinds.py")) as f:
+        return f.read()
+
+
+SMALL = dict(KMAX=1, W=(1,), VMAX=8, SIZE_MAX=4, EVAL_CAP=10 ** 7)
+
+
+def cfg(**kw):
+    d = dict(SMALL); d.update(kw); return K.KindConfig(**d)
+
+
+def len_in_first_byte(r, n):
+    out = []
+    for _ in range(n):
+        body = bytes(r.randrange(256) for _ in range(r.randrange(0, 9)))
+        out.append(bytes([len(body) + 1]) + body)
+    return out
+
+
+class Kinds(unittest.TestCase):
+    def test_language_literals_are_only_the_allowlist(self):
+        tree = ast.parse(src())
+        lits = {n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, (int, float))
+                and not isinstance(n.value, bool)}
+        self.assertLessEqual(lits, {0, 1, 8, 256}, lits)
+
+    def test_no_fold_and_no_banned_primitives(self):
+        text = src()
+        ops = {t[0] for s in range(1, 4) for t in K.terms(cfg(), s, True)}
+        self.assertEqual(ops, {"len", "k", "pos", "u", "+", "-", "*", "ru"})
+        for banned in ("crc", "zlib", "fold(", "magic", "decode("):
+            self.assertNotIn(banned, text.lower())
+
+    def test_count_formula_equals_enumerator(self):
+        for walks in (True, False):
+            c = cfg(walks=walks, SIZE_MAX=5)
+            seeds = len_in_first_byte(random.Random(1), 6)
+            want = K.count_formula(c)
+            memo = {}
+            got = {s: sum(1 for _ in K.statements(c, s, seeds, memo=memo)) for s in range(1, c.SIZE_MAX + 1)}
+            self.assertEqual(got, want)
+
+    def test_primitives_evaluate(self):
+        x = bytes([0, 5, 1, 2])
+        self.assertEqual(K.term(("u", ("k", 0), 1 + 1, "big"), x), 5)
+        self.assertEqual(K.term(("u", ("k", 0), 1 + 1, "little"), x), 5 * 256)
+        self.assertIsNone(K.term(("u", ("k", 1 + 1 + 1), 1 + 1, "big"), x))
+        self.assertEqual(K.term(("ru", ("k", 5), ("k", 4)), x), 8)
+        self.assertIsNone(K.term(("ru", ("k", 5), ("k", 0)), x))
+        self.assertTrue(K.holds(("eq", ("len",), ("+", ("k", 1 + 1), ("k", 1 + 1))), x))
+        recs = bytes([2, 9, 1, 3, 7, 7])                  # records [n][n-1 bytes], chained to the end
+        step = ("u", ("pos",), 1, "big")
+        self.assertEqual(K.walk(recs, ("k", 0), step), [0, 2, 3])
+        self.assertTrue(K.holds(("walk", ("k", 0), step), recs))
+        self.assertFalse(K.holds(("walk", ("k", 0), step), recs + b"\x00"))   # zero step: false
+        self.assertTrue(K.holds(("all", ("k", 0), step, ("le", ("u", ("pos",), 1, "big"), ("k", 3))), recs))
+
+    def test_search_finds_length_kind_and_counts_every_program(self):
+        r = random.Random(7); seeds = len_in_first_byte(r, 12)
+        ln = K.KindLearner(None, seeds, r, lambda *a: None, cfg()).fit()
+        texts = [c.text for c in ln.candidates()]
+        self.assertIn("eq(len,u(0,1,big))", texts)
+        self.assertEqual(ln.stats["evaluated"], sum(K.count_formula(cfg()).values()))
+        self.assertEqual(len(ln.emitted()), ln.stats["evaluated"] - sum(1 for s in range(1, 5)
+                         for p in K.statements(cfg(), s, seeds) if p is None))
+        self.assertGreater(ln.stats["survivors_seeds"], ln.stats["kinds_after_dedupe"])     # dedupe merges, both counted
+        for c in ln.candidates():
+            self.assertFalse(any(c.rule.viol(x) for x in seeds))
+            self.assertEqual(c.polarity, "reject")
+
+    def test_cap_labels_capped(self):
+        r = random.Random(7); seeds = len_in_first_byte(r, 4)
+        ln = K.KindLearner(None, seeds, r, lambda *a: None, cfg(EVAL_CAP=100)).fit()
+        self.assertTrue(ln.stats["capped"]); self.assertEqual(ln.stats["evaluated"], 100)
+
+    def test_walk_ablation_removes_walks_only(self):
+        seeds = len_in_first_byte(random.Random(1), 4)
+        on = {K.text(s)[:3] for s in K.statements(cfg(walks=True), 4, seeds) if s}
+        off = {K.text(s)[:3] for s in K.statements(cfg(walks=False), 4, seeds) if s}
+        self.assertIn("wal", on); self.assertNotIn("wal", off); self.assertNotIn("all", off)
+
+    def test_dedupe_strings_fixed(self):
+        seeds = [b"ab", b"abcd"]
+        self.assertEqual(K.dedupe_strings(cfg(), seeds), K.dedupe_strings(cfg(), seeds))
+        self.assertEqual(len(K.dedupe_strings(cfg(), seeds)), 256)
+
+    def test_engine_plugin_off_by_default_and_on_behind_flag(self):
+        class Raw:
+            def answer(self, xs): return [len(x) > 0 and x[0] == len(x) for x in xs]
+            def close(self): pass
+        r = random.Random(3); seeds = len_in_first_byte(r, 10)
+        spec = LearnerSpec("kinds", K.factory(cfg()))
+        off = UnifiedEngine([spec], Config({}), Checker(Raw(), budget=50)).run(seeds, random.Random(3))
+        self.assertEqual((off.learners, off.closed), ([], []))
+        chk = Checker(Raw(), budget=50)
+        on = UnifiedEngine([spec], Config({"kinds": True}), chk).run(seeds, random.Random(3))
+        self.assertIn("eq(len,u(0,1,big))", [c.text for c in on.admitted])
+        self.assertEqual(chk.ledger.n if hasattr(chk.ledger, "n") else len(chk.ledger.rows), 0)  # the search asks no questions
+
+
+if __name__ == "__main__":
+    res = unittest.main(exit=False, verbosity=1).result
+    print("OK" if res.wasSuccessful() else "FAIL")
