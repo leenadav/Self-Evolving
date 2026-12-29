@@ -80,19 +80,27 @@ class DryRun(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 SC.held_by(args[0], args[1], lambda d: "")
 
-    def test_kh_script_interface(self):
+    def test_kh_line_script_interface(self):
         import tempfile
-        d = tempfile.mkdtemp(); p = os.path.join(d, "kh.sh")
-        with open(p, "w") as f:
-            f.write('#!/bin/sh\nread h\nif [ "$h" = "abcd" ]; then echo yes; else echo no; fi\n')
+        d = tempfile.mkdtemp(); p = os.path.join(d, "kh.py")
+        with open(p, "w") as f:    # a stand-in with the KH's interface: hex lines in, one 1/0 line out each, one process
+            f.write("#!/usr/bin/env python3\nimport sys\nfor ln in sys.stdin:\n    print('1' if ln.strip() == 'abcd' else '0', flush=True)\n")
         os.chmod(p, 0o700)
         ask = SC.held_by("", p, lambda d: "")
-        self.assertEqual((ask(bytes.fromhex("abcd")), ask(b"\x01")), (True, False))
+        self.assertEqual((ask(bytes.fromhex("abcd")), ask(b"\x01"), ask(bytes.fromhex("abcd"))), (True, False, True))
+        ask.close()
         with open(p, "w") as f:
-            f.write("#!/bin/sh\necho maybe\n")
+            f.write("#!/usr/bin/env python3\nimport sys\nfor ln in sys.stdin:\n    print('yes', flush=True)\n")
+        bad = SC.held_by("", p, lambda d: "")
         with self.assertRaises(SystemExit):
-            ask(b"\x01")
+            bad(b"\x01")
+        bad.close()
 
+    def test_item_both_fenced_and_final_equal_counted_in_both_dropped_once(self):
+        items = toy_items(); both = items["pa"][1][1]
+        kept, nf, nq = SC.exclude(items, lambda d: d == both, lambda d: d == both)
+        self.assertEqual((nf["pa"], nq["pa"]), (1, 1))
+        self.assertEqual(len(kept["pa"]), len(items["pa"]) - 1)
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

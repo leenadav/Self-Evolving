@@ -6,7 +6,8 @@ frozen rule can state N_max = max(5,000, measured) and K = ceil(ln(0.05 / N_max)
 What it reads and asks (CF conditions):
   * items: the engine's source loader adapter/pchk/loader.load(), TRAIN-HALF distinct originals only. BEFORE any question, items the fence holds and items
     byte-equal to a SEL-FINAL message are dropped and counted. Both exclusions are REQUIRED (CF): each is given either as a digest file (one sha256(data) per
-    line) or as the KH's yes/no script (run once per message, the message hex on stdin; it prints yes or no). The run refuses without them.
+    line) or as the KH's query script (KH seq 298: started once, one hex line in per message, '1' held or '0' not held out). The run refuses without them.
+    The fence is the KH's FULL fence (design keys + SEL-FINAL keys); the SEL-FINAL-equal question is the KH's separate script/list.
     No test-half item, no seed draw: one build per family on its whole train half.
   * questions: for family X, one ProtocolOracle(X) behind the core's budgeted Checker; the learners (labels "acquired") ask it once per item, role "propose".
     Items = X's train half + the other SEL-DESIGN families' train halves (the closed source list). The label-question count is printed.
@@ -59,15 +60,23 @@ def digests(path):
         return {ln.strip() for ln in f if ln.strip()}
 
 
-def script_says_yes(script):
-    """The KH's yes/no script as a callable on one message's bytes (hex on stdin; 'yes' or 'no' on stdout; anything else refuses the run)."""
-    def ask(data):
-        r = subprocess.run([script], input=data.hex() + "\n", stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True, timeout=60)
-        out = r.stdout.strip().lower()
-        if r.returncode != 0 or out not in ("yes", "no"):
-            raise SystemExit("the exclusion script gave no yes/no answer (rc %d): refused" % r.returncode)
-        return out == "yes"
-    return ask
+class LineScript(object):
+    """The KH's query script as a callable on one message's bytes (KH seq 298, fence_query.py a28fe291): started ONCE; one hex line in per message, one line
+    out, '1' (held) or '0' (not held). Any other output, or the script ending, refuses the run."""
+    def __init__(self, script):
+        self.p = subprocess.Popen([script], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=1, universal_newlines=True)
+
+    def __call__(self, data):
+        self.p.stdin.write(data.hex() + "\n"); self.p.stdin.flush()
+        out = self.p.stdout.readline().strip()
+        if out not in ("0", "1"):
+            raise SystemExit("the exclusion script gave %r, not 1 or 0: refused" % (out,))
+        return out == "1"
+
+    def close(self):
+        if self.p.poll() is None:
+            self.p.stdin.close(); self.p.wait(timeout=10)
+        self.p.stdout.close()
 
 
 def held_by(digest_file, script, msg_digest):
@@ -75,22 +84,22 @@ def held_by(digest_file, script, msg_digest):
     if bool(digest_file) == bool(script):
         raise SystemExit("give exactly one of the digest file and the KH's script for each exclusion (fence and SEL-FINAL-equal): refused")
     if script:
-        return script_says_yes(script)
+        return LineScript(script)
     held = digests(digest_file)
     return lambda data: msg_digest(data) in held
 
 
 def exclude(items, fenced, final_equal):
-    """Drop, before any question, every item the fence holds and every item byte-equal to a SEL-FINAL message. Returns (items, fenced counts, final counts)."""
+    """Drop, before any question, every item the fence holds and every item byte-equal to a SEL-FINAL message. Both are asked of every item and each is
+    counted on its own (the KH's full fence also holds the SEL-FINAL keys, so an item can be both; the SEL-FINAL-equal count per family feeds the rule's
+    train-half floor). An item is dropped once. Returns (items, fenced counts, SEL-FINAL-equal counts)."""
     out, nf, nq = {}, {}, {}
     for t, lst in items.items():
         keep, a, b = [], 0, 0
         for m in lst:
-            if fenced(m[1]):
-                a += 1
-            elif final_equal(m[1]):
-                b += 1
-            else:
+            f, q = bool(fenced(m[1])), bool(final_equal(m[1]))
+            a += f; b += q
+            if not (f or q):
                 keep.append(m)
         out[t], nf[t], nq[t] = keep, a, b
     return out, nf, nq
@@ -147,7 +156,12 @@ def main(argv=None):
     fence_fn = held_by(a.fence, a.fence_script, LD.msg_digest)          # both refuse the run when missing, before anything is read
     final_fn = held_by(a.final, a.final_script, LD.msg_digest)
     items, counts = LD.load(LD.rows_of(LD.read_item(a.traffic)), LD.split_of(LD.read_item(a.split)))
-    items, fenced, dropped = exclude(items, fence_fn, final_fn)
+    try:
+        items, fenced, dropped = exclude(items, fence_fn, final_fn)
+    finally:
+        for fn in (fence_fn, final_fn):
+            if isinstance(fn, LineScript):
+                fn.close()
     fmap = OR.load_map(LD.read_item(os.environ[MAP_ENV]))
     toks = [t for t in (a.tokens.split(",") if a.tokens else SEL_DESIGN) if t]
     fams, skipped = {}, {}
