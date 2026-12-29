@@ -12,6 +12,7 @@ def task(a):
     old = json.load(open('../out/%s/%s_%d.json' % (OLD[f], f, b)))
     t = random.Random('test %s %s' % (side, f)); files = R.good(f, t, R.FILES); o = Oracle(f); T, y, g = test_set(files, o, t); o.close()
     assert y == old['y'] and g == old['g'], 'not the same test'
+    assert all(len(v) == len(T) for v in old['scores'].values()) and len(old['z']) == len(T), 'stored answers of another length'
     seeds = [s for s in R.good(f, random.Random('seeds %s %s %d' % (side, f, b)), R.K + 3) if s not in files][:R.K]
     said = []; o = Oracle(f, R.B); t0 = time.time()
     try: e = Engine2(o, seeds, random.Random('engine 2 %s %d' % (f, b)), lambda *k: said.append(' '.join(map(str, k))[:600])); s = [float(e.predict(x)) for x in T]; rules = [k.text for k in e.rules]

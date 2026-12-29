@@ -1,5 +1,5 @@
 """Verdict from a run's files: python judge.py OUT"""
-import glob, json, random, sys
+import glob, json, random, re, sys
 import numpy as np
 D = {}
 for p in sorted(glob.glob(sys.argv[1] + '/*_?.json')): x = json.load(open(p)); D.setdefault(x['format'], []).append(x)
@@ -39,10 +39,21 @@ for f, X in D.items():
     for x in X:
         for s in x['said'] + x['rules'][:1]:
             if 'CRASH' in s or 'exit' in s: print('        ', s)
+# which menu entries do a learned format's rules rest on? * = no development format needed the entry (RULE2.md, the table)
+MENU = [('* text number, base 8', r'acc \* 8 '), ('* text number, base 10', r'acc \* 10 '), ('* varying-width number (high bit)', r'acc \* 128 '), ('* sum of the record head', r'sum of the record head'),
+        ('* until only zeros are left', r'only zeros'), ('* rounding a record to 32 or more', r'rounded up to (32|64|128|256|512)\b'), ('* rounding a record to 2, 4, 8 or 16', r'rounded up to (2|4|8|16)\b'), ('* a fixed head of 64 or more', r'number \+ (64|128|256|512)\b'),
+        ('* number of records', r'= number of records'), ('* rules inside records', r'^inside records'), ('* a number of 1, 3 or 8 bytes as jump', r'repeat: read fold\[acc \* 256 \+ byte, \w+ byte highest, [138] bytes'), ('number of 2 or 4 bytes as jump', r'repeat: read fold\[acc \* 256 \+ byte, \w+ byte highest, [24] bytes'),
+        ('size formula by experiment', r'^size at least'), ('smallest size', r'^at least'), ('common checksum', r'crc|adler'), ('fixed bytes', r'^byte'), ('presence and order of records', r'^(a record of type|only |order of)')]
+for f in learned:
+    if f in ('png', 'bmp', 'wav', 'pcap'): continue
+    use = [n for n, p in MENU if sum(any(re.search(p, t) for t in x['rules']) for x in D[f]) >= 2]
+    print('ENTRIES %s rests on (in at least 2 of 3 builds): %s' % (f, '; '.join(use))); print('   -> %s' % ('RESTS ON ENTRIES WITHOUT A DEVELOPMENT ORIGIN' if any(n[0] == '*' for n in use) else 'only entries with a development origin'))
+star = [f for f in learned if any(n[0] == '*' and sum(any(re.search(p, t) for t in x['rules']) for x in D[f]) >= 2 for n, p in MENU) and f not in ('png', 'bmp', 'wav', 'pcap')]
 PASSED = ['png', 'bmp', 'wav', 'pcap']; n = len(D); learned_all = learned; learned = [f for f in learned if f not in PASSED]; carried = [f for f in carried if f not in PASSED]; measurable = [f for f in measurable if f not in PASSED]
 print('learned among the four that FORMAT-1 had learned:', [f for f in learned_all if f in PASSED]); need = 3; m = np.mean(rows, 0)
 print('mean over formats: engine %.3f, best rival of each format %.3f' % tuple(m))
 print('LEARNED %d of %d (needed %d): %s; carried over to the second parser: %d of %d measurable (more than half needed): %s' % (len(learned), n, need, learned, len(carried), len(measurable), carried))
 strict = [f for f in learned if gap[f] >= .05]
 print('development formats among them: %s; formats of FORMAT-1\'s test: %s; under the first bar (0.05 above the best rival only): %d' % ([f for f in learned if f in ('gif', 'gzip', 'jpeg', 'lz4', 'bplist')], [f for f in learned if f not in ('gif', 'gzip', 'jpeg', 'lz4', 'bplist')], len(strict)))
+print('learned by the half-error clause alone: %s; learned with entries that no development format needed: %s; 16 formats were tried, so 3 is a weak signal' % ([f for f in learned if f not in strict], star))
 print('VERDICT:', 'GO ON' if len(learned) >= need else 'STOP', '(3 formats that failed in FORMAT-1 were needed)')
