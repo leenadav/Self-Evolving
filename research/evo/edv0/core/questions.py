@@ -116,6 +116,26 @@ class Checker(object):
     def __call__(self, x):
         return self.many([x])[0]
 
+    choice = "random"  # core v2 item 2; the engine sets it from Config.choice
+
+    def choose(self, pool, k, rules, view=lambda x: None):
+        """Core v2 item 2, for a learner's PROPOSE or REPAIR questions (never the confirmation set, R3): which k items of `pool` to ask next.
+        'random' (v1): the first k, in the learner's own order. 'split': the k items that split `rules` (objects with .viol(item, view)) most
+        evenly; an item's score is min(fire, not fire), an item whose firing pattern was already taken counts half, ties keep the pool order.
+        Nothing is asked here and nothing is charged; the learner then asks the chosen items through many(), in its own role."""
+        if self.role == "confirm":
+            raise ValueError("the confirmation set is not chosen adaptively (R3)")
+        pool = [x for x in dict.fromkeys(pool) if x not in self.cache]
+        if self.choice != "split" or not rules:
+            return pool[:k]
+        pats = [tuple(bool(r.viol(x, view(x))) for r in rules) for x in pool]
+        n, taken, out = len(rules), {}, []
+        score = lambda i: min(sum(pats[i]), n - sum(pats[i])) / (2.0 ** taken.get(pats[i], 0))
+        while len(out) < min(k, len(pool)):
+            best = max((i for i in range(len(pool)) if i not in out), key=lambda i: (score(i), -i))
+            out.append(best); taken[pats[best]] = taken.get(pats[best], 0) + 1
+        return [pool[i] for i in sorted(out)]
+
     def left(self):
         return 1 << 60 if self.budget is None else self.budget - self.used
 

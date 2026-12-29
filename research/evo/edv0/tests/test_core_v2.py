@@ -87,16 +87,22 @@ def test_full_label_ledger():
     assert [r[4] for r in b1.rows] == [r[4] for r in b2.rows] and b1.by_role() == b2.by_role()
 
 
-def test_split_choice_asks_informative_items():
-    cands = [("has z", lambda x: "z" in x, "reject"), ("has b", lambda x: "b" in x[3:], "reject"), ODD]
-    e_r, c_r = run(cands, K=8)
-    e_s, c_s = run(cands, K=8, choice="split", choice_pool=6)
-    assert c_r.used == c_s.used == 8                                            # same number of questions
-    def balance(e, chk):
-        asked = [x for x, r in chk.first_role.items() if r == "confirm"]
-        return sum(min(s, 3 - s) for s in (sum(bool(c.rule.viol(x, None)) for c in e.closed) for x in asked))
-    assert balance(e_s, c_s) >= balance(e_r, c_r)
-    assert e_s.confirm_stats and all(k in e_s.confirm_stats for k in ("has z", "has b", "odd a"))
+def test_split_choice_for_propose_questions_only():
+    rules = [Fires("has z", lambda x: "z" in x), Fires("has b", lambda x: "b" in x[3:]), Fires("odd a", lambda x: x.count("a") % 2 == 1)]
+    r = random.Random(5); pool = [mut("aab", [], r) for _ in range(60)]
+    c = Checker(Raw()); assert c.choose(pool, 8, rules) == list(dict.fromkeys(pool))[:8]      # v1 policy: the learner's own order
+    c.choice = "split"; pick = c.choose(pool, 8, rules); assert len(pick) == 8 and c.used == 0  # nothing asked or charged
+    bal = lambda xs: sum(min(s, 3 - s) for s in (sum(bool(q.viol(x, None)) for q in rules) for x in xs))
+    assert bal(pick) >= bal(list(dict.fromkeys(pool))[:8])
+    with c.as_role("confirm"):
+        try:
+            c.choose(pool, 8, rules); raise AssertionError("did not raise")
+        except ValueError:
+            pass
+    cands = [("has z", lambda x: "z" in x, "reject"), ODD]
+    e1, c1 = run(cands, K=8); e2, c2 = run(cands, K=8, choice="split")           # the confirmation set is the same with either policy (R3)
+    assert [x for x, ro in c1.first_role.items() if ro == "confirm"] == [x for x, ro in c2.first_role.items() if ro == "confirm"]
+    assert c2.choice == "split" and e1.confirm_stats == e2.confirm_stats
 
 
 class CoreV2Tests(unittest.TestCase):

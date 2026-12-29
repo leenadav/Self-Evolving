@@ -20,7 +20,7 @@ class NMaxExceeded(Exception):
     pass
 
 
-V2_DEFAULTS = dict(two_sided=False, choice="random", choice_pool=4)  # core v2 flags; all OFF reproduces core v1 exactly
+V2_DEFAULTS = dict(two_sided=False, choice="random")  # core v2 flags; all OFF reproduces core v1 exactly
 
 
 class Config(object):
@@ -28,14 +28,15 @@ class Config(object):
       two_sided    (item 4) the confirmation stage also checks accept-firing candidates: one is admitted only if it fires on at least
                    min_fire confirmation items and the checker REFUSED at most `tolerance` of them (a too-loose recogniser is caught); the
                    verdict accepts, as decided, an item on which an admitted accept-firing rule fires and no admitted reject rule fires.
-      choice       (item 2) 'random' (v1): the K confirmation items are the first K fresh changed items. 'split': choice_pool x K fresh changed
-                   items are made (no question asked) and the K that split the closed candidates most evenly are asked."""
+      choice       (item 2) the question-choice policy for PROPOSE and REPAIR questions, given to the checker (Checker.choose): 'random' (v1)
+                   keeps the learner's own order; 'split' asks the items that split the learner's current candidate rules most evenly.
+                   It never touches the confirmation set, which stays non-adaptive (CF rule R3): fresh changed items in the maker's order."""
     def __init__(self, flags, combine=SC.RULES_FIRST, K=0, N_max=None, tolerance=0.0, min_fire=1, check="mostly_accepted",
-                 two_sided=False, choice="random", choice_pool=4):
+                 two_sided=False, choice="random"):
         self.flags, self.combine, self.K, self.N_max, self.tolerance, self.min_fire, self.check = dict(flags), combine, K, N_max, tolerance, min_fire, check
         if choice not in ("random", "split"):
             raise ValueError("choice must be 'random' or 'split'")
-        self.two_sided, self.choice, self.choice_pool = two_sided, choice, choice_pool
+        self.two_sided, self.choice = two_sided, choice
 
     def as_dict(self):
         d = dict(flags=self.flags, combine=self.combine, K=self.K, N_max=self.N_max, tolerance=self.tolerance, min_fire=self.min_fire, check=self.check)
@@ -61,6 +62,8 @@ class UnifiedEngine(object):
 
     def run(self, seeds, rng):
         seeds = list(seeds)
+        if self.cfg.choice != "random":  # item 2: the policy learners get through Checker.choose (propose/repair only)
+            self.checker.choice = self.cfg.choice
         on = [sp for sp in self.specs if self.cfg.flags.get(sp.name, False)]
         self.learners = [sp.factory(self.checker, seeds, rng, self.say).fit() for sp in on]
         merged = {}
@@ -82,15 +85,13 @@ class UnifiedEngine(object):
         return self
 
     def _confirm(self, seeds, rng):
-        """K fresh changed items (not asked before in any role), asked once with role 'confirm'. Each candidate sees the same K."""
-        want = self.cfg.K * (self.cfg.choice_pool if self.cfg.choice == "split" else 1)
+        """K fresh changed items (not asked before in any role), asked once with role 'confirm'. Each candidate sees the same K. Non-adaptive
+        whatever Config.choice says (R3)."""
         xs, tries = [], 0
-        while len(xs) < want and tries < 20 * want:
+        while len(xs) < self.cfg.K and tries < 20 * self.cfg.K:
             tries += 1; x = self.make_changed(rng.choice(seeds), seeds, rng)
             if not self.checker.seen(x) and x not in xs:
                 xs.append(x)
-        if self.cfg.choice == "split":
-            xs = self._split_choice(xs, rng)
         with self.checker.as_role("confirm"):
             self.checker.phase = "confirm"; y = self.checker.many(xs)
         out = []
@@ -105,28 +106,8 @@ class UnifiedEngine(object):
             self.confirm_stats[c.text] = st
             if ok:
                 out.append(c)
-        rec = dict(K=len(xs), asked=len(xs), admitted=len(out), of=len(self.closed))
-        if self.cfg.choice == "split":
-            rec.update(choice="split", pool=self._pool)
-        self._record("confirm", rec)
+        self._record("confirm", dict(K=len(xs), asked=len(xs), admitted=len(out), of=len(self.closed)))
         return out
-
-    def _split_choice(self, pool, rng):
-        """Core v2 item 2: from the pool (nothing asked yet), take the K items that split the closed candidates most evenly: an item's score
-        is min(fire, not fire) over the candidates, so an item that every candidate agrees on teaches least. Greedy, with ties broken by the
-        pool order (itself random); an item whose firing pattern was already taken counts only half, so the K items differ."""
-        self._pool = len(pool)
-        if not self.closed:
-            return pool[:self.cfg.K]
-        pats = []
-        for x in pool:
-            pats.append(tuple(bool(c.rule.viol(x, c.learner.view(x))) for c in self.closed))
-        n, taken, out = len(self.closed), {}, []
-        order = sorted(range(len(pool)), key=lambda i: -min(sum(pats[i]), n - sum(pats[i])))
-        while len(out) < min(self.cfg.K, len(pool)):
-            best = max((i for i in order if i not in out), key=lambda i: min(sum(pats[i]), n - sum(pats[i])) / (2.0 ** taken.get(pats[i], 0)))
-            out.append(best); taken[pats[best]] = taken.get(pats[best], 0) + 1
-        return [pool[i] for i in sorted(out)]
 
     def _record(self, stage, payload):
         if self.store is not None:
