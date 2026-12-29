@@ -43,7 +43,7 @@ class Kinds(unittest.TestCase):
     def test_no_fold_and_no_banned_primitives(self):
         text = src()
         ops = {t[0] for s in range(1, 4) for t in K.terms(cfg(), s, True)}
-        self.assertEqual(ops, {"len", "k", "pos", "u", "+", "-", "*", "ru"})
+        self.assertEqual(ops, {"len", "k", "pos", "u", "+", "-", "*", "//", "mod"})
         for banned in ("crc", "zlib", "fold(", "magic", "decode("):
             self.assertNotIn(banned, text.lower())
 
@@ -61,8 +61,9 @@ class Kinds(unittest.TestCase):
         self.assertEqual(K.term(("u", ("k", 0), 1 + 1, "big"), x), 5)
         self.assertEqual(K.term(("u", ("k", 0), 1 + 1, "little"), x), 5 * 256)
         self.assertIsNone(K.term(("u", ("k", 1 + 1 + 1), 1 + 1, "big"), x))
-        self.assertEqual(K.term(("ru", ("k", 5), ("k", 4)), x), 8)
-        self.assertIsNone(K.term(("ru", ("k", 5), ("k", 0)), x))
+        self.assertEqual(K.term(("//", ("k", 9), ("k", 4)), x), 1 + 1)
+        self.assertEqual(K.term(("mod", ("k", 9), ("k", 4)), x), 1)
+        self.assertIsNone(K.term(("mod", ("k", 5), ("k", 0)), x))
         self.assertTrue(K.holds(("eq", ("len",), ("+", ("k", 1 + 1), ("k", 1 + 1))), x))
         recs = bytes([2, 9, 1, 3, 7, 7])                  # records [n][n-1 bytes], chained to the end
         step = ("u", ("pos",), 1, "big")
@@ -83,6 +84,17 @@ class Kinds(unittest.TestCase):
         for c in ln.candidates():
             self.assertFalse(any(c.rule.viol(x) for x in seeds))
             self.assertEqual(c.polarity, "reject")
+
+    def test_global_bounds_and_dry_run(self):
+        g = K.KindConfig.load_global()
+        self.assertEqual(g.as_dict()["W"], [1, 1 + 1, 4, 8]); self.assertTrue(g.walks)
+        self.assertFalse(K.KindConfig.load_global(walks=False).walks)
+        with self.assertRaises(ValueError):
+            K.KindConfig.load_global(KMAX=512)
+        small = cfg(SIZE_MAX=4)
+        rows, n, capped = K.dry_run(small, len_in_first_byte(random.Random(1), 4))
+        self.assertTrue(all(a == b for a, b in rows.values())); self.assertFalse(capped)
+        self.assertLessEqual(sum(K.count_formula(g).values()), g.EVAL_CAP)    # the global cap holds the full space
 
     def test_cap_labels_capped(self):
         r = random.Random(7); seeds = len_in_first_byte(r, 4)

@@ -6,7 +6,7 @@ A program is a typed tree built only from the primitives of that list. Terms (in
     ("pos",)                  the walk position (only inside a walk's step or a for-every statement)
     ("u", p, w, e)        P4  unsigned read at position p, width w in W, byte order e in {big, little}
     ("+"|"-"|"*", a, b)   P5  integer arithmetic
-    ("ru", a, b)          P6  the least multiple of b that is >= a (b > 0)
+    ("//"|"mod", a, b)    P6  floor division and remainder (b > 0); rev 3: round-up is a composite the search builds
 Statements (a rule is violated, i.e. fires, when its statement is false on an item):
     ("eq", a, b)          S1  a == b
     ("le", a, b)          S2  a <= b
@@ -17,14 +17,14 @@ Every bound is a field config parameter (KindConfig); this module holds no numer
 P7 (byte sum/xor) is not here: it is SUPPLIED, in the adapter's menu (rev 2, point 1).
 
 Multiplicity (R2): every program the search evaluates is counted and its text is returned by emitted(), so it counts toward N_max. Over
-EVAL_CAP, evaluation stops in enumeration order and the run is labelled "capped". The learner asks no questions (seeds only)."""
+EVAL_CAP, evaluation stops in ledger order (size, then the fixed enumeration order of this module) and the run is labelled "capped". The learner asks no questions (seeds only)."""
 import hashlib
 import random
 
 from core.learners import Candidate, Learner
 
 ORDERS = ("big", "little")
-BINOPS = ("+", "-", "*", "ru")
+BINOPS = ("+", "-", "*", "//", "mod")
 DEDUPE_LABEL = "corev2/item1/dedupe/v1"
 
 
@@ -36,6 +36,19 @@ class KindConfig(object):
         self.KMAX, self.W, self.VMAX, self.SIZE_MAX, self.EVAL_CAP = KMAX, tuple(W), VMAX, SIZE_MAX, EVAL_CAP
         self.DEDUPE_N, self.walks = DEDUPE_N, walks  # walks=False is the S4/S5 ablation (rev 2, point 4)
 
+    @classmethod
+    def load_global(cls, path=None, **ablate):
+        """The ONE global set of bounds (core/kinds_bounds.json, frozen by sha with the primitive list), the same for every field. Only the
+        declared ablation (walks=False) may be passed; any other change is a new sha and a new look."""
+        if set(ablate) - {"walks"}:
+            raise ValueError("only the walks ablation may override the global bounds")
+        import json
+        import os
+        with open(path or os.path.join(os.path.dirname(os.path.abspath(__file__)), "kinds_bounds.json")) as f:
+            d = json.load(f)
+        d.pop("rev", None); d.update(ablate)
+        return cls(**d)
+
     def as_dict(self):
         return {k: (list(v) if isinstance(v, tuple) else v) for k, v in ((k, getattr(self, k)) for k in self.KEYS)}
 
@@ -43,7 +56,7 @@ class KindConfig(object):
 # ---- evaluation ---------------------------------------------------------------------------------------------------------------------------
 
 def term(t, x, pos=None):
-    """The integer value of term t on item x, or None where it is undefined (a read past the end, round-up by b <= 0, pos outside a walk)."""
+    """The integer value of term t on item x, or None where it is undefined (a read past the end, // or mod by b <= 0, pos outside a walk)."""
     op = t[0]
     if op == "len":
         return len(x)
@@ -69,7 +82,7 @@ def term(t, x, pos=None):
         return a * b
     if b <= 0:
         return None
-    return -(-a // b) * b
+    return a // b if op == "//" else a % b
 
 
 def walk(x, p0, step, pos=None):
@@ -229,6 +242,19 @@ def count_formula(cfg):
             n += sum(T[a] * Tp[b] * flat(s - 1 - a - b, Tp) for a in range(1, s - 1) for b in range(1, s - 1 - a))
         out[s] = n
     return out
+
+
+def dry_run(cfg, seeds):
+    """Counts-only dry run (rev 3): enumerates every program in ledger order without evaluating it on any item beyond S3's fit, and prints
+    the exact count beside the formula's per size. A mismatch stops it (raises). Returns {size: (exact, formula)} and the capped total."""
+    want, memo, out, total = count_formula(cfg), {}, {}, 0
+    for size in range(1, cfg.SIZE_MAX + 1):
+        n = sum(1 for _ in statements(cfg, size, seeds, memo=memo))
+        out[size] = (n, want[size])
+        if n != want[size]:
+            raise AssertionError("dry run: size %d enumerates %d programs, formula says %d" % (size, n, want[size]))
+        total += n
+    return out, min(total, cfg.EVAL_CAP), total > cfg.EVAL_CAP
 
 
 # ---- the learner --------------------------------------------------------------------------------------------------------------------------
