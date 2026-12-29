@@ -19,7 +19,7 @@ ALLOWED_IMPORTS = {
     "subprocess": {"Popen", "PIPE", "DEVNULL"},
     "zlib": {"crc32", "adler32"},
 }
-ALLOWED_FROM = {"core.questions": {"Checker", "SilentChecker"}, "adapter.format.menu": {"build_menu", "ablated_menu"}, "adapter.format.config": {"CONTRADICTION"},
+ALLOWED_FROM = {"core.questions": {"Checker", "SilentChecker"}, "adapter.format.menu": {"build_menu", "ablated_menu"}, "adapter.format.config": {"CONTRADICTION"}, "adapter.pchk.config": {"BATCH", "BIN_ENV", "MAP_ENV", "TRANSPORTS"},
                 "adapter.format.adapter": {"FormatAdapter", "mutate", "test_set", "read_item", "ParserOracle"}}
 REFUSED_NAMES = {"exec", "eval", "compile", "__import__", "importlib", "zipfile", "tarfile", "wave", "mimetypes", "email", "plistlib", "gzip", "lzma", "bz2", "json", "pickle", "struct", "sklearn", "numpy",
                  "getattr", "setattr", "delattr", "globals", "locals", "vars", "__builtins__", "__dict__", "__class__", "__subclasses__"}
@@ -27,7 +27,7 @@ LEARNING_WORDS = ("search", "fit", "score", "threshold", "retry", "learn", "gues
 OPEN_ONLY_IN = "read_item"    # the one place an adapter opens a file: an item, mode 'rb'. The checker binary is started with subprocess.Popen, never opened
 
 
-UNIFIED_FIELDS = ("format", "traffic", "sample")   # adapters built for the unified engine. adapter/protocol (EDv0 detector-driving) predates it and is not one of them
+UNIFIED_FIELDS = ("format", "traffic", "sample", "pchk")   # adapters built for the unified engine. adapter/protocol (EDv0 detector-driving) predates it and is not one of them
 # What one field may use beyond the common list (reviewed per field, ADAPTER_ALLOWLIST.md): the traffic field reads JSON-lines rows, so json.loads and nothing else of json
 FIELD_EXTRA_IMPORTS = {"traffic": {"json": {"loads"}}}   # and only in adapter/traffic/rows.py, inside the functions below (CF 20:20Z)
 JSON_LOADS_ONLY_IN = {"rows.py": ("filter_rows", "refused_needles")}
