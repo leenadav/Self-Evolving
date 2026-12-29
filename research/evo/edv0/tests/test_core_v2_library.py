@@ -87,6 +87,18 @@ class Library(unittest.TestCase):
         self.assertEqual(on.stats["evaluated"], cap); self.assertEqual(len(on.emitted()), cap)
         self.assertTrue(st["off_capped"]); self.assertNotIn("outcome", st)
 
+    def test_capped_before_start_and_report_lines(self):
+        seeds = seeds_len_first(random.Random(7), 10)
+        lib = LIB.build(cands([EQ]), "run-sha-A", "fmtA", K.KindConfig(**KC))
+        on = learner(seeds, library=lib, EVAL_CAP=3)
+        self.assertTrue(on.stats["library"]["capped_before_start"]); self.assertEqual(on.stats["library"]["share"], 3)
+        on, off = learner(seeds, library=lib, EVAL_CAP=60), learner(seeds, EVAL_CAP=60)
+        rep = LIB.report(on.stats, off.stats, on.candidates(), off.candidates())
+        self.assertEqual(rep["on"], dict(capped=True, evaluated=60)); self.assertEqual(rep["off"], dict(capped=True, evaluated=60))
+        self.assertGreaterEqual(rep["admitted_from_library"], 1); self.assertEqual(rep["admitted_from_extension"], 0)
+        self.assertEqual(rep["admitted_order_only"], rep["admitted_on"])
+        self.assertLessEqual(rep["from_library_also_reached_off"], rep["admitted_from_library"])
+
     def test_extension_reach_reported_apart(self):
         seeds = seeds_len_first(random.Random(7), 10)
         ext = ("le", ("u", ("u", ("k", 0), 1, "big"), 1, "big"), ("k", 3))      # size 5 = SIZE_MAX + 1
@@ -101,7 +113,10 @@ class Library(unittest.TestCase):
         cfg = K.KindConfig(**KC)
         a = LIB.build(cands([EQ]), "ra", "fa", cfg)
         b = LIB.build(cands([EQ, ("le", ("len",), ("k", 3))]), "rb", "fb", cfg)
-        m = LIB.merge([a, b])
+        m = LIB.merge([a, b], "fT")
+        with self.assertRaises(ValueError):
+            LIB.merge([a, b], "fb")
+        self.assertEqual(m["target"], "fT"); self.assertNotEqual(LIB.sha(m), LIB.sha(LIB.merge([a, b], "fU")))
         self.assertEqual(len(m["kinds"]), 1 + 1); self.assertEqual(m["run_sha"], ["ra", "rb"]); self.assertEqual(m["kinds"][0]["source"], "fa")
 
 

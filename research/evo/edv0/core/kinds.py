@@ -312,6 +312,10 @@ class KindLearner(Learner):
         st = dict(planned=LIB.planned(self.library, self.cfg), evaluated=0, extension_evaluated=0, kinds_not_reached=0, admissible=0,
                   extension_admissible=0)
         self.from_extension = set()
+        st["share"] = self.cap
+        st["capped_before_start"] = st["planned"] > self.cap   # CF: planned alone exceeds the share; the cap applies in ledger order
+        self.say("kinds library: planned %d instances against a share of %d%s" % (st["planned"], self.cap,
+                 " (capped before start)" if st["capped_before_start"] else ""))
         for e in self.library["kinds"]:
             reached = True
             for s in LIB.instances(e["tree"], self.cfg, self.seeds):

@@ -118,13 +118,32 @@ def sha(lib):
     return hashlib.sha256(dumps(lib).encode()).hexdigest()
 
 
-def merge(libs):
-    """Leave-one-format-out (COMPARE section 4): the library for target T is built from the other formats' runs; kinds keep their first
-    source and are listed once."""
+def merge(libs, target):
+    """Leave-one-format-out (COMPARE section 4): the library for target T is built from the OTHER formats' runs. Raises if T is among the
+    sources. Kinds keep their first source and are listed once; the target and the sources go into the library (and so into its sha)."""
+    sources = [lib["source"] for lib in libs]
+    if target in sources:
+        raise ValueError("leave-one-out: the target %r is among the library's sources" % (target,))
     out, seen = [], set()
     for lib in libs:
         for e in lib["kinds"]:
             if e["kind"] not in seen:
                 seen.add(e["kind"]); out.append(e)
-    return dict(run_sha=[lib["run_sha"] for lib in libs], source=[lib["source"] for lib in libs],
+    return dict(run_sha=[lib["run_sha"] for lib in libs], source=sources, target=target,
                 pins_in=any(lib["pins_in"] for lib in libs), kinds=out)
+
+
+def report(on, off, admitted_on, admitted_off):
+    """The F5 lines for one fold, from the two arms' kinds stats (same share, same seeds) and their ADMITTED candidates (after
+    confirmation): both arms' capped/evaluated side by side (CF 3), library-admitted programs, those the library-off arm admitted too
+    (reached by ordinary enumeration as well, CF 4), extension-admitted programs apart and an order-only count without them (RT56)."""
+    lib = on.get("library") or {}
+    off_texts = {c.text for c in admitted_off}
+    from_lib = [c for c in admitted_on if getattr(c, "from_library", False)]
+    ext = [c for c in from_lib if getattr(c, "from_extension", False)]
+    return dict(on=dict(capped=on["capped"], evaluated=on["evaluated"]), off=dict(capped=off["capped"], evaluated=off["evaluated"]),
+                library_sha=lib.get("sha"), planned=lib.get("planned"), capped_before_start=lib.get("capped_before_start"),
+                admitted_on=len(admitted_on), admitted_off=len(admitted_off),
+                admitted_from_library=len(from_lib), from_library_also_reached_off=sum(c.text in off_texts for c in from_lib),
+                admitted_from_extension=len(ext), admitted_order_only=len(admitted_on) - len(ext),
+                kinds_not_reached=lib.get("kinds_not_reached"), outcome=lib.get("outcome"))
