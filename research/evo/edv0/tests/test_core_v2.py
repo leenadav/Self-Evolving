@@ -92,6 +92,7 @@ def test_split_choice_for_propose_questions_only():
     r = random.Random(5); pool = [mut("aab", [], r) for _ in range(60)]
     c = Checker(Raw()); assert c.choose(pool, 8, rules) == list(dict.fromkeys(pool))[:8]      # v1 policy: the learner's own order
     c.choice = "split"; pick = c.choose(pool, 8, rules); assert len(pick) == 8 and c.used == 0  # nothing asked or charged
+    assert c.choose_calls == 1 and c.choose_evals == len(set(pool)) * 3                    # its compute is counted (R3)
     bal = lambda xs: sum(min(s, 3 - s) for s in (sum(bool(q.viol(x, None)) for q in rules) for x in xs))
     assert bal(pick) >= bal(list(dict.fromkeys(pool))[:8])
     with c.as_role("confirm"):

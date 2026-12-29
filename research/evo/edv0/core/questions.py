@@ -117,6 +117,7 @@ class Checker(object):
         return self.many([x])[0]
 
     choice = "random"  # core v2 item 2; the engine sets it from Config.choice
+    choose_calls = choose_evals = 0  # compute spent choosing (rule evaluations), reported beside the questions
 
     def choose(self, pool, k, rules, view=lambda x: None):
         """Core v2 item 2, for a learner's PROPOSE or REPAIR questions (never the confirmation set, R3): which k items of `pool` to ask next.
@@ -129,6 +130,7 @@ class Checker(object):
         if self.choice != "split" or not rules:
             return pool[:k]
         pats = [tuple(bool(r.viol(x, view(x))) for r in rules) for x in pool]
+        self.choose_calls += 1; self.choose_evals += len(pool) * len(rules)  # R3: the choice's compute is counted and printed
         n, taken, out = len(rules), {}, []
         score = lambda i: min(sum(pats[i]), n - sum(pats[i])) / (2.0 ** taken.get(pats[i], 0))
         while len(out) < min(k, len(pool)):
