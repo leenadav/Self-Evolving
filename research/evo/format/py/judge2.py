@@ -43,7 +43,7 @@ for f, X in D.items():
 MENU = [('* text number, base 8', r'acc \* 8 '), ('* text number, base 10', r'acc \* 10 '), ('* varying-width number (high bit)', r'acc \* 128 '), ('* sum of the record head', r'sum of the record head'),
         ('* until only zeros are left', r'only zeros'), ('* rounding a record to 32 or more', r'rounded up to (32|64|128|256|512)\b'), ('* rounding a record to 2, 4, 8 or 16', r'rounded up to (2|4|8|16)\b'), ('* a fixed head of 64 or more', r'number \+ (64|128|256|512)\b'),
         ('* number of records', r'= number of records'), ('* rules inside records', r'^inside records'), ('* a number of 1, 3 or 8 bytes as jump', r'repeat: read fold\[acc \* 256 \+ byte, \w+ byte highest, [138] bytes'), ('number of 2 or 4 bytes as jump', r'repeat: read fold\[acc \* 256 \+ byte, \w+ byte highest, [24] bytes'),
-        ('size formula by experiment', r'^size at least'), ('smallest size', r'^at least'), ('common checksum', r'crc|adler'), ('fixed bytes', r'^byte'), ('presence and order of records', r'^(a record of type|only |order of)')]
+        ('third factor in the size formula, bits per item (origin bmp)', r'^size at least.*round\(\(.*?\) \* \('), ('size formula by experiment', r'^size at least'), ('smallest size', r'^at least'), ('common checksum', r'crc|adler'), ('fixed bytes', r'^byte'), ('presence and order of records', r'^(a record of type|only |order of)')]
 for f in learned:
     if f in ('png', 'bmp', 'wav', 'pcap'): continue
     use = [n for n, p in MENU if sum(any(re.search(p, t) for t in x['rules']) for x in D[f]) >= 2]

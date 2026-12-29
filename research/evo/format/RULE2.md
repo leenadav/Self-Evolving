@@ -29,6 +29,9 @@ Supplied as in FORMAT-1: byte values, presence and order of records, the list of
 | number = count of records + constant | **none** | midi (tracks), tiff, wasm inside sections |
 | the same again inside records, twice deep | **none** | wasm, midi, webp |
 | size = sum of number x constant + one product, factors 1, 2, 3, 4, 1/8, 1/4, 1/2, rounding 1, 2, 4 | bmp | tzif (sums; factors are solved), npy no, qoi no |
+| in that product, a third factor: a byte that is 1, 2, 4, 8, 16, 24, 32 or 64 in all files (the usual numbers of bits per item) | bmp (bits per pixel) | tiff, perhaps qoi, npy |
+| in that sum, one 2-byte number that differs between files, anywhere in the first 62 bytes, with factor 1 | bmp (where the picture starts) | tiff, npy |
+| numbers that move the shortest accepted length are looked for in the first 112 bytes; 2 bytes joined, both orders | bmp | tzif, tiff, npy |
 | crc32, adler32, crc32c, crc16, sums, xor | png (crc32); the others: **none** | xz (crc32) |
 
 So base 8 text, 512 heads and rounding, the zero end and the head sum are together the layout of one test format, **tar**; the base-128 numbers are how **wasm and midi** write numbers. If one of these is learned, that says the parts were well chosen for it, no more. `judge2.py` prints which entries each learned format rests on, and flags those with no development origin.
@@ -49,4 +52,4 @@ Invented formats during development: nearly all at 1.00 after repairs made while
 
 No change of bar, method or data after the start; no second run. A crash of the runner may be fixed and disclosed. **Stop:** report to Lee, whatever the outcome.
 
-**Rev 1**, before any run on the 12 test formats, from CF and the red team (RT-45): menus listed with their origin, "searched" replaced, entries flagged in the verdict, the length check, the cut-off sentence, the weak-signal sentence. engine2.py is unchanged.
+**Rev 1**, before any run on the 12 test formats, from CF and the red team (RT-45): menus listed with their origin, "searched" replaced, entries flagged in the verdict, the length check, the cut-off sentence, the weak-signal sentence. engine2.py is unchanged. **Rev 2:** three rows of the table that were missing (red team), the first also named by judge2.py; no other change.
