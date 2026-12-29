@@ -1,4 +1,4 @@
-# UNI-FT declaration, rev 2 (FILETYPE-11 harness added; rev 1 kept as DECLARATION_FT_rev1_28cdcc57.md, rev 0.1 as DECLARATION_FT_rev0.1_98971c1d.md): the FILETYPE adapter for the one engine
+# UNI-FT declaration, rev 3, dated 29 Dec 2026 ~23:20Z, BEFORE any unified run on real data (the reference rule, AMENDMENT_FT10_REFERENCE.md; rev 2 kept as DECLARATION_FT_rev2_091802a1.md, rev 1 as DECLARATION_FT_rev1_28cdcc57.md, rev 0.1 as DECLARATION_FT_rev0.1_98971c1d.md): the FILETYPE adapter for the one engine
 
 29 Dec 2026, Synthesis lane. The coordinator relayed Lee's unify order (18:22Z, 18:28Z) and asked for this adapter on UNI-WAF's terms: a narrow
 adapter, the core unchanged, and this declaration to the CF before any replay run. **No run on real data has happened, and none is asked for here.**
@@ -55,9 +55,11 @@ The replay spec is REPLAY_FILETYPE.md rev 2.1 (Baselines lane). Rev 1 covered FI
   - both equal each other but not 16733643: the environment moved, the replay is "not reproducible on this machine", and there is NO unified reading and no substitute (PI, design rev 1.5.1);
   - they differ from each other: their spread is the band, per number, with the stored 90% intervals as the outer limit (spec rev 2.1, CF 4).
   The Engineer's old-path run 1 on another machine already gave 33526b84, not 16733643, so the first branch is not expected.
+  **Rev 3: for FILETYPE-10 this rule is REPLACED by the reference rule below (PI decision e4b422b1, CF conditions), which was fixed AFTER two machines
+  were seen not to reproduce 16733643.** For FILETYPE-11 the same reference procedure applies; its reference run is not yet made, and so it is not named.
 - **D7 core ledger and labels.** The core ledger stores bool(answer), so for string labels it records "answered", not the label. The answers
   themselves are kept in result.json, as before, and the harness also writes them in the run log `<out>.unified.json` (per arm, in the order asked). This is a core
-  limitation that I did not change; the PI logged it for the batched core v2 change. At K = 0 nothing depends on it. **For any K > 0 field with string answers it
+  limitation that I did not change; the PI logged it for the batched core v2 change. Core v2 now has the flag full_labels (M1); the FT replays keep it OFF. At K = 0 nothing depends on it. **For any K > 0 field with string answers it
   would matter**, because the confirmation stage would read the ledger's bool.
 - **D8 not covered.**
   - The replay itself has not been run. It needs the redraw under rev 2.1 (WiLI stays off the mount and out of git), the addendum naming the core,
@@ -91,3 +93,18 @@ This lane runs the FT replays, and the CF re-runs them. The order is: (1) the tw
   - The FILETYPE-11 replay itself is not run. It needs the Speech Commands redraw under rev 2.1 (code11/draw.py; rows.json 8662fde1 and f11f.draw byte-equal), then code11/beside.py and code11/verdict.py, which do not change.
   - The Go used here is go1.24.7. FILETYPE-11's run used go1.27.5 (FILETYPE_VERSIONS.md), so a replay must use go1.27.5 and record it.
   - The same old-path rule (D6) applies to FILETYPE-11: two old-path runs first.
+
+## Rev 3: the replay reference (FILETYPE-10 now; FILETYPE-11 by the same procedure later)
+- **Reference:** the old code's output ON THIS MACHINE, not the stored result. For FILETYPE-10, two old-path runs here (container Xeon 2.30 GHz, 4 cores)
+  gave result.json 33526b84ce26f595… both times. That is equal to the Engineer's two runs on a 2.1 GHz machine, and not the stored 16733643. The
+  reference was fixed after the stored result was seen not to reproduce on two machines.
+- **Labels, word for word, on every record:** "environment moved: the stored FILETYPE-10 result 16733643 was not reproduced (33526b84 here, twice)";
+  "reference = old code on this machine; this says nothing about the stored FILETYPE-10 numbers"; and the replay-mode label.
+- **Conditions:**
+  - same machine, session, sample (9f3c5ff7, files 644f6e84), venv (numpy 2.5.3, scipy 1.18.1, scikit-learn 1.10.0) and threads (OpenBLAS 4, no thread variables), and 4 procs;
+  - the record prints the CPU model, BLAS threads and library versions;
+  - ONE unified run, no retry. A mismatch is reported as found, with the first differing JSON leaf, and the claim then stays "not reproduced".
+- **Claim, if it matches:** "the one engine reproduces the old code's output on this machine". This is a same-machine reproduction of old code. It says nothing about learning, the stored numbers, K > 0 or any gain.
+- **Core:** the one run is made on core v1.1 (PI 23:11Z: Engineer PR #552, the confirm-rng fix), once it is frozen. Its sha goes in an addendum before the run, so that one run counts for the v1.1 re-run too. Until then nothing runs.
+- **Runner:** this lane runs it; the CF re-derives the shas and the comparison from the files on the mount (hashes, counts and verdict lines only; the data stays local).
+- **FILETYPE-11:** two old-path runs here first, with go1.27.5 and the Speech Commands redraw (rows 8662fde1, f11f.draw). Their sha becomes the named reference in a later dated amendment, before its one unified run.

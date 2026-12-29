@@ -1,4 +1,4 @@
-# Addendum to REPLAY_FILETYPE.md rev 2.1 for FILETYPE-10 through the one engine (UNI-FT), rev 0
+# Addendum to REPLAY_FILETYPE.md rev 2.1 for FILETYPE-10 through the one engine (UNI-FT), rev 1, dated 29 Dec 2026 ~23:20Z (rev 0 kept as ADDENDUM_FT10_rev0_36875479.md)
 
 29 Dec 2026, Synthesis lane. This is the dated addendum that rev 2 (CF 1) asks for before any run. **No run has happened.**
 
@@ -30,3 +30,10 @@ with that declaration (see DECLARATION_FT.md, "Which declaration governs").
 3. If allowed by step 2 (DECLARATION_FT.md D6 rule): `python3 -B unified/replay/ft10_replay.py --sample <dir> --out <fresh>/result.json --procs 4 --old <tree>`.
 4. Match per rev 2.1: verdict lines word for word, bar outcomes per build, intervals, counts (equal, or within the old-path spread).
 Versions are recorded before the first command (python3 -V, pip freeze of the venv). Manifests of every output's sha256 are kept with the raw outputs, locally (licence).
+
+## Rev 1 (before the run)
+- Step 2 is DONE: the old path ran twice here and gave 33526b84 both times, not 16733643. Step 4's match is therefore **byte-equality with
+  33526b84** (DECLARATION_FT rev 3, AMENDMENT_FT10_REFERENCE.md), not the stored numbers and not a band. The reference was fixed after the mismatch was seen.
+- Core: the run uses core **v1.1** (PR #552, the confirm-rng fix) once frozen; its combined sha and every core file sha are added here before the run.
+  The core sha 29df5b38 above is replaced by it for the run. Flag full_labels (core v2) is OFF.
+- The labels of DECLARATION_FT rev 3 go on every record.
