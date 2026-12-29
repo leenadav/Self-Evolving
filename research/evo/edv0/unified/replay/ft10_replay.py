@@ -181,12 +181,14 @@ def main():
         for k in arms:                                                     # each arm and build is one run of the unified engine, with its own Checker
             ask = ada.checker(CF.BUDGET)
             eng = UnifiedEngine([LearnerSpec("filetype_loop", plugin.factory(k))], cfg, ask).run([], None)
-            heard[k], asked[k] = eng.learners[0].heard, dict(used=ask.used, by_role=ask.ledger.by_role(), ledger=ask.ledger.digest(), admitted=len(eng.admitted))
+            heard[k], asked[k] = eng.learners[0].heard, dict(used=ask.used, by_role=ask.ledger.by_role(), ledger=ask.ledger.digest(), admitted=len(eng.admitted),
+                                                             labels=[[i, ask.cache[i]] for i in ask.first_role])   # the run log of labels: the core ledger keeps bool(answer) only (D7)
     order = {k: n for n, k in enumerate(arms)}
     log.sort(key=lambda x: (x["cycle"], order[x["arm"], x["build"]]))  # the old order: cycle by cycle, arms in turn
     print("unified engine: config sha %s; per arm: %s; old files %d checked" % (cfg.sha()[:8], asked, len(old)), flush=True)
     with open(a.out + ".unified.json", "x") as f:                       # beside result.json, which keeps the old script's content exactly
-        json.dump({"label": LABEL, "config": cfg.as_dict(), "config_sha": cfg.sha(), "arms": {"%s %d" % k: v for k, v in asked.items()}, "old_files": old}, f, indent=1, sort_keys=True)
+        json.dump({"label": LABEL, "config": cfg.as_dict(), "config_sha": cfg.sha(), "arms": {"%s %d" % k: v for k, v in asked.items()}, "old_files": old,
+                   "old_tree": "PR #545 c8b5a0b5: all %d loaded files equal OLD_FILES.txt (a tree with any other content is refused)" % len(old)}, f, indent=1, sort_keys=True)
     report(a, R, T, own, truth, role, said, heard, log)
 
 
