@@ -12,6 +12,7 @@ Per field, in the adapter config: combine mode, contradiction tolerance, learner
 prereg before its first scored run and reported as SUPPLIED."""
 import hashlib
 import json
+import random
 
 from core import scoring as SC
 
@@ -21,11 +22,15 @@ class NMaxExceeded(Exception):
 
 
 class Config(object):
-    def __init__(self, flags, combine=SC.RULES_FIRST, K=0, N_max=None, tolerance=0.0, min_fire=1, check="mostly_accepted"):
+    def __init__(self, flags, combine=SC.RULES_FIRST, K=0, N_max=None, tolerance=0.0, min_fire=1, check="mostly_accepted", confirm_label=None):
         self.flags, self.combine, self.K, self.N_max, self.tolerance, self.min_fire, self.check = dict(flags), combine, K, N_max, tolerance, min_fire, check
+        self.confirm_label = confirm_label    # v1.1: the adapter-supplied label of the confirmation draw's own rng; required when K > 0
 
     def as_dict(self):
-        return dict(flags=self.flags, combine=self.combine, K=self.K, N_max=self.N_max, tolerance=self.tolerance, min_fire=self.min_fire, check=self.check)
+        d = dict(flags=self.flags, combine=self.combine, K=self.K, N_max=self.N_max, tolerance=self.tolerance, min_fire=self.min_fire, check=self.check)
+        if self.confirm_label is not None:       # absent when unset, so a K = 0 config keeps its v1 sha
+            d["confirm_label"] = self.confirm_label
+        return d
 
     def sha(self):
         return hashlib.sha256(json.dumps(self.as_dict(), sort_keys=True).encode()).hexdigest()
@@ -59,13 +64,23 @@ class UnifiedEngine(object):
         if self.cfg.N_max is not None and len(self.emitted) > self.cfg.N_max:
             self._record("n_max", dict(emitted=len(self.emitted), N_max=self.cfg.N_max))
             raise NMaxExceeded("%d distinct rule texts emitted, N_max is %d" % (len(self.emitted), self.cfg.N_max))
-        self.admitted = self._confirm(seeds, rng) if self.cfg.K > 0 else list(self.closed)
+        self.admitted = self._confirm(seeds) if self.cfg.K > 0 else list(self.closed)
         self._record("closed_list", dict(candidates=len(self.closed), emitted=len(self.emitted), admitted=len(self.admitted),
                                          proposers={c.text[:80]: c.proposers for c in self.closed}, config_sha=self.cfg.sha()))
         return self
 
-    def _confirm(self, seeds, rng):
-        """K fresh changed items (not asked before in any role), asked once with role 'confirm'. Each candidate sees the same K."""
+    def list_hash(self):
+        """sha256 of the closed candidate list: the distinct rule texts in closed order (v1.1: fixed before the confirmation draw)."""
+        return hashlib.sha256("\n".join(c.text for c in self.closed).encode()).hexdigest()
+
+    def _confirm(self, seeds):
+        """K fresh changed items (not asked before in any role), asked once with role 'confirm'. Each candidate sees the same K.
+        v1.1 (RT55): the draw uses its OWN rng, created here, after the candidate list is closed and hashed, seeded from the adapter-supplied label and that
+        hash; no learner's rng stream, and no rule text a learner might have shaped, reaches the draw except through the fixed list hash. Label and hash are ledgered."""
+        if not self.cfg.confirm_label:
+            raise ValueError("K > 0 needs an adapter-supplied confirm_label (core v1.1)")
+        h = self.list_hash(); rng = random.Random("%s|%s" % (self.cfg.confirm_label, h))
+        self._record("confirm_rng", dict(label=self.cfg.confirm_label, list_hash=h, candidates=len(self.closed)))
         xs, tries = [], 0
         while len(xs) < self.cfg.K and tries < 20 * self.cfg.K:
             tries += 1; x = self.make_changed(rng.choice(seeds), seeds, rng)
