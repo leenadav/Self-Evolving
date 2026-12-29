@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """UNIFIED REPLAY of FILETYPE-10 (UNI-FT): code10/run.py (PR #545 c8b5a0b5, 4faec585) with its engine arms run through the unified engine.
 The differences from the old script are listed in unified/filetype/HARNESS_DIFF.txt; only main()'s cycle and the reading changed. The old engine's
-files run from the old tree (--old, default the repository's adapter/filetype), each checked by sha256 against unified/filetype/OLD_FILES.sha256.
+files run from the old tree (--old, default the repository's adapter/filetype), each checked by sha256 against unified/filetype/OLD_FILES.txt.
 "replay mode: confirmation off, so this does not show no-harm for the K>0 config".
 
   python3 ft10_replay.py --sample DIR --out result.json [--old DIR]
@@ -40,9 +40,9 @@ LABEL = "replay mode: confirmation off, so this does not show no-harm for the K>
 
 
 def check_old():
-    """Every module loaded from the old tree must be a file of OLD_FILES.sha256 (PR #545 c8b5a0b5), byte for byte. Stops otherwise."""
+    """Every module loaded from the old tree must be a file of OLD_FILES.txt (PR #545 c8b5a0b5), byte for byte. Stops otherwise."""
     import familiar  # noqa: F401
-    want = dict(ln.split()[::-1] for ln in open(os.path.join(EDV0, "unified", "filetype", "OLD_FILES.sha256")) if ln.strip())
+    want = dict(ln.split()[::-1] for ln in open(os.path.join(EDV0, "unified", "filetype", "OLD_FILES.txt")) if ln.strip())
     got = {}
     for m in list(sys.modules.values()):
         f = os.path.abspath(getattr(m, "__file__", None) or "")

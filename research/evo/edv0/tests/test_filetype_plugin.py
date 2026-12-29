@@ -2,6 +2,7 @@
 Checker, with the right roles and budget; bind() refuses unknown names. python3 -B tests/test_filetype_plugin.py
 The end-to-end check (the whole FILETYPE-10 script, old vs unified, on a made-up sample, result.json byte-equal) is unified/filetype/e2e_synthetic.py."""
 import ast
+import hashlib
 import os
 import random
 import sys
@@ -24,6 +25,7 @@ TOGETHER = '''def together(names, P, votes):
         for row, n in zip(W, v):
             row[at[k]] += WEIGHT * n / 5
     return [[x / (1 + WEIGHT) for x in row] for row in W]'''
+TOGETHER_SHA = "3f53dcdf0d72d0bf3394f545e7c49c95de01b5312e6de321f4de9f6320aa9ae3"   # sha256 of together()'s source segment in engine.py b3d7a25f
 ns = {"WEIGHT": WEIGHT}
 exec(TOGETHER, ns)
 together = ns["together"]
@@ -31,13 +33,15 @@ together = ns["together"]
 
 class CombineTests(unittest.TestCase):
     def test_reference_is_verbatim(self):
+        """The text above hashes to the sha of together()'s source in engine.py b3d7a25f. Where the old tree is here (FT_OLD or the
+        repository's adapter/filetype once #545 merges), it is also compared with the file itself."""
+        self.assertEqual(hashlib.sha256(TOGETHER.encode()).hexdigest(), TOGETHER_SHA)
         p = os.path.join(OLD, "code8", "engine.py")
-        if not os.path.exists(p):
-            self.skipTest("old tree not here (PR #545); set FT_OLD")
-        src = open(p).read()
-        seg = [ast.get_source_segment(src, n) for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == "together"][0]
-        self.assertEqual(seg, TOGETHER)
-        self.assertIn("WEIGHT, LEVEL = 0.5, 0.3", src)
+        if os.path.exists(p):
+            src = open(p).read()
+            seg = [ast.get_source_segment(src, n) for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == "together"][0]
+            self.assertEqual(seg, TOGETHER)
+            self.assertIn("WEIGHT, LEVEL = 0.5, 0.3", src)
 
     def test_together_core_is_bit_equal(self):
         r = random.Random(7)

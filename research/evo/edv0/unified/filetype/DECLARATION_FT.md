@@ -15,7 +15,7 @@ next step.
   - WEIGHTS (0.5, 1.0) and BUDGET 800 (100 per cycle for 8 cycles).
 - **Plug-in** `learners/filetype/plugin.py` 8c59dc04, flag `filetype_loop`, kind fallback, candidates [].
   - The old engine's learning code is NOT copied. code8/engine.py b3d7a25f and code10/familiar.py a1a15cad run from the old tree (PR #545 c8b5a0b5).
-  - Every old file the harness loads is checked against `unified/filetype/OLD_FILES.sha256` 7f195a29 (35 files), and the run stops on any difference.
+  - Every old file the harness loads is checked against `unified/filetype/OLD_FILES.txt` 7f195a29 (35 files), and the run stops on any difference.
   - job() is the old cycle of code10/run.py main() for one arm and build; LOOP_DIFF.txt d442c7ed shows it beside the old text.
 - **Harness** `unified/replay/ft10_replay.py` bac4b98d: code10/run.py with the changes in HARNESS_DIFF.txt 373b1cba. Each arm and build is one
   `UnifiedEngine.run` with its own Checker.
