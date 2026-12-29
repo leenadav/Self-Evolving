@@ -52,14 +52,34 @@ class Scored:
 
 
 def live_judged(forbid, lens):
-    """Judged bytes still alive in this process: every bytes object held by a tracked container, matched by digest."""
-    n = 0
+    """Judged bytes still alive in this process, matched by digest. Looks in every gc-tracked dict, list, tuple and set, in
+    the attributes of every tracked object (also inline instance dicts), in closure cells, and in the locals of every live
+    frame of every thread. Limits: bytes held only inside C extension objects (numpy arrays, sklearn models, compiled
+    structures) or in frames of generators that are not running are not seen."""
+    seen, n = set(), 0
+    def look(v):
+        nonlocal n
+        if type(v) in (bytes, bytearray) and len(v) in lens and id(v) not in seen:
+            seen.add(id(v))
+            if sha(bytes(v)) in forbid: n += 1
     for ob in gc.get_objects():
-        if isinstance(ob, dict): it = list(ob.keys()) + list(ob.values())
-        elif isinstance(ob, (list, tuple, set, frozenset)): it = ob
-        else: continue
-        for v in it:
-            if type(v) in (bytes, bytearray) and len(v) in lens and sha(bytes(v)) in forbid: n += 1
+        t = type(ob)
+        if t is dict: it = list(ob.keys()) + list(ob.values())
+        elif t in (list, tuple, set, frozenset): it = ob
+        elif t.__name__ == 'cell':
+            try: it = (ob.cell_contents,)
+            except ValueError: continue
+        else:
+            d = getattr(ob, '__dict__', None) if not isinstance(ob, type) else None
+            it = list(d.values()) if isinstance(d, dict) else []
+            for k in (sl for c in t.__mro__ for sl in ((c.__dict__.get('__slots__') or ()) if not isinstance(c.__dict__.get('__slots__'), str) else (c.__dict__['__slots__'],))):
+                try: it.append(getattr(ob, k))
+                except Exception: pass
+        for v in it: look(v)
+    for fr in sys._current_frames().values():
+        while fr is not None:
+            for v in list(fr.f_locals.values()): look(v)
+            fr = fr.f_back
     return n
 
 
