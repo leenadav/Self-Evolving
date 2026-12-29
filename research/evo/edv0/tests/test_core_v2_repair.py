@@ -221,6 +221,7 @@ class Repair(unittest.TestCase):
         self.assertTrue(recs["in(1,{1,2})"]["pruned"])                       # its probes with value 3 are accepted
         self.assertNotIn("in(1,{1,2})", [c.text for c in e.closed])
         noprobe = [t for t, x in recs.items() if x["probes"] == 0]
+        self.assertEqual(ps.stats()["unprobed"], len(noprobe)); self.assertEqual(ps.stats()["fence_touched"], 0)
         self.assertTrue(noprobe and all(t in [c.text for c in e.closed] for t in noprobe))  # no fired probe: kept
         self.assertEqual(chk.ledger.by_phase()["probe"]["questions"], ps.stats()["charged"])
         self.assertNotIn("confirm", chk.ledger.by_role())

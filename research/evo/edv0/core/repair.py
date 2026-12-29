@@ -280,9 +280,10 @@ class ProbeStage(object):
                 chk.phase = "probe"
                 ans = chk.many(probes) if probes else []
             self.charged += len(new)
+            fenced = sum(chk.first_role.get(z) == "fenced" for z in probes)  # CF: a fenced probe reads as refused, so it can only fail to prune
             acc = sum(bool(a) for a in ans)
             pruned = bool(probes) and acc > self.rcfg.PROBE_TOL * len(probes)
-            self.records.append(dict(rule=c.text, probes=len(probes), charged=len(new), accepted=acc, pruned=pruned))
+            self.records.append(dict(rule=c.text, probes=len(probes), charged=len(new), accepted=acc, pruned=pruned, fenced=fenced))
             if not pruned:
                 keep.append(c)
         engine._record("probe", self.stats())
@@ -290,7 +291,8 @@ class ProbeStage(object):
 
     def stats(self):
         rs = self.records
-        return dict(rules=len(rs), probes=sum(x["probes"] for x in rs), charged=self.charged,
+        return dict(rules=len(rs), unprobed=sum(x["probes"] == 0 for x in rs), probes=sum(x["probes"] for x in rs), charged=self.charged,
+                    fence_touched=sum(bool(x.get("fenced")) for x in rs),
                     pruned=sum(bool(x.get("pruned")) for x in rs), records=rs,
                     config=dict(PROBE_N=self.rcfg.PROBE_N, PROBE_TRIES=self.rcfg.PROBE_TRIES, PROBE_TOL=self.rcfg.PROBE_TOL))
 
