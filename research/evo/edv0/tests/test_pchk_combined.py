@@ -102,6 +102,11 @@ class T(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 CC.held_by("", "", lambda x: "")          # neither: refused
 
+    def test_confirm_label_differs_per_build_and_family(self):
+        from adapter.pchk.config import confirm_label
+        ls = {confirm_label(t, b) for t in ("a1", "b2") for b in range(3)}
+        self.assertEqual(len(ls), 6); self.assertEqual(confirm_label("a1", 0), "protocol-checker confirm a1 0")
+
     def test_k_formula(self):
         self.assertEqual(CC.k_for(5000), 225); self.assertEqual(CC.k_for(50000), 270)
 

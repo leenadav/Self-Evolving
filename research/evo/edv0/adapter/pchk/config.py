@@ -13,3 +13,8 @@ SEL_DESIGN = ("0a12656f", "14df4932", "27db8e2f", "5804d612", "5a7b3d41", "66096
               "ba7bfb15", "cbe2275d", "d6f84577", "dcc94faf", "f07ca109", "fa10610a")
 TRAFFIC_SHA256 = "a2e4836492fda525a33bb181e9f7a0b304e1cae35ae52d41b8d483821e45351f"   # the registered dev traffic file (full sha256)
 SPLIT_SHA8 = "4fcb1aa5"                                                              # split.json (Baselines, unit to half, message sha to unit)
+
+
+def confirm_label(token, build):
+    """The label of the core's confirmation draw rng (core v1.1, RT55): field, family token and build, so two builds never share a draw. The rule's rng label."""
+    return "protocol-checker confirm %s %d" % (token, build)
