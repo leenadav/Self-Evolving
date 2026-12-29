@@ -18,6 +18,9 @@ zizmor==1.31.1 \
 # numpy, scipy, scikit-learn (and the wheels pip pulls with them): the unified engine's WAF plug-in test (research/evo/edv0/tests/test_waf_plugin.py)
 # runs the old WAF loop (SGD log-loss over HashingVectorizer features) against the plug-in; without them it could not run in CI. Versions are the
 # ones the FILETYPE and WAF runs used (FILETYPE_VERSIONS.md: numpy 2.5.3, scipy 1.18.1, scikit-learn 1.10.0).
+# One hash each, for the one wheel the research CI runner (ubuntu-24.04, CPython 3.13, x86_64) installs: numpy, scipy and scikit-learn
+# cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64; joblib, threadpoolctl, narwhals and cloudpickle py3-none-any. Another
+# Python or platform tag fails --require-hashes, by design.
 numpy==2.5.3 --hash=sha256:a5fa86b80fd24bcd1aff83ad23be44ea323de3f787be8f8b15d4a65621e25321
 scipy==1.18.1 --hash=sha256:fdaf5ea890a6183d0565f51a61799d67081bd5b1cf03c5f4b3fd3732108625c9
 scikit-learn==1.10.0 --hash=sha256:5fd305166f8215a7ce8a0e2dd98627098328fcf6aaaeb0f012c999e2dc2f9102
