@@ -55,10 +55,6 @@ func main() {
 		if !ok {
 			panic("no parser " + string(name))
 		}
-		if safe(p, b) {
-			out.WriteByte('1')
-		} else {
-			out.WriteByte('0')
-		}
+		answer(p, b, out)
 	}
 }
