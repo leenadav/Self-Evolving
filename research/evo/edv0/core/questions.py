@@ -23,15 +23,32 @@ def default_key(x):
 class QuestionLedger(object):
     """Every distinct question and its answer, one row each, with role and phase. In memory always (digest, counts); in the hash-chained
     Store too when one is given (one verification record per batch sent to the checker)."""
-    def __init__(self, store=None, keep_items=False):
+    def __init__(self, store=None, keep_items=False, full_labels=False):
+        """full_labels (core v2, item 4; default off = v1): keep each answer as the checker gave it (a string label in a multi-label field),
+        not bool(answer). The digest then hashes repr(answer) and the store records the list of answers. Off: rows, digest and store are v1's."""
         self.rows, self.store, self.keep_items, self._h, self.notes = [], store, keep_items, hashlib.sha256(), []
+        self.full_labels = full_labels
 
     def add_batch(self, role, phase, keys, answers, items=None):
+        if self.full_labels:
+            for i, (k, a) in enumerate(zip(keys, answers)):
+                self.rows.append((len(self.rows), role, phase, k, a) + ((items[i],) if self.keep_items and items else ()))
+                self._h.update(("%d|%s|%s|%s|%r\n" % (len(self.rows) - 1, role, phase, k, a)).encode())
+            if self.store is not None and keys:
+                self.store.append("verification", "acquired", {"stage": "questions", "role": role, "phase": phase, "n": len(keys), "keys": list(keys), "labels": list(answers)})
+            return
         for i, (k, a) in enumerate(zip(keys, answers)):
             self.rows.append((len(self.rows), role, phase, k, bool(a)) + ((items[i],) if self.keep_items and items else ()))
             self._h.update(("%d|%s|%s|%s|%d\n" % (len(self.rows) - 1, role, phase, k, bool(a))).encode())
         if self.store is not None and keys:
             self.store.append("verification", "acquired", {"stage": "questions", "role": role, "phase": phase, "n": len(keys), "keys": list(keys), "answers": "".join("1" if a else "0" for a in answers)})
+
+    def labels(self):
+        """Per label, how many distinct questions got it (full_labels only; in v1 mode the labels are True/False)."""
+        out = {}
+        for r in self.rows:
+            out[r[4]] = out.get(r[4], 0) + 1
+        return out
 
     def note(self, what):
         self.notes.append((len(self.rows), what))
@@ -47,13 +64,13 @@ class QuestionLedger(object):
     def by_role(self):
         out = {}
         for _, role, _, _, a, *_ in self.rows:
-            c = out.setdefault(role, [0, 0]); c[0] += 1; c[1] += a
+            c = out.setdefault(role, [0, 0]); c[0] += 1; c[1] += bool(a)
         return {k: dict(questions=v[0], accepted=v[1]) for k, v in out.items()}
 
     def by_phase(self):
         out = {}
         for _, _, ph, _, a, *_ in self.rows:
-            c = out.setdefault(ph, [0, 0]); c[0] += 1; c[1] += a
+            c = out.setdefault(ph, [0, 0]); c[0] += 1; c[1] += bool(a)
         return {k: dict(questions=v[0], accepted=v[1]) for k, v in out.items()}
 
 

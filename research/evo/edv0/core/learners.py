@@ -14,9 +14,13 @@ import abc
 
 
 class Candidate(object):
-    """One rule a learner emits. `rule` is the learner's own object with .text and .viol(item, view); `learner` evaluates the view it needs."""
-    def __init__(self, text, rule, learner, kind=""):
-        self.text, self.rule, self.learner, self.kind = text, rule, learner, kind
+    """One rule a learner emits. `rule` is the learner's own object with .text and .viol(item, view); `learner` evaluates the view it needs.
+    polarity (core v2, item 4): 'reject' (v1, the default): when the rule fires, the item is refused. 'accept': when it fires, the item is
+    accepted (a recogniser). Accept-firing candidates are only used by the engine when Config.two_sided is on."""
+    def __init__(self, text, rule, learner, kind="", polarity="reject"):
+        if polarity not in ("reject", "accept"):
+            raise ValueError("polarity must be 'reject' or 'accept'")
+        self.text, self.rule, self.learner, self.kind, self.polarity = text, rule, learner, kind, polarity
         self.proposers = [learner.name]
 
 
