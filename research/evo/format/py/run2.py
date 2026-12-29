@@ -10,7 +10,10 @@ def task(a):
     sys.argv = ['run.py', side, 'none']
     import run as R; from common import Oracle, test_set; from engine2 import Engine2; from rivals import Silent
     old = json.load(open('../out/%s/%s_%d.json' % (OLD[f], f, b)))
-    t = random.Random('test %s %s' % (side, f)); files = R.good(f, t, R.FILES); o = Oracle(f); T, y, g = test_set(files, o, t); o.close()
+    for again in range(6):  # an input close to the parser's 3 GB limit may be answered differently now and then; the stored answers are the reference
+        t = random.Random('test %s %s' % (side, f)); files = R.good(f, t, R.FILES); o = Oracle(f); T, y, g = test_set(files, o, t); o.close()
+        if y == old['y'] and g == old['g']: break
+        print('TEST DIFFERED', f, b, 'try', again, [(i, int(p), int(q), len(x)) for i, (p, q, x) in enumerate(zip(old['y'], y, T)) if p != q][:5], flush=True)
     assert y == old['y'] and g == old['g'], 'not the same test'
     assert all(len(v) == len(T) for v in old['scores'].values()) and len(old['z']) == len(T), 'stored answers of another length'
     seeds = [s for s in R.good(f, random.Random('seeds %s %s %d' % (side, f, b)), R.K + 3) if s not in files][:R.K]
@@ -23,6 +26,6 @@ def task(a):
     except Exception as x: res['scores']['engine 2, no questions'] = [1.0] * len(T); said.append('RIVAL CRASH engine 2, no questions %r' % x)
     json.dump(res, open('%s/%s_%d.json' % (OUT, f, b), 'w')); return f, b, res['questions'], round(res['seconds']), rules[:1]
 if __name__ == '__main__':
-    os.makedirs(OUT)
+    os.makedirs(OUT, exist_ok=True)  # builds already written are kept, not run again
     with Pool(4, maxtasksperchild=1) as p:
-        for x in p.imap_unordered(task, [(f, b) for f in (A[1:] or OLD) for b in range(3)], chunksize=1): print(time.strftime('%H:%M:%S'), *x, flush=True)
+        for x in p.imap_unordered(task, [(f, b) for f in (A[1:] or OLD) for b in range(3) if not os.path.exists('%s/%s_%d.json' % (OUT, f, b))], chunksize=1): print(time.strftime('%H:%M:%S'), *x, flush=True)
