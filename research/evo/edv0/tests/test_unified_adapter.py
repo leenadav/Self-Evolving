@@ -27,7 +27,10 @@ LEARNING_WORDS = ("search", "fit", "score", "threshold", "retry", "learn", "gues
 OPEN_ONLY_IN = "read_item"    # the one place an adapter opens a file: an item, mode 'rb'. The checker binary is started with subprocess.Popen, never opened
 
 
-UNIFIED_FIELDS = ("format",)   # adapters built for the unified engine. adapter/protocol predates it: it joins this list in step 2, with its own allowlist review
+UNIFIED_FIELDS = ("format", "traffic")   # adapters built for the unified engine. adapter/protocol (EDv0 detector-driving) predates it and is not one of them
+# What one field may use beyond the common list (reviewed per field, ADAPTER_ALLOWLIST.md): the traffic field reads JSON-lines rows, so json.loads and nothing else of json
+FIELD_EXTRA_IMPORTS = {"traffic": {"json": {"loads"}}}
+FIELD_EXTRA_FROM = {"traffic": {"adapter.traffic.config": {"SEL_FINAL", "SEL_DESIGN", "TRAFFIC_SHA256"}}}
 
 
 def adapter_files():
@@ -39,8 +42,18 @@ def adapter_files():
     return sorted(out)
 
 
+def field_of(path):
+    return os.path.basename(os.path.dirname(path))
+
+
 def check_file(path):
-    src = open(path).read(); tree = ast.parse(src); problems = []
+    field = field_of(path)
+    allowed = dict(ALLOWED_IMPORTS); allowed.update(FIELD_EXTRA_IMPORTS.get(field, {}))
+    allowed_from = dict(ALLOWED_FROM); allowed_from.update(FIELD_EXTRA_FROM.get(field, {}))
+    refused = REFUSED_NAMES - set(FIELD_EXTRA_IMPORTS.get(field, {}))
+    with open(path) as fh:
+        src = fh.read()
+    tree = ast.parse(src); problems = []
     parents = {}
     for n in ast.walk(tree):
         for c in ast.iter_child_nodes(n):
@@ -62,20 +75,20 @@ def check_file(path):
                 problems.append("open() outside %s or not mode 'rb'" % OPEN_ONLY_IN)
         if isinstance(n, ast.Import):
             for a in n.names:
-                if a.name.split(".")[0] not in ALLOWED_IMPORTS:
+                if a.name.split(".")[0] not in allowed:
                     problems.append("import %s" % a.name)
         elif isinstance(n, ast.ImportFrom):
             mod = n.module or ""
-            if mod not in ALLOWED_FROM:
+            if mod not in allowed_from:
                 problems.append("from %s import ..." % mod)
             else:
                 for a in n.names:
-                    if a.name not in ALLOWED_FROM[mod]:
+                    if a.name not in allowed_from[mod]:
                         problems.append("from %s import %s" % (mod, a.name))
-        elif isinstance(n, ast.Name) and n.id in REFUSED_NAMES:
+        elif isinstance(n, ast.Name) and n.id in refused:
             problems.append("name %s" % n.id)
-        elif isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in ALLOWED_IMPORTS and ALLOWED_IMPORTS[n.value.id] is not None:
-            if n.attr not in ALLOWED_IMPORTS[n.value.id]:
+        elif isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in allowed and allowed[n.value.id] is not None:
+            if n.attr not in allowed[n.value.id]:
                 problems.append("attribute %s.%s" % (n.value.id, n.attr))
     if "sklearn" in src:
         problems.append("sklearn")
@@ -100,6 +113,18 @@ def test_the_check_catches_a_bad_adapter():
             assert check_file(t.name), "not caught: %r" % bad
         finally:
             os.unlink(t.name)
+
+
+def test_field_extras_are_per_field():
+    import tempfile
+    cases = (("traffic", "import json\njson.loads('1')\n", False), ("traffic", "import json\njson.dumps(1)\n", True), ("traffic", "import json\njson.load(open('x'))\n", True),
+             ("traffic", "import pickle\n", True), ("format", "import json\njson.loads('1')\n", True), ("traffic", "from learners.fable.plugin import FableLearner\n", True),
+             ("traffic", "def read_item(p):\n    return open(p, 'rb').read()\n", False))
+    for field, src, must_fail in cases:
+        d = tempfile.mkdtemp(); os.mkdir(os.path.join(d, field)); p = os.path.join(d, field, "x.py")
+        with open(p, "w") as fh:
+            fh.write(src)
+        assert bool(check_file(p)) == must_fail, (field, src, check_file(p))
 
 
 def test_core_modules_have_no_field_knowledge():
