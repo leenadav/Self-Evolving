@@ -53,6 +53,18 @@ class T(unittest.TestCase):
             self.assertGreater(res["f1"]["distinct_texts_with_final"], 0); self.assertEqual(res["f1"]["configurations"], 153)
             self.assertEqual(os.listdir(d), ["fable_bound.json"])    # the rows are not left behind
 
+    def test_kh_script_interface_hex_lines_one_or_zero(self):
+        import stat
+        with tempfile.TemporaryDirectory() as d:
+            sc = os.path.join(d, "fence_query.py")
+            with open(sc, "w") as f:
+                f.write("import sys\nfor l in sys.stdin:\n    h = l.strip()\n    try:\n        b = bytes.fromhex(h)\n    except ValueError:\n        print('0', flush=True); continue\n    print('1' if b[:1] == b'\\x09' else '0', flush=True)\n")
+            fn = CC.held_by("", sc, lambda x: "")
+            self.assertEqual([fn(b"\x09a"), fn(b"\x01a"), fn(b"")], [True, False, False])
+            fn.p.stdin.close(); fn.p.wait()
+            with self.assertRaises(SystemExit):
+                CC.held_by("", "", lambda x: "")          # neither: refused
+
     def test_k_formula(self):
         self.assertEqual(CC.k_for(5000), 225); self.assertEqual(CC.k_for(50000), 270)
 

@@ -113,6 +113,31 @@ def fable_counts(items, tokens, scratch):
     return {back[k]: v for k, v in res.items()}, n
 
 
+class KhScript(object):
+    """The KH's fence_query.py / sel_query.py as a callable on one message's bytes. Interface as the KH gave it (22:26Z): hex per line on stdin, no transport, one line per input
+    line, exactly '1' (held) or '0'; flushed per line; exit 0 at EOF; no error exit codes. A reply other than 1 or 0, or an ended process, refuses the run."""
+    def __init__(self, argv):
+        self.p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True, bufsize=1)
+
+    def __call__(self, data):
+        self.p.stdin.write(data.hex() + "\n"); self.p.stdin.flush()
+        r = self.p.stdout.readline().strip()
+        if r not in ("0", "1"):
+            raise SystemExit("the exclusion script gave no 1/0 answer (%r): refused" % (r,))
+        return r == "1"
+
+
+def held_by(digest_file, script, msg_digest):
+    """One required exclusion as a callable on bytes: a digest file (one sha256(data) per line) or the KH's script (1/0 interface above); exactly one."""
+    if bool(digest_file) == bool(script):
+        raise SystemExit("give exactly one of the digest file and the KH's script for each exclusion (fence and SEL-FINAL-equal): refused")
+    if script:
+        return KhScript([sys.executable, script] if script.endswith(".py") else [script])
+    with open(digest_file) as f:
+        held = {ln.strip() for ln in f if ln.strip()}
+    return lambda data: msg_digest(data) in held
+
+
 def main(argv=None):
     import synth_counts as SCN
     from adapter.pchk import loader as LD, oracle as OR
@@ -123,8 +148,8 @@ def main(argv=None):
     ap.add_argument("--fence", default=""); ap.add_argument("--fence-script", default="")
     ap.add_argument("--final", default=""); ap.add_argument("--final-script", default="")
     a = ap.parse_args(argv)
-    fence_fn = SCN.held_by(a.fence, a.fence_script, LD.msg_digest)       # both refuse the run when missing, before anything is read
-    final_fn = SCN.held_by(a.final, a.final_script, LD.msg_digest)
+    fence_fn = held_by(a.fence, a.fence_script, LD.msg_digest)       # both refuse the run when missing, before anything is read
+    final_fn = held_by(a.final, a.final_script, LD.msg_digest)
     items, counts = LD.load(LD.rows_of(LD.read_item(a.traffic)), LD.split_of(LD.read_item(a.split)))
     items, fenced, dropped = SCN.exclude(items, fence_fn, final_fn)
     fmap = OR.load_map(LD.read_item(os.environ[MAP_ENV]))
