@@ -97,30 +97,43 @@ class UnifiedEngine(object):
             self.closed = self.probe_stage.run(self, seeds)
             if self.repair_stage is not None:
                 self.repair_stage.charged += self.probe_stage.charged  # probes are charged inside REPAIR_Q
-        if self.cfg.N_max is not None and len(self.emitted) > self.cfg.N_max and self.cfg.over_cap == "cap":
+        self._enforce_n_max()
+        if self.cfg.repair:  # item 3
+            before = len(self.emitted)
+            have = {c.text for c in self.closed}
+            for c in self.repair_stage.run(self, seeds):
+                if c.text not in have:
+                    c.proposers = ["repair"]; self.closed.append(c); have.add(c.text)
+            self.emitted |= set(self.repair_stage.emitted_order())
+            self._record("repair_emitted", dict(before=before, after=len(self.emitted), N_max=self.cfg.N_max))
+            self._enforce_n_max(after_repair=True)  # RT55 C2: repair's texts are checked against N_max too, before confirmation
+        self.admitted = self._confirm(seeds, rng) if self.cfg.K > 0 else list(self.closed)
+        self._record("closed_list", dict(candidates=len(self.closed), emitted=len(self.emitted), admitted=len(self.admitted),
+                                         proposers={c.text[:80]: c.proposers for c in self.closed}, config_sha=self.cfg.sha()))
+        return self
+
+    def _enforce_n_max(self, after_repair=False):
+        """N_max over every distinct rule text emitted so far. 'raise' (v1): NMaxExceeded. 'cap': keep the first N_max texts of the emission
+        ledger (learner order, then each learner's emission order; the repair stage's texts come last) and drop the other candidates."""
+        if self.cfg.N_max is None or len(self.emitted) <= self.cfg.N_max:
+            return
+        if self.cfg.over_cap == "cap":
             ledger = {}
-            for ln in self.learners:
+            sources = list(self.learners) + ([self.repair_stage] if after_repair else [])
+            for ln in sources:
                 order = ln.emitted_order() if hasattr(ln, "emitted_order") else sorted(ln.emitted())
                 for t in order:
                     ledger.setdefault(t, None)
             keep = set(list(ledger)[:self.cfg.N_max])
             self.capped, self.overflow = True, len(self.emitted) - self.cfg.N_max
             self.closed = [c for c in self.closed if c.text in keep]
-            self._record("n_max", dict(emitted=len(self.emitted), N_max=self.cfg.N_max, capped=True, overflow=self.overflow,
-                                       candidates_kept=len(self.closed)))
-        elif self.cfg.N_max is not None and len(self.emitted) > self.cfg.N_max:
-            self._record("n_max", dict(emitted=len(self.emitted), N_max=self.cfg.N_max))
-            raise NMaxExceeded("%d distinct rule texts emitted, N_max is %d" % (len(self.emitted), self.cfg.N_max))
-        if self.cfg.repair:  # item 3
-            have = {c.text for c in self.closed}
-            for c in self.repair_stage.run(self, seeds):
-                if c.text not in have:
-                    c.proposers = ["repair"]; self.closed.append(c); have.add(c.text)
-            self.emitted |= set(self.repair_stage.emitted_order())
-        self.admitted = self._confirm(seeds, rng) if self.cfg.K > 0 else list(self.closed)
-        self._record("closed_list", dict(candidates=len(self.closed), emitted=len(self.emitted), admitted=len(self.admitted),
-                                         proposers={c.text[:80]: c.proposers for c in self.closed}, config_sha=self.cfg.sha()))
-        return self
+            rec = dict(emitted=len(self.emitted), N_max=self.cfg.N_max, capped=True, overflow=self.overflow, candidates_kept=len(self.closed))
+            if after_repair:
+                rec["after_repair"] = True
+            self._record("n_max", rec)
+            return
+        self._record("n_max", dict(emitted=len(self.emitted), N_max=self.cfg.N_max))
+        raise NMaxExceeded("%d distinct rule texts emitted, N_max is %d" % (len(self.emitted), self.cfg.N_max))
 
     def _confirm(self, seeds, rng):
         """K fresh changed items (not asked before in any role), asked once with role 'confirm'. Each candidate sees the same K. Non-adaptive

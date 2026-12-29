@@ -228,6 +228,28 @@ class Repair(unittest.TestCase):
         with self.assertRaises(ValueError):
             UnifiedEngine([], Config({}, probe=True), chk)
 
+    def test_n_max_rechecked_after_repair(self):
+        from core.engine import NMaxExceeded
+        r = random.Random(9); miss = item(r, 1, 0)
+        e, chk, st, _ = engine([miss], kinds_on=False, two_sided=True)
+        n = len(e.emitted)
+        self.assertGreater(n, 0)
+        rs, kc = random.Random(5), K.KindConfig(**KC)
+        seeds = [item(rs, 1 + i % 2) for i in range(12)]
+
+        def build(over_cap):
+            chk2 = Checker(Raw(), budget=5000)
+            st2 = R.RepairStage(R.RepairConfig.load_global(), kc, n - 1, {"repair": n - 1})
+            specs = [LearnerSpec("asker", lambda c, s, rr, say: Asker(c, [miss]))]
+            return UnifiedEngine(specs, Config({"asker": True}, repair=True, two_sided=True, N_max=n // (1 + 1), over_cap=over_cap),
+                                 chk2, repair_stage=st2)
+        with self.assertRaises(NMaxExceeded):                          # RT55 C2: repair cannot push past N_max unnoticed
+            build("raise").run(seeds, random.Random(3))
+        e2 = build("cap").run(seeds, random.Random(3))
+        self.assertTrue(e2.capped)
+        kept = set(e2.repair_stage.emitted_order()[:n // (1 + 1)])
+        self.assertTrue(all(c.text in kept for c in e2.closed))
+
     def test_flag_off_default_and_needs_stage(self):
         self.assertEqual(Config({"a": True}, repair=False).as_dict(), Config({"a": True}).as_dict())
         with self.assertRaises(ValueError):
