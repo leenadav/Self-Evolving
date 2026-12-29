@@ -1,7 +1,5 @@
-"""UNI-WAF: the WAF loop plug-in behaves exactly as the old script's job(), on synthetic data.
-  /path/to/venv-with-numpy-and-scikit-learn/bin/python -B unified/waf/check_waf_plugin.py
-Run by hand, not in CI: CI installs no numpy or scikit-learn (research/ci/requirements-ci.txt) and a skip fails a CI suite, so this file is
-not named test_*.py (moved from tests/test_waf_plugin.py, unchanged otherwise).
+"""UNI-WAF: the WAF loop plug-in behaves exactly as the old script's job(), on synthetic data. python3 -B tests/test_waf_plugin.py
+Back in CI since numpy, scipy and scikit-learn are in research/ci/requirements-ci.txt (it was unified/waf/check_waf_plugin.py, run by hand, meanwhile).
 The old functions are taken from newhost/waf10/run.py by their source text and run with the old confirm() (a HIT table); the plug-in runs the
 same job inside the unified engine, asking a core Checker whose raw transport answers from the same table. Results and model bytes must be
 identical for every arm, and the plug-in's question count must equal the old 'asked' (every distinct value asked once, charged once).
@@ -18,7 +16,7 @@ import numpy as np
 from sklearn.feature_extraction.text import HashingVectorizer
 from sklearn.linear_model import SGDClassifier
 
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); sys.path.insert(0, ROOT)
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path.insert(0, ROOT)
 from core.engine import UnifiedEngine, LearnerSpec, Config
 from core.questions import Checker
 from adapter.waf.config import CONFIG, LOOP
