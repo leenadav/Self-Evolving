@@ -102,13 +102,13 @@ def matched(score, said, right, truth):
 
 def outcome(b, tail):
     if b["floor"]:
-        return "UNDECIDABLE (dev, not counted): " + b["floor"]
+        return "UNDECIDABLE (dev, not counted): %s. %s" % (b["floor"], tail)
     a = ["before new kinds came, %d of %d texts of unmet kinds named wrongly, against %d without the check" % v for v in b["unmet"] if v[0] > HALF * v[2]]
     a += ["only %d of %d right names of known kinds kept" % v for v in b["kept"] if v[0] < KEEP * v[1]]
     a += ["%d of %d new kinds found well" % v for v in b["new"] if v[0] < MIN_NEW * v[1]]
     a += ["right on %d of %d names of met kinds" % v for v in b["right"] if v[0] < MIN_RIGHT * v[1]]
     a += ["never-met kinds are not named less than without the check at the end"] if b["never"][0] <= 0 else []
-    end = "" if a else (", BETTER THAN ORDINARY WAYS TO REFUSE" if b["rival"][0] > 0 else ", NO BETTER THAN ORDINARY WAYS TO REFUSE") + (
+    end = "" if a else (", BETTER THAN ORDINARY WAYS TO REFUSE" if b["rival"][0] > 0 else ", NO BETTER THAN ORDINARY WAYS TO REFUSE (not shown better than the best of three whose thresholds were tuned on the test)") + (
         ", AND FINDS NEW KINDS SOONER THAN BEFORE" if b["sooner"][0] > 0 else ", BUT DOES NOT FIND NEW KINDS SOONER THAN BEFORE")
     return "%s%s (dev, not counted). %s%s" % ("DOES NOT KNOW WELL ENOUGH WHAT IT DOES NOT KNOW" if a else "KNOWS WHAT IT DOES NOT KNOW, ASKS AND ADDS IT", end, "Misses: " + "; ".join(a) + ". " if a else "", tail)
 
@@ -233,11 +233,11 @@ def report(a, R, T, own, truth, role, said, heard, log):
     b["kept at the end"] = [(sum(t("engine", x, CYCLES)[r][0] for r in ("known", "new")), sum(t("no check", x, CYCLES)[r][0] for r in ("known", "new")), sum(t("before", x, CYCLES)[r][0] for r in ("known", "new"))) for x in B]
     per = lambda w, c, r, j=1: ", ".join(str(t(w, x, c)[r][j]) for x in B)  # noqa: E731
     size = collections.Counter(role)
-    tail = ("Three builds of one sample. After cycle %d, before any new kind came: texts of unmet kinds with a wrong name %s of %d; without the check %s; FILETYPE-8's engine %s; the best ordinary way (%s) at as many right names %d on average. Right names of known kinds kept %s. "
+    tail = ("Three builds of one sample. After cycle %d, before any new kind came: texts of unmet kinds with a wrong name %s of %d; without the check %s; FILETYPE-8's engine %s; the best ordinary way (%s) at as many right names %d on average. Right names of known kinds kept %s (%s%%; the 95%% that this bar once asked %s). "
             "After cycle %d: never-met kinds with a wrong name %s of %d; without the check %s; FILETYPE-8's engine %s; best ordinary way (%s) %d. Right names of known and new kinds (engine, without the check, FILETYPE-8's): %s. New kinds found well: %s of %d. "
             "In the first cycle with new kinds, right names of new kinds %s, FILETYPE-8's engine %s, of %d. Intervals in points: fewer wrong names than the best ordinary way %s; than without the check at the end %s; new kinds sooner %s. Thresholds of the ordinary ways and the best of them are chosen on the test in their favour." % (
                 MET, ", ".join(str(v[0]) for v in b["unmet"]), b["unmet"][0][1], ", ".join(str(v[2]) for v in b["unmet"]), ", ".join(str(sum(wrong(said["before", x][MET], unmet))) for x in B), best[MET], ways_[best[MET]][MET] / BUILDS,
-                ", ".join("%d of %d" % v for v in b["kept"]), CYCLES, per("engine", CYCLES, "never"), size["never"], per("no check", CYCLES, "never"), per("before", CYCLES, "never"), best[CYCLES], ways_[best[CYCLES]][CYCLES] / BUILDS,
+                ", ".join("%d of %d" % v for v in b["kept"]), ", ".join("%.1f" % (100 * v[0] / max(1, v[1])) for v in b["kept"]), "holds" if all(v[0] >= .95 * v[1] for v in b["kept"]) else "fails", CYCLES, per("engine", CYCLES, "never"), size["never"], per("no check", CYCLES, "never"), per("before", CYCLES, "never"), best[CYCLES], ways_[best[CYCLES]][CYCLES] / BUILDS,
                 "; ".join("%d, %d, %d" % v for v in b["kept at the end"]), ", ".join(str(v[0]) for v in b["new"]), len(judged), per("engine", MET + 1, "new", 0), per("before", MET + 1, "new", 0), size["new"],
                 {("after cycle %d" % c): [round(100 * x, 2) for x in v] for c, v in rival.items()}, [round(100 * x, 2) for x in b["never"]], [round(100 * x, 2) for x in b["sooner"]]))
     res.update({"bars": b, "ordinary ways, wrong names on unmet kinds, three builds together": ways_, "found well": {x: last[x]["good"] for x in B},

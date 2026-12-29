@@ -42,14 +42,17 @@ class T(unittest.TestCase):
             put = lambda n, s: open(os.path.join(d, n), "w").write(s)  # noqa: E731
             put("labels.csv", "Label;English;ISO 369-3\n" + "".join("%s;%s;%s\n" % (n, n, n) for n in names + ["eng"]))
             for s in ("train", "test"):
-                put("x_%s.txt" % s, "".join("%s text %s%d\n" % (n, s, i) for n in names + ["eng"] for i in range(8)))
-                put("y_%s.txt" % s, "".join("%s\n" % n for n in names + ["eng"] for i in range(8)))
+                put("x_%s.txt" % s, "".join("%s text %s%d\n" % (n, s, i) for n in names + ["eng"] for i in range(20)))
+                put("y_%s.txt" % s, "".join("%s\n" % n for n in names + ["eng"] for i in range(20)))
             put("known.md", "| English | eng | Eng |\n")
             with unittest.mock.patch("sys.argv", ["draw", "--wili", d, "--known", d + "/known.md", "--set", "final", "--out", d + "/o"]), contextlib.redirect_stdout(io.StringIO()):
                 D.main()
                 self.assertRaises(SystemExit, D.main)
             rows = json.load(open(d + "/o/rows.json"))
             self.assertEqual({r["y"] for r in rows if r["role"] == "never"}, {"eng"})
+            tried = set(sorted({"eng text %s%d" % (s, i) for s in ("train", "test") for i in range(20)}, key=lambda t: D.h("filetype9outside:" + t))[:30])
+            drawn = {open(d + "/o/files/" + r["id"] + ".bin").read() for r in rows if r["role"] == "never"}
+            self.assertEqual((len(drawn), drawn & tried), (10, set()))
             self.assertFalse([r for r in rows if r["role"] == "new" and r["when"] in (1, 2, 3, 4) or r["role"] == "never" and r["when"] != "test"])
             self.assertFalse([r for r in rows if r["y"] in r["group"]])
             self.assertEqual(len({(r["group"], r["when"]) for r in rows}), len({r["group"] for r in rows}))
@@ -70,7 +73,7 @@ class T(unittest.TestCase):
         self.assertIn("BUT DOES NOT FIND", o(sooner=[-.1, .1]))
         for k, v in (("unmet", [(6, 100, 10)]), ("kept", [(89, 100)]), ("new", [(8, 18)]), ("right", [(89, 100)]), ("never", [0, .2])):
             self.assertTrue(o(**{k: v}).startswith("DOES NOT KNOW WELL ENOUGH"), k)
-        self.assertIn("UNDECIDABLE", o(floor="few"))
+        self.assertEqual(R.outcome({**GOOD, "floor": "few"}, "cost"), "UNDECIDABLE (dev, not counted): few. cost")
 
     def test_remember(self):
         def judge(kind, names, texts, *_):                                 # text 5 is familiar only once 4 is in

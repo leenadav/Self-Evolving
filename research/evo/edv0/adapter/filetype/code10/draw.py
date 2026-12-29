@@ -21,7 +21,7 @@ import sources  # noqa: E402
 
 nine = sources.load("ft9_draw", os.path.join(os.path.dirname(HERE), "code9", "draw.py"))
 h = nine.h
-CYCLES, NEW_FROM, TEST, NEVER = 8, 5, 400, 30              # NEVER: texts per never-met language
+CYCLES, NEW_FROM, TEST, NEVER = 8, 5, 400, 30              # NEVER: texts per never-met language; as many of each were FILETYPE-9's, see fresh
 
 
 def when(group, role):
@@ -31,6 +31,11 @@ def when(group, role):
         return "test"
     first = 1 if role == "known" else NEW_FROM
     return first + (v - TEST) * (CYCLES + 1 - first) // (1000 - TEST)
+
+
+def fresh(texts):
+    """Without the texts that FILETYPE-9's outside.py tried on its engine: their results are known."""
+    return set(texts) - set(sorted(texts, key=lambda t: h("filetype9outside:" + t))[:NEVER])
 
 
 def languages(T, listed, which):
@@ -64,6 +69,10 @@ def main():
             for x, y in zip(X, Y):
                 if y.strip() in want:
                     texts[y.strip()].add(x.strip())
+    if a.set == "final":
+        before = sum(len(texts[y]) for y in never)
+        texts.update({y: fresh(texts[y]) for y in never})
+        print("texts of never-met languages left out because FILETYPE-9 tried them:", before - sum(len(texts[y]) for y in never), "of", before)
     os.makedirs(os.path.join(a.out, "files"))
     drawn, note = [], []
     for y, (n, role) in want.items():

@@ -1,6 +1,6 @@
 """Has the engine seen this before? A text is familiar as a kind if it looks as much like the kind's own texts as they look like each other.
 
-Two signs, each as a rank among the kind's own texts: how many of its four-character sequences the kind's texts hold, and how near the nearest of them is. Each of the kind's own
+Two signs, each as a rank among the kind's own texts: how many of its four-byte sequences the kind's texts hold, and how near the nearest of them is. Each of the kind's own
 texts is compared only with those of *other* owners. A new text whose mean rank is among the lowest TOO_STRANGE of the kind's own is not familiar: it gets no name ("I do not know
 this"), and the engine asks about such texts first. No unknown text, and no label of one, is needed for that.
 """
@@ -10,7 +10,7 @@ TOO_STRANGE, OWNERS, LENGTH, ROUNDS = 0.05, 3, 4, 3                   # share of
 
 
 def sequences(X):
-    """Per text (bytes) the numbers of its different four-character sequences; how many there are in all."""
+    """Per text (bytes) the numbers of its different four-byte sequences; how many there are in all."""
     import numpy as np
     at = {}
     return [np.array(sorted({at.setdefault(x[i:i + LENGTH], len(at)) for i in range(len(x) - LENGTH + 1)}), dtype=np.int32) for x in X], len(at)
