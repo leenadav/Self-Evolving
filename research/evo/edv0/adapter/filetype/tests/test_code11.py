@@ -18,7 +18,7 @@ def load(name, path):
     return m
 
 
-D, B = load("code11_draw", "draw.py"), load("code11_beside", "beside.py")
+D, B, V = load("code11_draw", "draw.py"), load("code11_beside", "beside.py"), load("code11_verdict", "verdict.py")
 NAMES = {w: {"p%03d_nohash_%d.wav" % (i, k): "%s%d%d" % (w, i, k if i else 0) for i in range(300) for k in range(2)} for w in ("a", "b", "c")}
 
 
@@ -83,6 +83,25 @@ class T(unittest.TestCase):
             for half in (1, 2, 3, 4):
                 self.assertEqual(D.first(half, "g%d" % i), eight.cycle(half, "g%d" % i) == 1)
         self.assertFalse(D.first("test", "g1") or D.first("never", "g1"))
+
+    def test_verdict(self):
+        c = "corrected (wrong early, right now, no name now, right names spoilt, share wrong early, now)"
+
+        def result(right=700, named=900, found=2, gone=(50, 10), other=(60, 10), low=.01, end="AS GOOD AS ORDINARY METHODS"):
+            x = {"8": {"right": right, "named": named, "good": ["w"] * found}, "2": {"right": 500, "named": 800, "good": []}}
+            return {"engine": {b: x for b in "123"}, "test files": 1000, "growth ci90": {"from cycle 2 to 4": [low, .1]}, "net ci90": [low, .1], "outcome": "FAILS, %s (dev). Misses: x. From no kind at all" % end,
+                    c: {"engine": [[100, gone[0], 5, gone[1], 0, 0]] * 3, "ordinary": [[100, other[0], 5, other[1], 0, 0]] * 3}}
+        never = {"never": {"recordings": 100, "build 1": {"named": 60}, "build 2": {"named": 70}, "build 3": {"named": 65}}}
+        v = V.verdict(result(), never)
+        self.assertTrue(v.startswith("FILETYPE-8's verdict: FAILS, AS GOOD AS ORDINARY METHODS (dev). Misses: x. This rule's own bars were written after two rehearsals"))
+        self.assertIn("LEARNS FROM SOUND AND GETS BETTER WITH ANSWERS, AS ANY LEARNER DOES, BUT NOT RELIABLY: 22% OF ITS NAMES ARE WRONG", v)
+        self.assertIn("names 60% to 70% of the recordings of words it never met", v)
+        self.assertNotIn("Misses: only", v)
+        self.assertIn("MORE THAN AN ORDINARY LEARNER", V.verdict(result(gone=(70, 10)), {}))
+        self.assertIn(", RELIABLY (dev", V.verdict(result(right=855, named=900, found=10), {}))
+        self.assertIn("NOT RELIABLY", V.verdict(result(right=855, named=900, found=9), {}))
+        for k in ({"right": 599, "named": 700}, {"gone": (4, 10)}, {"low": 0}, {"end": "WORSE THAN ORDINARY METHODS"}, {"right": 610, "named": 1000}):
+            self.assertIn("DOES NOT LEARN WELL ENOUGH FROM SOUND, ", V.verdict(result(**k), {}), k)
 
     def test_matched(self):
         self.assertEqual(B.matched([1, 1, 0, 1, 0, 0], .75), (3, 4))

@@ -4,7 +4,7 @@
   python3 beside.py --audio TAR --sample DIR --result RESULT.json --out OUT.json [--work WORK]
 
 direct: an ordinary learner that skips our translation. It gets the sound's own numbers (20 equal parts of the spoken piece, 39 numbers each) and as many answers as the engine heard, about recordings drawn at random.
-  It may keep silent below the threshold, chosen on the test, at which its names are as often right as the engine's. Its one setting (C) is the best of three on the test, in its favour.
+  It may keep silent below the threshold, chosen on the test, at which its names are as often right as the engine's. Its one setting (C) is the best of six on the test, in its favour. A crude baseline: no time-warp, no network.
 never (with --work): what the built programs say about recordings of words that the engine never met. Every name is wrong.
 """
 import argparse
@@ -56,7 +56,7 @@ def direct(a, share):
     for b in range(1, BUILDS + 1):
         I = random.Random("direct%d" % b).sample(np.flatnonzero(~test).tolist(), ANSWERS)
         best = None
-        for C in (.0001, .001, .01):
+        for C in (.0001, .001, .01, .1, 1, 10):
             m = LogisticRegression(C=C, max_iter=500).fit(X[I], y[I])
             p = m.predict_proba(X[test])
             ok = m.classes_[p.argmax(1)] == y[test]
