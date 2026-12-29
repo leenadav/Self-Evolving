@@ -1,4 +1,4 @@
-# UNI-FT declaration, rev 0: the FILETYPE adapter for the one engine
+# UNI-FT declaration, rev 0.1 (packaged end-to-end run added): the FILETYPE adapter for the one engine
 
 29 Dec 2026, Synthesis lane. The coordinator relayed Lee's unify order (18:22Z, 18:28Z) and asked for this adapter on UNI-WAF's terms: a narrow
 adapter, the core unchanged, and this declaration to the CF before any replay run. **No run on real data has happened, and none is asked for here.**
@@ -27,7 +27,8 @@ next step.
   - The old code10/run.py and ft10_replay.py both ran on it (4 procs, about 10 and 20 minutes): **result.json byte-equal** (sha256 332f3dfd…).
   - Per engine arm, the one-engine run asked 782, 790 and 792 questions. Cycle 1 used role propose (82, 90, 92; the first questions are fewer than 100 when a group has fewer than 5 owners), and cycles 2 to 8 used role repair (700). Nothing was admitted (K = 0).
   - The sample is easy, so the bars come out trivially. This shows the plumbing is equal, not that the engine is good.
-  - e2e_synthetic.py packages the same check (exit 0 only if byte-equal). I ran it once by hand; the packaged script's own run is pending.
+  - e2e_synthetic.py packages the same check (exit 0 only if byte-equal). Its own run on a fresh directory: "RESULT: byte-equal", exit 0, the same
+    sha 332f3dfd…, and the same questions per arm (782/790/792; the "before" arms asked the same numbers).
 - **tests/test_filetype_plugin.py** 66e64587, 5 of 5:
   - together_core (core scoring.combine, AVERAGING, weights 0.5/1) equals the old engine.together **bit for bit**, on 300 random cases with float.hex compared;
   - the reference text equals engine.py's together;
