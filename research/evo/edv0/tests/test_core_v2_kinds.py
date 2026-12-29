@@ -108,6 +108,15 @@ class Kinds(unittest.TestCase):
         self.assertEqual(rich.stats["evaluated"], plain.stats["evaluated"])
         self.assertEqual(K.changed_items(cfg(), seeds, grow), K.changed_items(cfg(), seeds, grow))   # fixed rng label
 
+    def test_shares_refused_past_n_max_and_share_caps(self):
+        with self.assertRaises(ValueError):
+            K.factory(cfg(), N_max=100, shares={"kinds": 80, "synthesis": 40})
+        with self.assertRaises(ValueError):
+            K.factory(cfg(), N_max=None, shares={"kinds": 80})
+        r = random.Random(7); seeds = len_in_first_byte(r, 4)
+        ln = K.factory(cfg(), N_max=100, shares={"kinds": 60, "synthesis": 40})(None, seeds, r, lambda *a: None).fit()
+        self.assertEqual(ln.stats["evaluated"], 60); self.assertTrue(ln.stats["capped"]); self.assertEqual(len(ln.emitted()), 60)
+
     def test_cap_labels_capped(self):
         r = random.Random(7); seeds = len_in_first_byte(r, 4)
         ln = K.KindLearner(None, seeds, r, lambda *a: None, cfg(EVAL_CAP=100)).fit()
@@ -129,7 +138,7 @@ class Kinds(unittest.TestCase):
             def answer(self, xs): return [len(x) > 0 and x[0] == len(x) for x in xs]
             def close(self): pass
         r = random.Random(3); seeds = len_in_first_byte(r, 10)
-        spec = LearnerSpec("kinds", K.factory(cfg()))
+        spec = LearnerSpec("kinds", K.factory(cfg(), N_max=10 ** 6, shares={"kinds": 10 ** 6}))
         off = UnifiedEngine([spec], Config({}), Checker(Raw(), budget=50)).run(seeds, random.Random(3))
         self.assertEqual((off.learners, off.closed), ([], []))
         chk = Checker(Raw(), budget=50)

@@ -296,8 +296,9 @@ class KindLearner(Learner):
     name = "kinds"
     kind = "rules"
 
-    def __init__(self, checker, seeds, rng, say, cfg, make_changed=None):
+    def __init__(self, checker, seeds, rng, say, cfg, make_changed=None, share=None):
         self.checker, self.seeds, self.say, self.cfg, self.make_changed = checker, list(seeds), say, cfg, make_changed
+        self.cap = cfg.EVAL_CAP if share is None else min(cfg.EVAL_CAP, share)  # this learner's stated share of N_max
         self.stats = {}
 
     def reset(self):
@@ -309,7 +310,7 @@ class KindLearner(Learner):
         for size in range(1, self.cfg.SIZE_MAX + 1):
             n = 0
             for s in statements(self.cfg, size, self.seeds, memo=memo):
-                if self.evaluated >= self.cfg.EVAL_CAP:
+                if self.evaluated >= self.cap:
                     self.capped = True
                     break
                 self.evaluated += 1; n += 1
@@ -349,7 +350,20 @@ class KindLearner(Learner):
         return set(self.texts)
 
 
-def factory(cfg, make_changed=None):
-    """A LearnerSpec factory for UnifiedEngine: LearnerSpec('kinds', factory(cfg, adapter.make_changed)), turned on by
-    Config.flags['kinds'] (default off). make_changed is the field adapter's own change maker, used only to build the dedupe probe."""
-    return lambda checker, seeds, rng, say: KindLearner(checker, seeds, rng, say, cfg, make_changed)
+def check_shares(N_max, shares):
+    """The field RULE states each learner's share of N_max (learner name -> number of rule texts). Refuse when the shares sum past N_max,
+    or when N_max is not stated."""
+    if N_max is None or "kinds" not in shares:
+        raise ValueError("the kinds learner needs a stated N_max and its own share of it")
+    if sum(shares.values()) > N_max:
+        raise ValueError("stated shares %s sum to %d, past N_max %d" % (shares, sum(shares.values()), N_max))
+
+
+def factory(cfg, make_changed=None, N_max=None, shares=None):
+    """A LearnerSpec factory for UnifiedEngine: LearnerSpec('kinds', factory(cfg, adapter.make_changed, N_max, shares)), turned on by
+    Config.flags['kinds'] (default off). make_changed is the field adapter's own change maker, used only to build the dedupe probe.
+    N_max and shares come from the field RULE; the plug-in refuses to run if the shares sum past N_max, and evaluates at most
+    min(EVAL_CAP, its share) programs (over that: capped, in ledger order)."""
+    check_shares(N_max, shares or {})
+    share = shares["kinds"]
+    return lambda checker, seeds, rng, say: KindLearner(checker, seeds, rng, say, cfg, make_changed, share)
