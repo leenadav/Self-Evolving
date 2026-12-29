@@ -20,11 +20,13 @@ from engine import Rule
 from engine2 import Engine2, FOLDS
 from trace_oracle import Traced
 import i1_trace as T
+import i1_structure as ST
 
 TRACE_SEEDS = 3
 TRACE_PER_SEED = 500
 RESERVE = 1200          # questions kept for testing the I1 rules
 PRUNE = 1000
+STRUCT_SHARE = 2000     # questions at most for the structure layer (Synthesis lane, i1_structure.py)
 
 
 class Guard:
@@ -86,43 +88,62 @@ def at(b, anchor, off):
     return -1 if q < 0 else q + off
 
 
+def flip(b, p, j):
+    """b with the byte at p + j changed, or None."""
+    if p < 0 or p + j >= len(b): return None
+    x = bytearray(b); x[p + j] ^= 0x41; return bytes(x)
+
+
 def aname(anchor): return anchor if isinstance(anchor, str) else '%s %s +' % (anchor[0], anchor[1].hex())
 
 
 class EngineI1:
-    def __init__(self, oracle, seeds, r, say=lambda *a: None, structure=False):
+    def __init__(self, oracle, seeds, r, say=lambda *a: None, structure=True):
         self.o, self.say, self.r = oracle, say, r
         seeds = self.seeds = list(dict.fromkeys(seeds))
-        tr = Traced(oracle); self.spans = {}
+        tr = Traced(oracle); self.spans = {}; self.all_spans = {}
         try:
             for i, b in enumerate(seeds[:TRACE_SEEDS]):
                 if oracle.left() < TRACE_PER_SEED + RESERVE + 4000: break
                 ok, recs, _ = tr(b)
                 sp = T.shortlist(T.candidates(b, recs))
                 T.confirm(tr, b, recs, sp, TRACE_PER_SEED - 1)
-                self.spans[i] = [s for s in sp if s.confirmed]
+                self.spans[i] = [s for s in sp if s.confirmed]; self.all_spans[i] = sp
         finally:
             tr.close()
         say('I1 trace: %d traced questions; confirmed spans per seed %s' % (tr.used, [len(v) for v in self.spans.values()]))
+        self.grammar = None
+        if structure and self.spans and oracle.left() > STRUCT_SHARE + RESERVE + 4000:
+            sb = {'s%d' % i: (seeds[i], T.spans_json('s%d' % i, self.all_spans[i])) for i in self.spans}
+            u0 = oracle.used
+            try:
+                self.grammar = ST.fit(sb, lambda x: oracle.many([x])[0], STRUCT_SHARE)
+            except Exception as x:  # the layer's failure leaves I1 without it, and is reported
+                say('I1 structure layer failed: %r' % x); self.grammar = None
+            say('I1 structure: %d questions, %d confirmed rules' % (oracle.used - u0, sum(1 for k in (self.grammar or {}).get('rules', []) if k.get('confirmed'))))
         self.g = Guard(oracle, RESERVE)
         self.e = Engine2(self.g, seeds, r, say)
         if self.g.unasked: say('I1 guard: engine 2 wanted %d questions beyond its share; answered refused' % self.g.unasked)
         self.mine = self.make_rules() if len(self.spans) >= 2 else []
-        self.prune()
+        self.probe(); self.prune()
         self.rules = list(self.e.rules) + self.mine
 
     def make_rules(self):
         out = []; A = anchored(self.spans, self.seeds)
         consts = [(k, s) for k, s in A if k[4] is not None]
         for (anchor, off, w, fi, v), s in consts:
-            out.append(Rule('I1 const: bytes at %s %d (%d bytes) are %s' % (aname(anchor), off, w, v.hex()),
-                            lambda b, V, anchor=anchor, off=off, v=v: (lambda p: p < 0 or b[p:p + len(v)] != v)(at(b, anchor, off)), 'i1-const'))
+            k = Rule('I1 const: bytes at %s %d (%d bytes) are %s' % (aname(anchor), off, w, v.hex()),
+                     lambda b, V, anchor=anchor, off=off, v=v: (lambda p: p < 0 or b[p:p + len(v)] != v)(at(b, anchor, off)), 'i1-const')
+            k.breaks = lambda b, anchor=anchor, off=off, v=v: [flip(b, at(b, anchor, off), j) for j in (0, len(v) - 1)]
+            k.anchor = anchor; k.sig = v if (anchor == 'start' or off == 0) else None
+            out.append(k)
         for (anchor, off, w, fi, v), s in A:
             if fi == -1 or v is not None: continue
             f = FOLDS[fi]
             if f.stop == 'digit':
-                out.append(Rule('I1 number: bytes at %s %d read as %s (%d digits)' % (aname(anchor), off, f, w),
-                                lambda b, V, anchor=anchor, off=off, f=f, w=w: (lambda p: p < 0 or (lambda r: r is None or r[1] - p != w)(f.read(b, p)))(at(b, anchor, off)), 'i1-number'))
+                k = Rule('I1 number: bytes at %s %d read as %s (%d digits)' % (aname(anchor), off, f, w),
+                         lambda b, V, anchor=anchor, off=off, f=f, w=w: (lambda p: p < 0 or (lambda r: r is None or r[1] - p != w)(f.read(b, p)))(at(b, anchor, off)), 'i1-number')
+                k.anchor = anchor; out.append(k)
             # pointer: the value (plus a constant) is the place of a confirmed constant in every seed
             for i0 in self.spans:
                 b0 = self.seeds[i0]; p0 = at(b0, anchor, off); v0 = f.read(b0, p0) if p0 >= 0 else None
@@ -136,8 +157,9 @@ class EngineI1:
                         p = at(b, anchor, off); r = f.read(b, p) if p >= 0 else None
                         if r is None or b[r[0] + d:r[0] + d + len(sig)] != sig: good = False; break
                     if good:
-                        out.append(Rule('I1 pointer: %s at %s %d, %+d, points at bytes %s' % (f, aname(anchor), off, d, sig.hex()),
-                                        lambda b, V, anchor=anchor, off=off, f=f, d=d, sig=sig: (lambda p: p < 0 or (lambda r: r is None or b[r[0] + d:r[0] + d + len(sig)] != sig)(f.read(b, p)))(at(b, anchor, off)), 'i1-pointer'))
+                        k = Rule('I1 pointer: %s at %s %d, %+d, points at bytes %s' % (f, aname(anchor), off, d, sig.hex()),
+                                 lambda b, V, anchor=anchor, off=off, f=f, d=d, sig=sig: (lambda p: p < 0 or (lambda r: r is None or b[r[0] + d:r[0] + d + len(sig)] != sig)(f.read(b, p)))(at(b, anchor, off)), 'i1-pointer')
+                        k.anchor = anchor; out.append(k)
                 break
         out += self.size_rules(A)
         seen, uniq = set(), []
@@ -186,6 +208,26 @@ class EngineI1:
         out.sort(key=lambda z: (not z[0], z[1]))
         return [r for _, _, r in out[:12]]
 
+    def probe(self):
+        """Confirmation by change, on each I1 rule: every traced seed is changed so that it breaks the rule and nothing
+        else that I1 knows (engine 2's checksum repair applied); one accepted change drops the rule."""
+        keep = []
+        for k in self.mine:
+            xs = []
+            for b in self.seeds[:TRACE_SEEDS]:
+                for x in k.breaks(b) if hasattr(k, 'breaks') else []:
+                    if x is not None and k.viol(x, None): xs.append(self.e.fix(x))
+            xs = list(dict.fromkeys(xs))[:12]
+            if xs and self.o.left() > len(xs) + 50 and any(self.o.many(xs)):
+                self.say('I1 dropped (a seed changed to break it was accepted): %s' % k.text[:150]); continue
+            keep.append(k)
+        # a place counted from a constant is only as good as that constant: if the parser does not insist on it,
+        # rules counted from it go too
+        sure = {k.sig for k in keep if getattr(k, 'sig', None) is not None}
+        drop = [k for k in keep if isinstance(getattr(k, 'anchor', None), tuple) and k.anchor[1] not in sure]
+        for k in drop: self.say('I1 dropped (counted from a constant the parser does not insist on): %s' % k.text[:150])
+        self.mine = [k for k in keep if k not in drop]
+
     def prune(self):
         """Engine 2's test, on the I1 rules only: random changes of the seeds; a rule broken by changes the parser
         accepts more often than min(.4, .7 x the acceptance rate) is dropped."""
@@ -204,4 +246,13 @@ class EngineI1:
         self.mine = [k for k in self.mine if k not in drop]
 
     def predict(self, b):
+        if self.grammar is not None and ST.check(self.grammar, b) is False: return False
         return self.e.predict(b) and not any(k.viol(b, None) for k in self.mine)
+
+
+class Engine2Guarded:
+    """The idea-off arm: engine 2 unchanged, with the same budget guard as I1 (PI, 29 Dec 16:50Z)."""
+    def __init__(self, oracle, seeds, r, say=lambda *a: None):
+        self.g = Guard(oracle, 0); self.e = Engine2(self.g, seeds, r, say); self.rules = self.e.rules
+        if self.g.unasked: say('guard: engine 2 wanted %d questions beyond the budget; answered refused' % self.g.unasked)
+    def predict(self, b): return self.e.predict(b)

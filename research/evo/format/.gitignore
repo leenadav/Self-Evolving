@@ -3,3 +3,4 @@ oracle/fuzz.test
 venv/
 __pycache__/
 oracle/oracle_traced
+out/

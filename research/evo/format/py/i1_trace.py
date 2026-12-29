@@ -70,13 +70,33 @@ class Span:
         return d
 
 
+def counters(recs, n=8):
+    """Sites whose input-side operand runs through a progression (i, i+d, i+2d, ...) of n or more values in one run:
+    loop counters, not bytes of the input."""
+    seq = defaultdict(list)
+    for r in recs:
+        if r.w: seq[r.site].append(r.b if r.const else r.a)
+    out = set()
+    for site, v in seq.items():
+        if len(v) < n: continue
+        d = [y - x for x, y in zip(v, v[1:])]
+        run = best = 1
+        for i in range(1, len(d)):
+            run = run + 1 if d[i] == d[i - 1] and d[i] != 0 else 1
+            best = max(best, run)
+        if best + 1 >= n: out.add(site)
+    return out
+
+
 def candidates(b, recs):
     """Input-to-state: every comparison operand that is written in b (under a fold or as a raw string) becomes a span."""
     tables = [f.table(b) for f in FOLDS]
     runs, order = key_runs(recs)
+    noise = counters(recs)
     spans = {}
     for k in order:
         r = runs[k]
+        if r.site in noise: continue
         sides = ((0, r.a, r.b), (1, r.b, r.a))
         for side, v, other in sides:
             if r.w == 0:
