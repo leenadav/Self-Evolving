@@ -1,5 +1,5 @@
 """Ordinary methods, given the same seeds and as many questions."""
-import glob, os, subprocess, tempfile
+import glob, hashlib, os, subprocess, tempfile
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
 from common import mutate, ROOT
@@ -38,6 +38,9 @@ def coverage(o, name, seeds, r, budget):
         for s in ('s', 'o', 'c'): os.mkdir(d + '/' + s)
         for i, b in enumerate(seeds): open(d + '/s/%d' % i, 'wb').write(b)
         env = dict(os.environ, FMT=name, SEEDS=d + '/s', OUT=d + '/o', GOMEMLIMIT='1GiB')
+        fb = getattr(o, 'forbid', None)  # the fence of run_i1.py: judged inputs are never parsed (none in run.py)
+        if fb:
+            open(d + '/forbid', 'w').write(''.join(hashlib.sha256(x).hexdigest() + '\n' for x in fb)); env['FORBID'] = d + '/forbid'
         try: p = subprocess.run([ROOT + '/oracle/fuzz.test', '-test.fuzz=FuzzOne', '-test.run=^$', '-test.fuzztime=%dx' % (5 * budget), '-test.parallel=1', '-test.fuzzcachedir=' + d + '/c'], env=env, cwd=d, capture_output=True, timeout=300).returncode
         except subprocess.TimeoutExpired: p = 'stopped after 300 s'
         got = {}
@@ -45,7 +48,8 @@ def coverage(o, name, seeds, r, budget):
             t = open(f, 'rb').read(); i = 0
             while i + 4 <= len(t):
                 n = t[i + 1] | t[i + 2] << 8 | t[i + 3] << 16; x = t[i + 4:i + 4 + n]
-                if len(x) == n: got[x] = t[i] == 49
+                if len(x) == n and t[i] == 50: o.fenced += 1  # fenced: never parsed, never learned from
+                elif len(x) == n: got[x] = t[i] == 49
                 i += 4 + n
     coverage.note = '%d tried, %d accepted%s' % (len(got), sum(got.values()), '' if p == 0 else ' (exit %s)' % p)
     xs = r.sample(sorted(got), min(len(got), budget)); xs += [x for x in got if got[x]][:5000]; xs = list(dict.fromkeys(xs))

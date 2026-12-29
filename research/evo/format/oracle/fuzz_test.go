@@ -1,6 +1,9 @@
 package main
 
 import (
+	"bufio"
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"testing"
@@ -19,12 +22,28 @@ func FuzzOne(f *testing.F) {
 		f.Fatal(err)
 	}
 	p := parsers[name]
+	// The fence (I1_RULE): FORBID names a file of sha256 hex lines, the judged inputs. Such an input is never parsed;
+	// it is written with answer byte '2' so the caller counts it. With no FORBID nothing changes.
+	forbid := map[string]bool{}
+	if fp := os.Getenv("FORBID"); fp != "" {
+		h, err := os.Open(fp)
+		if err != nil {
+			f.Fatal(err)
+		}
+		sc := bufio.NewScanner(h)
+		for sc.Scan() {
+			forbid[sc.Text()] = true
+		}
+		h.Close()
+	}
 	f.Fuzz(func(t *testing.T, b []byte) {
 		if len(b) > 1<<16 {
 			return
 		}
 		c := byte('0')
-		if safe(p, b) {
+		if sum := sha256.Sum256(b); len(forbid) > 0 && forbid[hex.EncodeToString(sum[:])] {
+			c = '2'
+		} else if safe(p, b) {
 			c = '1'
 		}
 		n := len(b)

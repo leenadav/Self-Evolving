@@ -62,6 +62,8 @@ fence = sum(a.get('fenced', 0) for X in D.values() for x in X for a in x.get('ar
 print('fence: judged files that an engine or rival asked about (answered refused, never run): %d' % fence)
 need_rows = ('engine 2, same budget, guarded', 'trace-only rules', 'trace forest')
 assert all(n in x['scores'] for X in D.values() for x in X for n in need_rows), 'a binding I1 rival is missing'
+# RT-47: every judged row was run fenced in this run (no stored unfenced score); only the question-free row has no oracle
+assert all(n in x['arms'] and 'fenced' in x['arms'][n] for X in D.values() for x in X for n in x['scores'] if n != 'engine 2, no questions'), 'a judged row was not run fenced here'
 for f, X in D.items():
     y = np.array(X[0]['y']); one = np.ones(len(y))
     desc = {n: round(float(np.mean([ba(y, np.array(x['descriptive'][n]) >= .5, one) for x in X])), 3) for n in X[0].get('descriptive', {})}

@@ -3,7 +3,8 @@ Same seeds, test files, 20,000 questions and stored rivals as run2.py (FORMAT-2)
   engine                      I1: engine 2 + trace rules + structure layer ON (engine_i1.EngineI1)
   engine 2, same budget, guarded   idea-off: engine 2 with the same budget guard (engine_i1.Engine2Guarded)
   trace-only rules, trace forest   binding trace rivals (Baselines lane, rivals_i1.py)
-  + FORMAT-1's stored rivals, FORMAT-1's engine and engine 2 without questions (as in run2.py)
+  + FORMAT-1's rivals and FORMAT-1's engine, RE-RUN fenced here (RT-47: no stored unfenced score is reused), and
+    engine 2 without questions (asks nothing)
 Descriptive only (not rivals, under 'descriptive'): I1 with the structure layer OFF; engine 2 without the guard.
 FENCE (I1_RULE rev 2.5): no judged file is ever run through the parser by an engine or a rival, traced or not. Every
 engine and rival gets a Fenced oracle that answers a judged file 'refused' without running it and counts the case."""
@@ -28,6 +29,12 @@ def fenced(Oracle):
                 return [ans.get(x, False) for x in xs]
             return super().many(xs)
     return Fenced
+
+
+class Scored:
+    """FORMAT-1's rivals are functions of the test inputs; this gives them .scores and .rules for arm()."""
+    def __init__(self, fn): self.fn, self.rules = fn, []
+    def scores(self, T): return self.fn(T)
 
 
 def arm(res, name, make, T, Fenced, f, budget, forbid, descriptive=False, scores=False):
@@ -64,7 +71,15 @@ def task(a):
     arm(res, 'trace forest', lambda o, say: TraceForest(o, seeds, random.Random('trace forest %s %d' % (f, b)), say), T, Fenced, f, B, forbid, scores=True)
     arm(res, 'I1, structure layer off', lambda o, say: EngineI1(o, seeds, rnd(), say, structure=False), T, Fenced, f, B, forbid, descriptive=True)
     arm(res, 'engine 2 without the guard', lambda o, say: Engine2(o, seeds, rnd(), say), T, Fenced, f, B, forbid, descriptive=True)
-    res['scores'].update({n: v for n, v in old['scores'].items() if n != 'engine'}); res['scores']['engine of FORMAT-1'] = old['scores']['engine']
+    # RT-47: no stored (unfenced) score is reused; FORMAT-1's engine and rivals re-run here, fenced, exactly as run.py calls them
+    from engine import Engine; from rivals import RIVALS
+    def f1_engine(o, say):
+        r = random.Random('seeds %s %s %d' % (side, f, b)); R.good(f, r, R.K + 3)  # run.py hands Engine this generator, past the seeds
+        return Engine(o, seeds, r, say)
+    arm(res, 'engine of FORMAT-1', f1_engine, T, Fenced, f, B, forbid)
+    for n, m in RIVALS.items():
+        arm(res, n, lambda o, say, m=m, n=n: Scored(m(o, f, seeds, random.Random('%s %s %d' % (n, f, b)), B)), T, Fenced, f, B, forbid, scores=True)
+    res['stored_unfenced_reference'] = {n: v for n, v in old['scores'].items()}  # descriptive only, never judged
     try: e = Engine2(Silent(seeds), seeds, random.Random(b)); res['scores']['engine 2, no questions'] = [float(e.predict(x)) for x in T]
     except Exception as x: res['scores']['engine 2, no questions'] = [1.0] * len(T); res['arms']['engine 2, no questions'] = dict(rules=['CRASH %r' % x])
     m = res['arms']['engine']; res.update(rules=m['rules'], said=m['said'], questions=m['questions'], seconds=m['seconds'])

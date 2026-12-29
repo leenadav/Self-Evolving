@@ -43,6 +43,8 @@ class Traced:
     def __call__(self, x):
         """(accepted, records, dropped). Costs one question of the shared budget unless this input was traced before."""
         if x in self.cache: return self.cache[x]
+        if x in getattr(self.o, 'forbid', ()):  # the fence (I1_RULE): a judged file is never run, cached or charged
+            self.o.fenced += 1; return False, [], 0
         if self.o.budget is not None and self.o.used + 1 > self.o.budget: raise RuntimeError('budget')
         r = self._one(x); self.cache[x] = r; self.o.used += 1; self.used += 1
         if x not in self.o.cache: self.o.cache[x] = r[0]; self.o.log.append(x)
