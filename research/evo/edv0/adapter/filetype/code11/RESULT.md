@@ -16,10 +16,10 @@ FILETYPE-8's verdict fails because it asks for 90% of the names right and 10 kin
 | early mistakes gone, as a share | 55%, 48%, 52% | 55%, 46%, 56% | 37%, 42%, 45% |
 
 - **Growth:** mean right names after cycles 1 to 8 are 2,349, 2,632, 2,912, 3,056, 3,172, 3,264, 3,314 and 3,350. After the last cycle 71%, 70%, 70% of the test recordings get their right name.
-- **Against ordinary methods:** 0.2 to 1.3 points more right names than the best rival (90% interval), about 34 of 4,772. That is a small lead. Without our rules the same engine has 3,235, with a random forest in their place 3,213.
+- **Against ordinary methods:** 0.2 to 1.3 points more right names than the best rival (90% interval), about 34 of 4,772. That is a narrow lead, although the rivals' levels are tuned on the test in their favour. Without our rules the same engine has 3,235, with a random forest in their place 3,213.
 - **"Correcting itself more" needs care.** The bar counts mistakes gone minus names spoilt: 554, 423, 486 against 288, 329, 435. But the engine starts with more early mistakes, so it has more to mend. As a share of the early mistakes both mend about half, and at the end both have about the same share of wrong names. The engine does spoil fewer right names in each build. The share is a look after the run, not a bar.
-- **Words found well:** "right", "visual" and "yes" in each build; six words in one build. Rare words that sound like common ones are lost: in build 1 "tree" 15 of 138 (against "three"), "four" 3 of 117.
-- **Words never met:** 704, 683 and 721 of 1,190 recordings get a name, mostly of a word that sounds alike: "bed" as "cat", "no" as "go", "eight" as "three".
+- **Words found well:** "right", "visual" and "yes" in each build; six words in one build. Two rare words are lost to common ones that sound alike: in build 1 "tree" has 15 of 138 right names and is mostly called "three" (100), "four" has 3 of 117 and is mostly called "forward" (83).
+- **Words never met:** 704, 683 and 721 of 1,190 recordings get a name, most often "bed" as "cat", "no" as "go", "eight" as "three", "stop" as "dog", "five" as "on". Some of these sound alike, others do not; the reason is not tested.
 - **Our translation** (*direct*, the sound's own numbers instead of signs, random answers, a crude baseline): 2,462, 2,489 and 2,615 right names at the engine's precision. Random asking on our signs has 3,116 on average.
 - Go and Python agree on every recording. None of mimetype's own tests fails in any build.
 
