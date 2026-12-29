@@ -82,7 +82,7 @@ def candidates(b, recs):
             if r.w == 0:
                 locs = locate_str(b, v)
             else:
-                if r.const and side == 1: continue   # the constant side is the parser's, not the input's
+                if r.const and side == 0: continue   # with a constant, the hooks pass the constant first
                 locs = locate(b, v, tables)
             for fi, s, e in locs:
                 key = (s, e, fi)
@@ -97,14 +97,21 @@ def candidates(b, recs):
 
 
 def shortlist(spans, minv=16):
-    """Spans worth a question: raw strings compared with a constant, or numbers >= minv. Among spans that reach exactly
-    the same comparisons, the widest is kept."""
+    """Spans worth a question: raw strings compared with a constant, or numbers >= minv. Of overlapping spans whose
+    comparisons are a subset of a wider one's, only the wider is kept."""
     keep = [s for s in spans if (s.fold == -1 and s.consts) or (s.fold != -1 and s.value >= minv)]
-    best = {}
-    for s in keep:
-        k = frozenset((a, b) for a, b, _ in s.sites)
-        if k not in best or s.end - s.start > best[k].end - best[k].start: best[k] = s
-    return sorted(best.values(), key=lambda s: s.start)
+    keep.sort(key=lambda s: (-(s.end - s.start), s.start))
+    out = []
+    for s in keep:  # at overlapping places that reach the same comparisons, the widest is kept
+        k = {(a, b) for a, b, _ in s.sites}
+        if any(o.start < s.end and s.start < o.end and o.end - o.start > s.end - s.start and k <= {(a, b) for a, b, _ in o.sites} for o in out): continue
+        out.append(s)
+    return out
+
+
+def order(spans, n):
+    """Question order: spans compared with a constant first, then by distance from the nearer end of the file."""
+    return sorted(spans, key=lambda s: (not s.consts, min(s.start, n - s.start)))
 
 
 def changed(b, s):
@@ -112,7 +119,7 @@ def changed(b, s):
     if s.fold == -1:
         x = bytearray(b); x[s.start] ^= 1; return bytes(x)
     f = FOLDS[s.fold]
-    for v in (s.value + 1, s.value - 1, s.value + 2):
+    for v in (s.value + 257, s.value - 257, s.value + 1, s.value - 1):  # +257 moves two bytes: a neighbour read in the other order does not follow
         x = f.write(b, s.start, v) if v >= 0 else None
         if x is not None and len(x) == len(b): return x
     return None
@@ -124,7 +131,7 @@ def repair(b0, recs0, x, recs1, tables0):
     run0, _ = key_runs(recs0); run1, order1 = key_runs(recs1)
     for k in order1:
         r1, r0 = run1[k], run0.get(k)
-        if r0 is None or r0.w == 0 or r1.w == 0 or r0.a != r0.b or r1.a == r1.b: continue
+        if r0 is None or r0.w == 0 or r1.w == 0 or r0.const or r0.a != r0.b or r1.a == r1.b: continue
         for stored, computed in ((r1.a, r1.b), (r1.b, r1.a)):
             if stored != r0.a: continue      # the stored side keeps the seed's value; the computed side moved
             for fi, s, e in locate(b0, stored, tables0):
@@ -139,7 +146,7 @@ def confirm(tr, b, recs, spans, budget, say=lambda *a: None):
     Each traced run costs one question; stops at the budget."""
     tables = [f.table(b) for f in FOLDS]
     used, ok0 = 0, None
-    for s in spans:
+    for s in order(spans, len(b)):
         if used >= budget: break
         x = changed(b, s)
         if x is None: continue

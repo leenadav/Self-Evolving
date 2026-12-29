@@ -1,62 +1,165 @@
-"""I1 engine (phase 4, dev): engine 2 plus what the parser is seen to do with the bytes.
+"""I1 engine (phase 4, dev): engine 2 plus rules read off what the parser does with the bytes.
 
-Traced questions (trace_oracle.Traced) cost one question each, from the same 20,000. The trace phase finds typed spans
-(i1_trace: input-to-state on engine 2's folds, confirmation by change, compare-guided repair). Version 1 uses them in
-one way: the places of confirmed numbers, counted from confirmed starts, are added to the places where engine 2 looks
-for a jump (its search otherwise covers +0..+12 and the places its own probing finds). Engine 2 is otherwise unchanged.
+Order of work, all inside the same 20,000 questions:
+ 1. trace phase: up to TRACE_SEEDS seeds are traced; i1_trace finds typed spans (input-to-state on engine 2's folds,
+    confirmation by change, compare-guided repair). Each traced run is one question.
+ 2. engine 2, unchanged, with what is left minus a reserve for step 3. A guard keeps the whole engine inside the
+    budget: once it is spent, a question not asked before is answered "refused" (as the no-question rival does) and
+    counted in .unasked.
+ 3. I1 rules from spans found at the same place in every traced seed (counted from the start or from the end):
+      const   the bytes there equal what the parser compared them with;
+      number  the bytes there read as the same fold (for text numbers: they are digits);
+      pointer a number there gives the position (plus a constant) of bytes the parser compared with a constant.
+    Each rule is kept only if random changes of the seeds that break it are refused (engine 2's prune test).
+ predict = engine 2's answer and no I1 rule broken.
 """
-import engine2
+import random
+from collections import defaultdict
+from common import mutate
+from engine import Rule
 from engine2 import Engine2, FOLDS
 from trace_oracle import Traced
 import i1_trace as T
 
-TRACE_SEEDS = 3        # seeds traced
-TRACE_SHARE = 1500     # questions at most for the trace phase (all seeds together)
-MAX_LO = 1024
+TRACE_SEEDS = 3
+TRACE_PER_SEED = 500
+RESERVE = 1200          # questions kept for testing the I1 rules
+PRUNE = 1000
+
+
+class Guard:
+    """The oracle as seen by engine 2: answers from the real oracle while budget is left, otherwise 'refused'."""
+    def __init__(self, o, keep):
+        self.o, self.keep, self.unasked = o, keep, 0
+        self.name, self.budget = o.name, o.budget
+    def left(self): return max(0, self.o.left() - self.keep)
+    def many(self, xs):
+        new = [x for x in dict.fromkeys(xs) if x not in self.o.cache]
+        if len(new) <= self.left(): return self.o.many(xs)
+        room = self.left(); ask = new[:room]
+        if ask: self.o.many(ask)
+        self.unasked += len(new) - room
+        return [self.o.cache.get(x, False) for x in xs]
+    def __call__(self, x): return self.many([x])[0]
+    @property
+    def used(self): return self.o.used
+
+
+def is_const(s):
+    """A span the parser compared with a constant and found equal (a magic or a signature)."""
+    if s.fold == -1: return bool(s.consts) and bytes(s.value).hex() in s.consts
+    return s.value in s.consts
+
+
+def sig_of(b, s): return bytes(b[s.start:s.end])
+
+
+def common_sigs(spans_by_seed, seeds):
+    """Constants (magics, signatures) confirmed in every traced seed, 2 bytes or more."""
+    sets = [{sig_of(seeds[i], x) for x in sp if is_const(x) and x.end - x.start >= 2} for i, sp in spans_by_seed.items()]
+    return sorted(set.intersection(*sets)) if sets else []
+
+
+def anchored(spans_by_seed, seeds):
+    """Spans at the same place in every traced seed, with the same fold, and for constants the same bytes. A place is
+    counted from the start, from the end, or from the first or last occurrence of a common constant (a parser that
+    searches for a signature): [(key, example span)], key = (anchor, offset, width, fold, constant bytes or None)."""
+    keys = None; ex = {}; sigs = common_sigs(spans_by_seed, seeds)
+    for i, sp in spans_by_seed.items():
+        b = seeds[i]; n = len(b); ks = set()
+        marks = [(('first', g), b.find(g)) for g in sigs] + [(('last', g), b.rfind(g)) for g in sigs]
+        for s in sp:
+            v = sig_of(seeds[i], s) if is_const(s) else None
+            for anchor, off in [('start', s.start), ('end', n - s.start)] + [(m, s.start - q) for m, q in marks if q >= 0 and abs(s.start - q) < 64]:
+                k = (anchor, off, s.end - s.start, s.fold, v)
+                ks.add(k); ex.setdefault(k, s)
+        keys = ks if keys is None else keys & ks
+    out = sorted(keys or [], key=lambda k: (str(k[0]), k[1]))
+    return [(k, ex[k]) for k in out]
+
+
+def at(b, anchor, off):
+    """The place, or -1 when the constant an anchor counts from is not in b."""
+    if anchor == 'start': return off
+    if anchor == 'end': return len(b) - off
+    q = b.find(anchor[1]) if anchor[0] == 'first' else b.rfind(anchor[1])
+    return -1 if q < 0 else q + off
+
+
+def aname(anchor): return anchor if isinstance(anchor, str) else '%s %s +' % (anchor[0], anchor[1].hex())
 
 
 class EngineI1:
     def __init__(self, oracle, seeds, r, say=lambda *a: None, structure=False):
-        self.o, self.say = oracle, say
-        seeds = list(dict.fromkeys(seeds))
-        tr = Traced(oracle)
-        self.spans = {}
+        self.o, self.say, self.r = oracle, say, r
+        seeds = self.seeds = list(dict.fromkeys(seeds))
+        tr = Traced(oracle); self.spans = {}
         try:
-            per = TRACE_SHARE // max(1, min(TRACE_SEEDS, len(seeds)))
             for i, b in enumerate(seeds[:TRACE_SEEDS]):
-                if oracle.left() < per + 2000: break
+                if oracle.left() < TRACE_PER_SEED + RESERVE + 4000: break
                 ok, recs, _ = tr(b)
                 sp = T.shortlist(T.candidates(b, recs))
-                T.confirm(tr, b, recs, sp, per - 1)
+                T.confirm(tr, b, recs, sp, TRACE_PER_SEED - 1)
                 self.spans[i] = [s for s in sp if s.confirmed]
         finally:
             tr.close()
-        self.los, self.starts = self.places(seeds)
-        say('I1 trace: %d traced questions, confirmed spans per seed %s, extra jump places %s, starts %s' % (
-            tr.used, [len(v) for v in self.spans.values()], sorted(self.los)[:20], sorted(self.starts)[:10]))
-        old = engine2.jumps
-        def jumps(S, los, starts, folds=FOLDS):
-            if list(los) == list(range(0, 13)) and list(starts) == list(range(0, 49)):
-                los = sorted(set(los) | self.los); starts = sorted(set(starts) | self.starts)
-            return old(S, los, starts, folds)
-        engine2.jumps = jumps
-        try:
-            self.e = Engine2(oracle, seeds, r, say)
-        finally:
-            engine2.jumps = old
-        self.rules = self.e.rules
+        say('I1 trace: %d traced questions; confirmed spans per seed %s' % (tr.used, [len(v) for v in self.spans.values()]))
+        self.g = Guard(oracle, RESERVE)
+        self.e = Engine2(self.g, seeds, r, say)
+        if self.g.unasked: say('I1 guard: engine 2 wanted %d questions beyond its share; answered refused' % self.g.unasked)
+        self.mine = self.make_rules() if len(self.spans) >= 2 else []
+        self.prune()
+        self.rules = list(self.e.rules) + self.mine
 
-    def places(self, seeds):
-        """Starts: byte 0 and the starts of confirmed raw strings compared with a constant (magics, signatures), when
-        they lie in the first 49 bytes or repeat. Places: confirmed number starts minus a start, below MAX_LO."""
-        starts, los = {0}, set()
-        for i, sp in self.spans.items():
-            mag = [s.start for s in sp if s.fold == -1 and s.consts]
-            starts |= {p for p in mag if p < 49}
-            for s in sp:
-                if s.fold == -1: continue
-                for st in starts | set(mag):
-                    if 0 <= s.start - st < MAX_LO: los.add(s.start - st)
-        return los, starts
+    def make_rules(self):
+        out = []; A = anchored(self.spans, self.seeds)
+        consts = [(k, s) for k, s in A if k[4] is not None]
+        for (anchor, off, w, fi, v), s in consts:
+            out.append(Rule('I1 const: bytes at %s %d (%d bytes) are %s' % (aname(anchor), off, w, v.hex()),
+                            lambda b, V, anchor=anchor, off=off, v=v: (lambda p: p < 0 or b[p:p + len(v)] != v)(at(b, anchor, off)), 'i1-const'))
+        for (anchor, off, w, fi, v), s in A:
+            if fi == -1 or v is not None: continue
+            f = FOLDS[fi]
+            if f.stop == 'digit':
+                out.append(Rule('I1 number: bytes at %s %d read as %s (%d digits)' % (aname(anchor), off, f, w),
+                                lambda b, V, anchor=anchor, off=off, f=f, w=w: (lambda p: p < 0 or (lambda r: r is None or r[1] - p != w)(f.read(b, p)))(at(b, anchor, off)), 'i1-number'))
+            # pointer: the value (plus a constant) is the place of a confirmed constant in every seed
+            for i0 in self.spans:
+                b0 = self.seeds[i0]; p0 = at(b0, anchor, off); v0 = f.read(b0, p0) if p0 >= 0 else None
+                if v0 is None: continue
+                for c in self.spans[i0]:
+                    if not is_const(c): continue
+                    d = c.start - v0[0]; sig = sig_of(b0, c)
+                    if abs(d) > 64: continue
+                    good = True
+                    for i, b in enumerate(self.seeds):
+                        p = at(b, anchor, off); r = f.read(b, p) if p >= 0 else None
+                        if r is None or b[r[0] + d:r[0] + d + len(sig)] != sig: good = False; break
+                    if good:
+                        out.append(Rule('I1 pointer: %s at %s %d, %+d, points at bytes %s' % (f, aname(anchor), off, d, sig.hex()),
+                                        lambda b, V, anchor=anchor, off=off, f=f, d=d, sig=sig: (lambda p: p < 0 or (lambda r: r is None or b[r[0] + d:r[0] + d + len(sig)] != sig)(f.read(b, p)))(at(b, anchor, off)), 'i1-pointer'))
+                break
+        seen, uniq = set(), []
+        for k in out:
+            if k.text not in seen: seen.add(k.text); uniq.append(k)
+        return uniq
 
-    def predict(self, b): return self.e.predict(b)
+    def prune(self):
+        """Engine 2's test, on the I1 rules only: random changes of the seeds; a rule broken by changes the parser
+        accepts more often than min(.4, .7 x the acceptance rate) is dropped."""
+        if not self.mine: return
+        S, r = self.seeds, self.r; n = min(PRUNE, self.o.left())
+        xs = list(dict.fromkeys(self.e.fix(mutate(r.choice(S), S, r)) for _ in range(n)))[:n]
+        if not xs: self.mine = []; return
+        y = self.o.many(xs)
+        for k in self.mine: k.n = k.bad = 0
+        for x, ok in zip(xs, y):
+            for k in self.mine:
+                if k.viol(x, None): k.n += 1; k.bad += ok
+        base = sum(y) / len(y)
+        drop = [k for k in self.mine if not k.n or k.bad / k.n > min(.4, .7 * base)]
+        for k in drop: self.say('I1 dropped (%d of %d broken changes accepted): %s' % (k.bad, k.n, k.text[:150]))
+        self.mine = [k for k in self.mine if k not in drop]
+
+    def predict(self, b):
+        return self.e.predict(b) and not any(k.viol(b, None) for k in self.mine)
