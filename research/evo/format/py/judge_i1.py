@@ -2,8 +2,9 @@
 EXCLUSION (KH-ledgered, I1_RULE rev 2.17) lists judged inputs seen in development; the judge drops every listed
 input's whole test-file group (the file and all its changed copies) from every row, and reads the exclusion from that
 file only. judge2.py unchanged in its counting, plus:
-every non-engine row of 'scores' is a rival (so the idea-off arm and both trace rivals bind), the fence must show 0
-judged files asked, and the descriptive arms (structure layer off, engine 2 without the guard) are printed beside."""
+every non-engine row of 'scores' is a rival (so the idea-off arm and both trace rivals bind); the fenced asks are printed
+as counts and shares per arm (charged, never run); the 'seen in development' labels and the contaminated-format gate
+lines (I1_RULE rev 2.24) and the full, unexcluded scores of the excluded formats are printed; and the descriptive arms (structure layer off, engine 2 without the guard) are printed beside."""
 import glob, json, random, re, sys
 import numpy as np
 D = {}
@@ -13,6 +14,8 @@ EX, EXSHA = sys.argv[2], sys.argv[3]
 assert hashlib.sha256(open(EX, 'rb').read()).hexdigest() == EXSHA, 'exclusion file differs from the ledgered sha'
 drop = {}
 for line in open(EX): e = json.loads(line); drop.setdefault(e['format'], set()).add(e['group'])
+import copy
+FULL = {f: copy.deepcopy(X) for f, X in D.items() if f in drop}  # the unexcluded copy, for the full scores (CF, rev 2.24)
 for f, X in D.items():
     for x in X:
         keep = [i for i, gi in enumerate(x['g']) if gi not in drop.get(f, ())]
@@ -74,7 +77,7 @@ strict = [f for f in learned if gap[f] >= .05]
 print('development formats among them: %s; formats of FORMAT-1\'s test: %s; under the first bar (0.05 above the best rival only): %d' % ([f for f in learned if f in ('gif', 'gzip', 'jpeg', 'lz4', 'bplist')], [f for f in learned if f not in ('gif', 'gzip', 'jpeg', 'lz4', 'bplist')], len(strict)))
 print('learned by the half-error clause alone: %s; learned with entries that no development format needed: %s; 16 formats were tried, so 3 is a weak signal' % ([f for f in learned if f not in strict], star))
 fence = sum(a.get('fenced', 0) for X in D.values() for x in X for a in x.get('arms', {}).values())
-print('fence: judged files that an engine or rival asked about (answered refused, never run): %d' % fence)
+print('fence: judged files that an engine or rival asked about (charged, answered refused, never run): %d' % fence)
 for f, X in sorted(D.items()):  # CF (I1_RULE rev 2.9): fence share, guard and plain re-check per format, build and arm
     for x in sorted(X, key=lambda x: x['build']):
         for n, a in x.get('arms', {}).items():
@@ -94,4 +97,24 @@ for f, X in D.items():
     eng = round(float(np.mean([ba(y, np.array(x['scores']['engine']) >= .5, one) for x in X])), 3)
     idea_off = round(float(np.mean([ba(y, np.array(x['scores']['engine 2, same budget, guarded']) >= .5, one) for x in X])), 3)
     print('DESCRIPTIVE %-7s I1 %.3f | idea-off (engine 2 guarded) %.3f | %s' % (f, eng, idea_off, desc))
+# I1_RULE rev 2.24: development exposure, printed by the judge itself
+SEEN = {'tar': 'M1 (I1 dev)', 'zip': 'M1 (I1 dev)', 'midi': 'M1 (I1 dev)', 'tzif': 'M1 (I1 dev; contaminated: dev scored on 3 judged files)', 'wasm': 'M1 (I1 dev)', 'gif': 'Baselines (rival smoke)'}
+UNTOUCHED = ('qoi', 'npy', 'flac', 'xz', 'webp', 'tiff', 'bplist', 'gzip', 'jpeg', 'lz4')
+CONTAM = ('zip', 'midi', 'tzif', 'wasm', 'gif')
+for f in sorted(D): print('EXPOSURE %-7s %s' % (f, 'seen in development: ' + SEEN[f] if f in SEEN else 'untouched in development' if f in UNTOUCHED else 'passed in FORMAT-1 (not counted)'))
+def gate_full(X):  # the same first-parser gate as above, on the unexcluded inputs
+    R = np.random.RandomState(0); y, g = np.array(X[0]['y']), np.array(X[0]['g']); one = np.ones(len(y)); names = list(X[0]['scores'])
+    A = {n: [answers(x, n, y) for x in X] for n in names}; S = {n: [ba(y, a, one) for a in A[n]] for n in names}
+    best = max((n for n in names if n != 'engine'), key=lambda n: np.mean(S[n])); d = []
+    for _ in range(1000):
+        w = np.bincount(R.randint(0, g.max() + 1, g.max() + 1), minlength=g.max() + 1)[g]
+        d.append(np.mean([ba(y, a, w) for a in A['engine']]) - np.mean([ba(y, a, w) for a in A[best]]))
+    a = dict(engine=S['engine'], rival=S[best], low=np.percentile(d, 5))
+    return np.mean(a['engine']) >= .90 and min(a['engine']) >= .85 and ahead(a), np.mean(a['engine']), np.mean(a['rival']), best
+for f in sorted(FULL):
+    okf, e, r, b = gate_full(FULL[f])
+    print('FULL %-7s unexcluded: engine %.3f, best rival %.3f [%s], %s | reduced (judged): %s' % (f, e, r, b, 'LEARNED' if okf else '-', 'LEARNED' if f in learned_all else '-'))
+lc = [f for f in learned if f in CONTAM]
+if lc: print('GATE NOTE: gate passed with contaminated formats %s; LEARNED without them: %d (%s)' % (lc, len(learned) - len(lc), [f for f in learned if f not in CONTAM]))
+if learned and all(f in SEEN for f in learned): print('GATE NOTE: gate passed on seen formats only (%s)' % learned)
 print('VERDICT:', 'GO ON' if len(learned) >= need else 'STOP', '(3 formats that failed in FORMAT-1 were needed)')
