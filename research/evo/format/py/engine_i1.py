@@ -29,6 +29,9 @@ PRUNE = 1000
 STRUCT_SHARE = 2000     # questions at most for the structure layer (Synthesis lane, i1_structure.py)
 
 
+RELAX = False  # differential-trace relaxation of engine 2's fixed-byte rules: dev 29 Dec tzif +0.017, zip -0.016, wasm 0; OFF
+
+
 class Guard:
     """The oracle as seen by engine 2: answers from the real oracle while budget is left, otherwise 'refused'."""
     def __init__(self, o, keep):
@@ -102,11 +105,11 @@ class EngineI1:
     def __init__(self, oracle, seeds, r, say=lambda *a: None, structure=True):
         self.o, self.say, self.r = oracle, say, r
         seeds = self.seeds = list(dict.fromkeys(seeds))
-        tr = Traced(oracle); self.spans = {}; self.all_spans = {}
+        tr = Traced(oracle); self.spans = {}; self.all_spans = {}; self.recs0 = {}
         try:
             for i, b in enumerate(seeds[:TRACE_SEEDS]):
                 if oracle.left() < TRACE_PER_SEED + RESERVE + 4000: break
-                ok, recs, _ = tr(b)
+                ok, recs, _ = tr(b); self.recs0[i] = recs
                 sp = T.shortlist(T.candidates(b, recs))
                 T.confirm(tr, b, recs, sp, TRACE_PER_SEED - 1)
                 self.spans[i] = [s for s in sp if s.confirmed]; self.all_spans[i] = sp
@@ -126,7 +129,7 @@ class EngineI1:
         self.e = Engine2(self.g, seeds, r, say)
         if self.g.unasked: say('I1 guard: engine 2 wanted %d questions beyond its share; answered refused' % self.g.unasked)
         self.mine = self.make_rules() if len(self.spans) >= 2 else []
-        self.probe(); self.prune()
+        self.probe(); self.prune(); self.relax()
         self.rules = list(self.e.rules) + self.mine
 
     def make_rules(self):
@@ -245,6 +248,39 @@ class EngineI1:
         drop = [k for k in self.mine if not k.n or k.bad / k.n > min(.4, .7 * base)]
         for k in drop: self.say('I1 dropped (%d of %d broken changes accepted): %s' % (k.bad, k.n, k.text[:150]))
         self.mine = [k for k in self.mine if k not in drop]
+
+    def relax(self):
+        """The trace overrules engine 2 on fixed bytes. For a base rule 'byte N is ...' (counted from the start), each traced
+        seed is traced again with byte N moved by 1 (differential trace, one question per seed). If, in at least two
+        seeds, a non-constant comparison then sees an operand that moved by exactly 1, 256, 65536 or 2^24 at the same
+        site, byte N is part of a number that the parser compares with other values of the input (a count, length or
+        offset). It varies with the content, so pinning it to the seeds' values is over-fitting, and the rule goes."""
+        if not RELAX or len(self.recs0) < 2: return
+        import re
+        def ops(recs):
+            S = {}
+            for q in recs:
+                if q.w and not q.const: S.setdefault(q.site, set()).update((q.a, q.b))
+            return S
+        base = {i: ops(r) for i, r in self.recs0.items()}
+        tr = Traced(self.o); keep = []
+        try:
+            for k in self.e.rules:
+                m = re.match(r'byte (\d+) is ', k.text) if getattr(k, 'kind', None) == 'byte' else None
+                if not m or self.o.left() < len(self.recs0) + 50: keep.append(k); continue
+                n, hits = int(m.group(1)), 0
+                for i in self.recs0:
+                    b = self.seeds[i]
+                    if n >= len(b): continue
+                    x = bytearray(b); d = 1 if x[n] < 255 else -1; x[n] += d
+                    S1 = ops(tr(bytes(x))[1]); S0 = base[i]
+                    if any(v - d * sc in S0.get(site, ()) for site, vs in S1.items() for v in vs - S0.get(site, set()) for sc in (1, 256, 65536, 1 << 24)): hits += 1
+                if hits >= 2:
+                    self.say('I1 relaxed engine 2 (differential trace: byte %d is read as a number compared with the input): %s' % (n, k.text[:150])); continue
+                keep.append(k)
+        finally:
+            tr.close()
+        self.e.rules[:] = keep
 
     def predict(self, b):
         if self.grammar is not None and ST.check(self.grammar, b) is False: return False
