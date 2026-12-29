@@ -8,6 +8,7 @@ from collections import Counter, defaultdict
 from common import mutate
 
 HEAD, TAIL, PAY = 64, 8, 32
+WIDTHS = ((1, 'little'),) + tuple((w, e) for w in (2, 3, 4) for e in ('little', 'big'))
 
 def u(b, p, w, e):
     return int.from_bytes(b[p:p + w], e) if 0 <= p and p + w <= len(b) else None
@@ -63,7 +64,7 @@ class Chain:
 def find_chain(seeds):
     best = None
     for s in range(0, 65):
-        for w, e in ((1, 'little'), (2, 'little'), (2, 'big'), (4, 'little'), (4, 'big'), (3, 'big')):
+        for w, e in WIDTHS:
             for lo in range(0, 9):
                 for al in (1, 2, 4):
                     for k in range(0, 21):
@@ -89,7 +90,7 @@ def find_open_chain(seeds):
     """Records that run up to a closing record; what follows it is not records."""
     best = {}
     for s in range(0, 33):
-        for w, e in ((1, 'little'), (2, 'little'), (2, 'big'), (4, 'little'), (4, 'big'), (3, 'big')):
+        for w, e in WIDTHS:
             for lo in range(1, 9):
                 for k in range(0, 21):
                     if k and k < lo: continue
@@ -291,7 +292,7 @@ class Engine:
                 rs, _ = c.walk(b)
                 for i in range(len(rs)):
                     p, t = rs[i]; hd = bytearray(b[p:p + t])
-                    for q in list(range(0, c.lo)) + list(range(c.lo + c.w, c.tyend)): hd[q] = r.randrange(256)
+                    for q in [q for q in list(range(0, c.lo)) + list(range(c.lo + c.w, c.tyend)) if q < len(hd)]: hd[q] = r.randrange(256)
                     xs.append(self.fix(b[:p] + bytes(hd) + b[p:]))
             xs = r.sample(xs, min(len(xs), 40))
             if xs and sum(self.ask(xs)) <= .1 * len(xs):
@@ -314,7 +315,7 @@ class Engine:
                     p, t = rs[i]; v = u(b, p + c.lo, c.w, c.e)
                     for d in (4, -4, 12):
                         at = p + t - (self.sums[0].w if self.sums and isinstance(self.sums[0], RecSum) else 0)
-                        if v + d < 0: continue
+                        if not 0 <= v + d < 1 << 8 * c.w: continue
                         x = bytearray(b[:at] + bytes(d) + b[at:]) if d > 0 else bytearray(b[:at + d] + b[at:])
                         x[p + c.lo:p + c.lo + c.w] = (v + d).to_bytes(c.w, c.e); xs.append(self.fix(x))
                 if xs and not any(self.ask(xs)):

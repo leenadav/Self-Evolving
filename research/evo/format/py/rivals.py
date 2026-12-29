@@ -3,7 +3,7 @@ import glob, os, subprocess, tempfile
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
 from common import mutate, ROOT
-from engine import Engine
+from engine import Engine, find_open_chain
 def raw(b):
     n = len(b); h = list(b[:96]) + [-1] * (96 - min(n, 96)); t = list(b[-16:][::-1]) + [-1] * (16 - min(n, 16))
     return h + t + [n, n % 2, n % 4]
@@ -59,9 +59,25 @@ def tested_bytes(o, name, seeds, r, budget):
     class Bytes(Engine):
         def learn(self): self.probe_bytes(); self.prune()
     e = Bytes(o, seeds, r); return lambda T: [float(e.predict(x)) for x in T]
+class Silent:
+    """Stands in for the parser when nothing may be asked: the seed files are accepted, every change is refused."""
+    used = 0
+    def __init__(self, seeds): self.ok = set(seeds)
+    def many(self, xs): return [x in self.ok for x in xs]
+    def left(self): return 1 << 60
+def no_questions(closing, known):
+    def f(o, name, seeds, r, budget):
+        """The engine's whole rule search on the seed files alone: every rule that all of them keep stands, none is tested."""
+        class Unasked(Engine):
+            def open_chain(self): return (find_open_chain(self.seeds) or [None])[0] if closing else None
+        e = Unasked(Silent(seeds), seeds, r)
+        if not known: e.rules = [k for k in e.rules if not k.text.startswith('only these record types')]
+        return lambda T: [float(e.predict(x)) for x in T]
+    return f
 def nearest(o, name, seeds, r, budget):
     """Memory: the answer of the most similar tried input (same place, same byte, first 96 and last 16 bytes)."""
     q = forest(raw, True)(o, name, seeds, r, min(budget, 0) or budget); xs = r.sample(sorted(o.cache), min(6000, len(o.cache))); M = np.array([raw(x)[:112] for x in xs], np.int16); y = np.array([o.cache[x] for x in xs], float)
     return lambda T: [float(y[np.argmax((M == np.array(raw(t)[:112], np.int16)).sum(1))]) for t in T]
 RIVALS = {'random changes + forest': forest(raw, False), 'random changes + forest with sizes': forest(both, False), 'fuzzer queue + forest with sizes': forest(both, True),
-          'coverage fuzzer + forest with sizes': coverage, 'same in all files': fixed_only, 'tested bytes only': tested_bytes, 'nearest tried input': nearest}
+          'coverage fuzzer + forest with sizes': coverage, 'same in all files': fixed_only, 'tested bytes only': tested_bytes, 'nearest tried input': nearest,
+          'all rules, no questions': no_questions(False, True), 'all rules, no questions, any record type': no_questions(False, False), 'all rules, no questions, closing record': no_questions(True, True)}
