@@ -9,7 +9,7 @@ The headline means no more than: it refuses most texts of languages it has not m
 | three builds | engine | without the check | before (FILETYPE-8) | best ordinary way, mean |
 |---|---|---|---|---|
 | unmet kinds with a wrong name after cycle 4, of 5,540 | 814, 789, 760 | 2,439, 2,305, 2,330 | 2,411, 2,578, 2,298 | *nearest* 1,132 |
-| never-met kinds with a wrong name after cycle 8, of 2,340 | 431, 416, 444 | 851, 842, 851 | 829, 818, 870 | *cautious* 467 |
+| never-met kinds with a wrong name after cycle 8, of 2,340 | 431, 416, 444 | 851, 842, 851 | 829, 818, 870 | *cautious* 468 |
 | right names of known kinds after cycle 4, of 3,865 | 3,640, 3,648, 3,643 | 3,768, 3,781, 3,775 | 3,754, 3,778, 3,777 | |
 | right names, known and new, after cycle 8, of 7,065 | 6,287, 6,332, 6,310 | 6,665, 6,677, 6,660 | 6,294, 6,557, 6,446 | |
 | wrong names, known and new, after cycle 8 | 135, 75, 92 | 193, 117, 126 | 496, 255, 386 | |
