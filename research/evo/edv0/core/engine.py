@@ -20,7 +20,7 @@ class NMaxExceeded(Exception):
     pass
 
 
-V2_DEFAULTS = dict(two_sided=False, choice="random", over_cap="raise")  # core v2 flags; all OFF reproduces core v1 exactly
+V2_DEFAULTS = dict(two_sided=False, choice="random", over_cap="raise", repair=False)  # core v2 flags; all OFF reproduces core v1 exactly
 
 
 class Config(object):
@@ -34,15 +34,18 @@ class Config(object):
       over_cap     (item 1, COMPARE rev 0.2 rule) what happens when the learners emit more than N_max distinct rule texts: 'raise' (v1)
                    raises NMaxExceeded; 'cap' keeps the first N_max texts of the emission ledger (learner order, then each learner's own
                    emission order: emitted_order() if it has one, else its texts sorted), drops every other candidate BEFORE confirmation,
-                   labels the run capped and records the overflow. No re-run."""
+                   labels the run capped and records the overflow. No re-run.
+      repair       (item 3) after the list is closed and before confirmation, the engine's repair_stage (core/repair.py) shrinks, locates
+                   and repairs wrong answers taken from propose/repair questions; repaired candidates join the list beside the old ones,
+                   go through the same confirmation, and their texts count toward N_max under the stage's own stated share."""
     def __init__(self, flags, combine=SC.RULES_FIRST, K=0, N_max=None, tolerance=0.0, min_fire=1, check="mostly_accepted",
-                 two_sided=False, choice="random", over_cap="raise"):
+                 two_sided=False, choice="random", over_cap="raise", repair=False):
         self.flags, self.combine, self.K, self.N_max, self.tolerance, self.min_fire, self.check = dict(flags), combine, K, N_max, tolerance, min_fire, check
         if choice not in ("random", "split"):
             raise ValueError("choice must be 'random' or 'split'")
         if over_cap not in ("raise", "cap"):
             raise ValueError("over_cap must be 'raise' or 'cap'")
-        self.two_sided, self.choice, self.over_cap = two_sided, choice, over_cap
+        self.two_sided, self.choice, self.over_cap, self.repair = two_sided, choice, over_cap, repair
 
     def as_dict(self):
         d = dict(flags=self.flags, combine=self.combine, K=self.K, N_max=self.N_max, tolerance=self.tolerance, min_fire=self.min_fire, check=self.check)
@@ -62,8 +65,11 @@ class LearnerSpec(object):
 
 
 class UnifiedEngine(object):
-    def __init__(self, specs, config, checker, make_changed=None, say=lambda *a: None, store=None):
+    def __init__(self, specs, config, checker, make_changed=None, say=lambda *a: None, store=None, repair_stage=None):
         self.specs, self.cfg, self.checker, self.make_changed, self.say, self.store = specs, config, checker, make_changed, say, store
+        self.repair_stage = repair_stage
+        if config.repair and repair_stage is None:
+            raise ValueError("Config.repair needs a repair_stage")
         self.learners, self.closed, self.admitted, self.emitted, self.confirm_stats = [], [], [], set(), {}
         self.capped, self.overflow = False, 0
 
@@ -97,6 +103,12 @@ class UnifiedEngine(object):
         elif self.cfg.N_max is not None and len(self.emitted) > self.cfg.N_max:
             self._record("n_max", dict(emitted=len(self.emitted), N_max=self.cfg.N_max))
             raise NMaxExceeded("%d distinct rule texts emitted, N_max is %d" % (len(self.emitted), self.cfg.N_max))
+        if self.cfg.repair:  # item 3
+            have = {c.text for c in self.closed}
+            for c in self.repair_stage.run(self, seeds):
+                if c.text not in have:
+                    c.proposers = ["repair"]; self.closed.append(c); have.add(c.text)
+            self.emitted |= set(self.repair_stage.emitted_order())
         self.admitted = self._confirm(seeds, rng) if self.cfg.K > 0 else list(self.closed)
         self._record("closed_list", dict(candidates=len(self.closed), emitted=len(self.emitted), admitted=len(self.admitted),
                                          proposers={c.text[:80]: c.proposers for c in self.closed}, config_sha=self.cfg.sha()))
