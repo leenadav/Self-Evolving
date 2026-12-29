@@ -54,5 +54,15 @@ class WafAdapterTests(unittest.TestCase):
         self.assertIsNone(a.mutate); self.assertIsNone(a.menu); self.assertIsNone(a.ablated().menu)
 
 
+class HarnessTests(unittest.TestCase):
+    def test_harness_asks_the_checker_only_through_the_adapter(self):
+        """CF tier 2: the harness must not start checker.py itself (the old ask() is deleted); CHK appears only in the adapter's argv."""
+        with open(os.path.join(ROOT, "unified", "replay", "waf10_replay.py"), encoding="utf-8") as f:
+            src = f.read()
+        self.assertNotIn("def ask(", src)
+        uses = [ln for ln in src.splitlines() if "CHK" in ln and not ln.lstrip().startswith("#")]
+        self.assertTrue(all("WafAdapter([sys.executable, \"-I\", CHK])" in ln or "= sys.argv[1:7]" in ln for ln in uses), uses)
+
+
 if __name__ == "__main__":
     unittest.main()

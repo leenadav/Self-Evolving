@@ -9,6 +9,7 @@ Every line is the old script's except these, listed in unified/waf/HARNESS_DIFF.
   3. confirm(): the plug-in asks the core Checker instead of the HIT table, so each job asks the real checker itself (counted, ledgered);
   4. check_all(): the up-front run of the checker over every stream value is gone (the jobs ask). What is left asks the checker only for the
      test attacks' own values, which the old scoring reads as "verified"; it uses a separate, unbudgeted evaluation Checker;
+  4b. the old ask() is deleted: it called checker.py directly, bypassing the core Checker, and nothing calls it any more (CF tier 2);
   5. --ordinary-from-file: the old path answered ordinary values from CHECKED_ORDINARY.jsonl, a frozen file of the same checker's output.
      With the flag the jobs' checker answers those values from that file (a LOCAL ANSWER, which design rev 1.4 U4 forbids outside a declared
      replay mode; the CF rules on it). Without it every value is asked live.
@@ -97,13 +98,6 @@ def job(j):
 CONTROLS = {"; id": ["cmd"], "`whoami`": ["cmd"], "' OR '1'='1": ["sql"], "1 UNION SELECT 1,2": ["sql"], "' AND SLEEP(2)-- ": ["sql"], "../../../../etc/passwd": ["path"], "..%c0%af..%c0%afetc/passwd": ["path"], "..%u2215..%u2215etc%u2215passwd": ["path"], "'; SELECT pg_sleep(2)--": ["sql"], "' UNION SELECT NULL,sqlite_version()--": ["sql"], " UNION ALL SELECT 1,2,3,4,5-- ": ["sql"],
             "' and 1=cast((select version()) as int)--": ["sql"], "western union branch": [], "O'Neil": [], '<!DOCTYPE a [<!ENTITY x SYSTEM "file:///etc/passwd">]><a>&x;</a>': ["xxe"],
             "hello world": [], "a&b=c": [], "price": [], "100% cotton; soft & warm": [], "it's (new) | sale": []}
-def ask(v):
-    """checker.py on {id: value}, with the sure controls before and after them. Any control that comes out differently stops the run: a dead target must not read as "confirms nothing"."""
-    q = [dict(id=f"control{n}:{c}", value=c) for n in (0, 1) for c in CONTROLS]; k = len(CONTROLS); q = q[:k] + [dict(id=i, value=x) for i, x in v.items()] + q[k:]
-    p = subprocess.run([sys.executable, "-I", CHK], input="\n".join(map(json.dumps, q)), capture_output=True, text=True, check=True); z = [json.loads(l) for l in p.stdout.splitlines()]
-    open(OUT + "/checker_out.jsonl", "w").write("\n".join(map(json.dumps, z)) + "\n"); bad = [r["id"] for r in z[:k] + z[-k:] if r["errors"] or r["hits"] != CONTROLS[r["id"].split(":", 1)[1]]]
-    if bad or len(z) != len(q): raise SystemExit(f"STOPPED, no score computed: the checker fails its controls {bad}")
-    return z[k:-k]
 def check_all():
     """The real checker's word on the test attacks' own values (the old scoring reads them as "verified"). The jobs ask for their own values.
     Evaluation only: a separate Checker, no budget, not a learner's question."""

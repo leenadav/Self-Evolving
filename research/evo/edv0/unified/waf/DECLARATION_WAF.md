@@ -1,4 +1,4 @@
-# UNI-WAF declaration, rev 1: the WAF adapter and the WAF loop as a plug-in (declared BEFORE any run)
+# UNI-WAF declaration, rev 1.1 (CF tier-2 findings 1-3 fixed): the WAF adapter and the WAF loop as a plug-in (declared BEFORE any run)
 
 Rev 1 (rev 0 kept as DECLARATION_WAF_rev0_24355166.md) takes the CF's tier-1 rulings (29 Dec ~20:41Z, text only) and the Engineer's API
 answer (20:34Z). Changes:
@@ -50,18 +50,19 @@ check mostly_accepted (unused). Budget per job 200 (= STEP 100 × ROUNDS 2); the
 - vs waf12/run.py (e2d891e1): top identical. fit has the same code, line-wrapped differently and without the docstring. job differs: waf12's
   jobs are (seed, way) over a fixed OLD/STREAM, its confirm() takes one argument, and it returns "seen" instead of "called_ordinary".
   The learning steps (doubt order, STEP/ROUNDS, refit weights, line) are the same text.
-- The one change of behaviour: confirm() asks the core Checker (counted, ledgered, role "propose") instead of reading the HIT table.
+- The one change of behaviour: confirm() asks the core Checker (counted, ledgered, role "repair") instead of reading the HIT table.
 
 ## Tests (run here, synthetic only; Python 3.13.18, numpy 2.6.0, scikit-learn 1.10.0, scipy 1.18.1)
 - test_waf_plugin: **on all six arms (before, judge, ordinary, silent, random, all) the plug-in's result dict and model file bytes equal those
   of the old job() text** run with the old confirm(). The plug-in's charged questions equal the old "asked" (0 for before and judge). Nothing
   is admitted by the engine's check. Only role "repair" appears (every ask is in a refit round or the "all" sweep). The budget raises. Flag off runs nothing. 4 of 4 pass.
-- test_waf_adapter: 4 of 4. test_unified_adapter (allowlist, with the waf field): 6 of 6. waf_bytediff: exit 0.
+- test_waf_adapter: 4 of 4. test_unified_adapter (allowlist, with the waf field): 3 of 3 (an earlier note said 6; that count included other tests). waf_bytediff: exit 0.
 
 ## Declared points for the CF (each needs a ruling; none is a change to the core)
 - **D1 Allowlist extension.** The WAF items are JSON-lines records whose values are base64. The adapter's segmentation (U3, SUPPLIED) imports
   json (loads, dumps) and base64 (b64decode). The test gets a per-field FIELD_EXTRA entry, and "waf" joins UNIFIED_FIELDS. Everything else in
-  the list is unchanged, and the 15 planted bad adapters still fail. The checker is started with subprocess.Popen and communicate (no
+  the list is unchanged, and the 15 planted bad adapters still fail. ALLOWED_FROM now names the adapter.waf.adapter symbols for every
+  field, not only "waf" (harmless: another field importing them would still fail its own review), as the CF noted. The checker is started with subprocess.Popen and communicate (no
   subprocess.run, no sys). The runner passes the argv [python, -I, checker.py].
 - **D2 Ordinary learner hosted as a Learner.** core.learners.FallbackLearner has no checker, and UnifiedEngine runs only Learner specs. So the
   loop is a Learner with kind = "fallback" and candidates() = []: it is never admitted, and it decides every item through its own predictions.
@@ -100,7 +101,8 @@ check mostly_accepted (unused). Budget per job 200 (= STEP 100 × ROUNDS 2); the
   reported as SUPPLIED.
 - **D8 Coraza.** Coraza is not the checker. It runs the learned models in the harness (wafrun match, newhost/waf8/wafrun main.go 47971b7a,
   learned.go 7a7fba63), in isolation as before. The parity check "rule matches inside Coraza equal the lab's" is the old text.
-- **D9 The harness still holds the old ask() function text, now unused** (left as-is so that HARNESS_DIFF lists only real changes).
+- **D9 (rev 1.1) The old ask() is deleted from the harness.** It called checker.py directly, bypassing the core Checker, and nothing called it. The deletion is
+  listed in HARNESS_DIFF.txt, and tests/test_waf_adapter.py checks that the harness starts the checker only through the adapter.
 
 ## Match criterion
 REPLAY_WAF.md rev 2 as written (verdict line and bar outcomes, Coraza parity, per-number bands from the old-path spread + 0.005, the S2 miss
