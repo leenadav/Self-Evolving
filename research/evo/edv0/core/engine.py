@@ -20,7 +20,7 @@ class NMaxExceeded(Exception):
     pass
 
 
-V2_DEFAULTS = dict(two_sided=False, choice="random", over_cap="raise", repair=False)  # core v2 flags; all OFF reproduces core v1 exactly
+V2_DEFAULTS = dict(two_sided=False, choice="random", over_cap="raise", repair=False, probe=False)  # core v2 flags; all OFF reproduces core v1 exactly
 
 
 class Config(object):
@@ -37,15 +37,17 @@ class Config(object):
                    labels the run capped and records the overflow. No re-run.
       repair       (item 3) after the list is closed and before confirmation, the engine's repair_stage (core/repair.py) shrinks, locates
                    and repairs wrong answers taken from propose/repair questions; repaired candidates join the list beside the old ones,
-                   go through the same confirmation, and their texts count toward N_max under the stage's own stated share."""
+                   go through the same confirmation, and their texts count toward N_max under the stage's own stated share.
+      probe        (F3b) probe-and-prune (core/repair.py ProbeStage) on the closed list, before over_cap, repair and confirmation:
+                   rules whose fired probes are accepted beyond PROBE_TOL are dropped; probes are charged propose questions."""
     def __init__(self, flags, combine=SC.RULES_FIRST, K=0, N_max=None, tolerance=0.0, min_fire=1, check="mostly_accepted",
-                 two_sided=False, choice="random", over_cap="raise", repair=False):
+                 two_sided=False, choice="random", over_cap="raise", repair=False, probe=False):
         self.flags, self.combine, self.K, self.N_max, self.tolerance, self.min_fire, self.check = dict(flags), combine, K, N_max, tolerance, min_fire, check
         if choice not in ("random", "split"):
             raise ValueError("choice must be 'random' or 'split'")
         if over_cap not in ("raise", "cap"):
             raise ValueError("over_cap must be 'raise' or 'cap'")
-        self.two_sided, self.choice, self.over_cap, self.repair = two_sided, choice, over_cap, repair
+        self.two_sided, self.choice, self.over_cap, self.repair, self.probe = two_sided, choice, over_cap, repair, probe
 
     def as_dict(self):
         d = dict(flags=self.flags, combine=self.combine, K=self.K, N_max=self.N_max, tolerance=self.tolerance, min_fire=self.min_fire, check=self.check)
@@ -65,11 +67,13 @@ class LearnerSpec(object):
 
 
 class UnifiedEngine(object):
-    def __init__(self, specs, config, checker, make_changed=None, say=lambda *a: None, store=None, repair_stage=None):
+    def __init__(self, specs, config, checker, make_changed=None, say=lambda *a: None, store=None, repair_stage=None, probe_stage=None):
         self.specs, self.cfg, self.checker, self.make_changed, self.say, self.store = specs, config, checker, make_changed, say, store
-        self.repair_stage = repair_stage
+        self.repair_stage, self.probe_stage = repair_stage, probe_stage
         if config.repair and repair_stage is None:
             raise ValueError("Config.repair needs a repair_stage")
+        if config.probe and probe_stage is None:
+            raise ValueError("Config.probe needs a probe_stage")
         self.learners, self.closed, self.admitted, self.emitted, self.confirm_stats = [], [], [], set(), {}
         self.capped, self.overflow = False, 0
 
@@ -89,6 +93,10 @@ class UnifiedEngine(object):
                 else:
                     c.proposers = [sp.name]; merged[c.text] = c
         self.closed = list(merged.values())
+        if self.cfg.probe:  # F3b: before over_cap, repair and confirmation
+            self.closed = self.probe_stage.run(self, seeds)
+            if self.repair_stage is not None:
+                self.repair_stage.charged += self.probe_stage.charged  # probes are charged inside REPAIR_Q
         if self.cfg.N_max is not None and len(self.emitted) > self.cfg.N_max and self.cfg.over_cap == "cap":
             ledger = {}
             for ln in self.learners:

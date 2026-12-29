@@ -210,6 +210,24 @@ class Repair(unittest.TestCase):
         e, chk, st, _ = engine([item(r, 3), item(r, 9)], rq=R.RepairConfig(REPAIR_Q=1, SHRINK_MAX=64))
         self.assertLessEqual(st.stats()["charged"], 1)
 
+    def test_probe_and_prune_drops_rules_with_accepted_probes(self):
+        r = random.Random(5); seeds = [item(r, 1 + i % 2) for i in range(12)]
+        kc = K.KindConfig(**KC); chk = Checker(Raw(), budget=5000)
+        mk = lambda x, s, rr: bytes([x[0], rr.choice([1, 1 + 1, 3, 9])]) + x[1 + 1:]   # changes byte 1 only
+        spec = LearnerSpec("kinds", K.factory(kc, N_max=10 ** 6, shares={"kinds": 10 ** 6}))
+        ps = R.ProbeStage(R.RepairConfig.load_global(), mk)
+        e = UnifiedEngine([spec], Config({"kinds": True}, probe=True), chk, make_changed=mk, probe_stage=ps).run(seeds, random.Random(3))
+        recs = {x["rule"]: x for x in ps.stats()["records"]}
+        self.assertTrue(recs["in(1,{1,2})"]["pruned"])                       # its probes with value 3 are accepted
+        self.assertNotIn("in(1,{1,2})", [c.text for c in e.closed])
+        noprobe = [t for t, x in recs.items() if x["probes"] == 0]
+        self.assertTrue(noprobe and all(t in [c.text for c in e.closed] for t in noprobe))  # no fired probe: kept
+        self.assertEqual(chk.ledger.by_phase()["probe"]["questions"], ps.stats()["charged"])
+        self.assertNotIn("confirm", chk.ledger.by_role())
+        self.assertEqual(Config({"a": True}, probe=False).as_dict(), Config({"a": True}).as_dict())
+        with self.assertRaises(ValueError):
+            UnifiedEngine([], Config({}, probe=True), chk)
+
     def test_flag_off_default_and_needs_stage(self):
         self.assertEqual(Config({"a": True}, repair=False).as_dict(), Config({"a": True}).as_dict())
         with self.assertRaises(ValueError):

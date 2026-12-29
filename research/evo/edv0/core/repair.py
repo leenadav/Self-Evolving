@@ -15,7 +15,7 @@ Every program visited by C is a new text counted toward the 'repair' share of N_
 Repaired candidates are added beside the old ones and go through the same confirmation stage. Items answered in a shrink may serve as
 counterexamples for later repairs of the same rule only. A repair never reads a confirm-role or fenced cache entry (RT54 K1): only items
 whose FIRST role is propose or repair are counterexamples. W2 runs only when Config.two_sided is on (RT54 J1b); every repair carries a
-seed-value-pin flag (J1a/c). Part D (probe-and-prune) is not here: it waits for its own COMPARE slot."""
+seed-value-pin flag (J1a/c). Part D (probe-and-prune) is ProbeStage, its own flag Config.probe (F3b)."""
 import difflib
 import json
 import os
@@ -28,10 +28,11 @@ ASKED_ROLES = ("propose", "repair")
 
 
 class RepairConfig(object):
-    KEYS = ("REPAIR_Q", "SHRINK_MAX")
+    KEYS = ("REPAIR_Q", "SHRINK_MAX", "PROBE_N", "PROBE_TRIES", "PROBE_TOL")
 
-    def __init__(self, REPAIR_Q, SHRINK_MAX):
+    def __init__(self, REPAIR_Q, SHRINK_MAX, PROBE_N=None, PROBE_TRIES=None, PROBE_TOL=None):  # values: repair_bounds.json
         self.REPAIR_Q, self.SHRINK_MAX = REPAIR_Q, SHRINK_MAX
+        self.PROBE_N, self.PROBE_TRIES, self.PROBE_TOL = PROBE_N, PROBE_TRIES, PROBE_TOL
 
     @classmethod
     def load_global(cls, path=None):
@@ -244,6 +245,54 @@ def _sha(x):
 
 def is_term(node):
     return node[0] in ("len", "k", "pos", "u", "+", "-", "*", "//", "mod")
+
+
+class ProbeStage(object):
+    """F3b, probe-and-prune (COMPARE rev 0.8/0.10; ITEM3_DESIGN Part D). Flag Config.probe, default OFF. Run by the engine on the closed list
+    before over_cap, repair and confirmation. For each rule, PROBES are changed items made from the seeds by the field's make_changed (fixed
+    rng label corev2/item3/probe/v1) on which the rule fires: at most PROBE_N per rule, from at most PROBE_TRIES draws (free: no question).
+    The probes are asked with role 'propose', phase 'probe', charged inside REPAIR_Q (the repair stage continues from this count). A rule
+    is pruned when more than PROBE_TOL of its fired probes are accepted. Probes are cached, so the confirmation draw (unseen items only)
+    is disjoint from them. Probes and pruned rules are printed per build."""
+    LABEL = "corev2/item3/probe/v1"
+
+    def __init__(self, rcfg, make_changed):
+        self.rcfg, self.make_changed = rcfg, make_changed
+        self.charged, self.records = 0, []
+
+    def run(self, engine, seeds):
+        import hashlib
+        import random
+        chk = engine.checker
+        r = random.Random(int.from_bytes(hashlib.sha256(self.LABEL.encode()).digest(), "big"))
+        keep = []
+        for c in engine.closed:
+            probes, tries = [], 0
+            while len(probes) < self.rcfg.PROBE_N and tries < self.rcfg.PROBE_TRIES and seeds:
+                tries += 1
+                z = self.make_changed(r.choice(seeds), seeds, r)
+                if z not in probes and c.rule.viol(z, c.learner.view(z)):
+                    probes.append(z)
+            new = [z for z in probes if not chk.seen(z)]
+            if self.charged + len(new) > self.rcfg.REPAIR_Q:
+                keep.append(c); self.records.append(dict(rule=c.text, probes=0, skipped="REPAIR_Q")); continue
+            with chk.as_role("propose"):
+                chk.phase = "probe"
+                ans = chk.many(probes) if probes else []
+            self.charged += len(new)
+            acc = sum(bool(a) for a in ans)
+            pruned = bool(probes) and acc > self.rcfg.PROBE_TOL * len(probes)
+            self.records.append(dict(rule=c.text, probes=len(probes), charged=len(new), accepted=acc, pruned=pruned))
+            if not pruned:
+                keep.append(c)
+        engine._record("probe", self.stats())
+        return keep
+
+    def stats(self):
+        rs = self.records
+        return dict(rules=len(rs), probes=sum(x["probes"] for x in rs), charged=self.charged,
+                    pruned=sum(bool(x.get("pruned")) for x in rs), records=rs,
+                    config=dict(PROBE_N=self.rcfg.PROBE_N, PROBE_TRIES=self.rcfg.PROBE_TRIES, PROBE_TOL=self.rcfg.PROBE_TOL))
 
 
 class _Owner(object):
