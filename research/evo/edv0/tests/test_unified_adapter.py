@@ -19,7 +19,7 @@ ALLOWED_IMPORTS = {
     "subprocess": {"Popen", "PIPE", "DEVNULL"},
     "zlib": {"crc32", "adler32"},
 }
-ALLOWED_FROM = {"core.questions": {"Checker", "SilentChecker"}, "adapter.format.menu": {"build_menu", "ablated_menu"}, "adapter.format.config": {"CONTRADICTION"}, "adapter.pchk.config": {"BATCH", "BIN_ENV", "MAP_ENV", "TRANSPORTS"},
+ALLOWED_FROM = {"core.questions": {"Checker", "SilentChecker"}, "adapter.format.menu": {"build_menu", "ablated_menu"}, "adapter.format.config": {"CONTRADICTION"}, "adapter.pchk.config": {"BATCH", "BIN_ENV", "MAP_ENV", "TRANSPORTS", "SEL_DESIGN", "SEL_FINAL", "SPLIT_SHA8", "TRAFFIC_SHA256"},
                 "adapter.format.adapter": {"FormatAdapter", "mutate", "test_set", "read_item", "ParserOracle"}}
 REFUSED_NAMES = {"exec", "eval", "compile", "__import__", "importlib", "zipfile", "tarfile", "wave", "mimetypes", "email", "plistlib", "gzip", "lzma", "bz2", "json", "pickle", "struct", "sklearn", "numpy",
                  "getattr", "setattr", "delattr", "globals", "locals", "vars", "__builtins__", "__dict__", "__class__", "__subclasses__"}
@@ -29,8 +29,8 @@ OPEN_ONLY_IN = "read_item"    # the one place an adapter opens a file: an item, 
 
 UNIFIED_FIELDS = ("format", "traffic", "sample", "pchk")   # adapters built for the unified engine. adapter/protocol (EDv0 detector-driving) predates it and is not one of them
 # What one field may use beyond the common list (reviewed per field, ADAPTER_ALLOWLIST.md): the traffic field reads JSON-lines rows, so json.loads and nothing else of json
-FIELD_EXTRA_IMPORTS = {"traffic": {"json": {"loads"}}}   # and only in adapter/traffic/rows.py, inside the functions below (CF 20:20Z)
-JSON_LOADS_ONLY_IN = {"rows.py": ("filter_rows", "refused_needles")}
+FIELD_EXTRA_IMPORTS = {"traffic": {"json": {"loads"}}, "pchk": {"json": {"loads"}}}   # and only in adapter/traffic/rows.py, inside the functions below (CF 20:20Z)
+JSON_LOADS_ONLY_IN = {("traffic", "rows.py"): ("filter_rows", "refused_needles"), ("pchk", "loader.py"): ("rows_of", "split_of")}
 FIELD_EXTRA_FROM = {"traffic": {"adapter.traffic.config": {"SEL_FINAL", "SEL_DESIGN", "TRAFFIC_SHA256"}}}
 
 
@@ -49,7 +49,7 @@ def field_of(path):
 
 def check_file(path):
     field = field_of(path)
-    extra = FIELD_EXTRA_IMPORTS.get(field, {}) if os.path.basename(path) in JSON_LOADS_ONLY_IN else {}
+    extra = FIELD_EXTRA_IMPORTS.get(field, {}) if (field, os.path.basename(path)) in JSON_LOADS_ONLY_IN else {}
     allowed = dict(ALLOWED_IMPORTS); allowed.update(extra)
     allowed_from = dict(ALLOWED_FROM); allowed_from.update(FIELD_EXTRA_FROM.get(field, {}))
     refused = REFUSED_NAMES - set(extra)
@@ -89,8 +89,8 @@ def check_file(path):
                         problems.append("from %s import %s" % (mod, a.name))
         elif isinstance(n, ast.Name) and n.id in refused:
             problems.append("name %s" % n.id)
-        elif isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "json" and enclosing(n) not in JSON_LOADS_ONLY_IN.get(os.path.basename(path), ()):
-            problems.append("json.%s outside %s" % (n.attr, JSON_LOADS_ONLY_IN.get(os.path.basename(path), ())))
+        elif isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "json" and enclosing(n) not in JSON_LOADS_ONLY_IN.get((field, os.path.basename(path)), ()):
+            problems.append("json.%s outside %s" % (n.attr, JSON_LOADS_ONLY_IN.get((field, os.path.basename(path)), ())))
         elif isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in allowed and allowed[n.value.id] is not None:
             if n.attr not in allowed[n.value.id]:
                 problems.append("attribute %s.%s" % (n.value.id, n.attr))
@@ -130,6 +130,9 @@ def test_field_extras_are_per_field():
              ("traffic", "rows.py", "import json\ndef filter_rows(r):\n    return json.load(r)\n", True),
              ("traffic", "rows.py", "import json\ndef filter_rows(r):\n    return json.dump(r, 1)\n", True),
              ("traffic", "config.py", F, True), ("traffic", "other.py", F, True),
+             ("pchk", "loader.py", "import json\ndef rows_of(r):\n    return json.loads(r)\n", False), ("pchk", "loader.py", "import json\ndef split_of(r):\n    return json.loads(r)\n", False),
+             ("pchk", "loader.py", "import json\ndef other(r):\n    return json.loads(r)\n", True), ("pchk", "oracle.py", "import json\ndef rows_of(r):\n    return json.loads(r)\n", True),
+             ("pchk", "loader.py", "import json\ndef rows_of(r):\n    return json.dumps(r)\n", True),
              ("traffic", "rows.py", "import pickle\n", True), ("format", "rows.py", F, True),
              ("traffic", "rows.py", "from learners.fable.plugin import FableLearner\n", True),
              ("traffic", "rows.py", "def read_item(p):\n    return open(p, 'rb').read()\n", False))
