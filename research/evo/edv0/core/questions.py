@@ -121,14 +121,14 @@ class Checker(object):
 
     def choose(self, pool, k, rules, view=lambda x: None):
         """Core v2 item 2, for a learner's PROPOSE or REPAIR questions (never the confirmation set, R3): which k items of `pool` to ask next.
-        'random' (v1): the first k, in the learner's own order. 'split': the k items that split `rules` (objects with .viol(item, view)) most
+        'random' (v1): the first k of the pool exactly as given (no dedup, no cache filter). 'split': the k items that split `rules` (objects with .viol(item, view)) most
         evenly; an item's score is min(fire, not fire), an item whose firing pattern was already taken counts half, ties keep the pool order.
         Nothing is asked here and nothing is charged; the learner then asks the chosen items through many(), in its own role."""
         if self.role == "confirm":
             raise ValueError("the confirmation set is not chosen adaptively (R3)")
-        pool = [x for x in dict.fromkeys(pool) if x not in self.cache]
         if self.choice != "split" or not rules:
-            return pool[:k]
+            return list(pool)[:k]  # exactly the learner's own order, untouched (v1)
+        pool = [x for x in dict.fromkeys(pool) if x not in self.cache]
         pats = [tuple(bool(r.viol(x, view(x))) for r in rules) for x in pool]
         self.choose_calls += 1; self.choose_evals += len(pool) * len(rules)  # R3: the choice's compute is counted and printed
         n, taken, out = len(rules), {}, []
