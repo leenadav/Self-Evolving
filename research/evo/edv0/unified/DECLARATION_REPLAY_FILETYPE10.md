@@ -1,3 +1,5 @@
+> **WITHDRAWN (29 Dec): superseded by UNI-FT (PR #551, DECLARATION_FT.md rev 1), which governs FILETYPE-10 through the one engine. Do not use this file as a declaration; kept for the record.**
+
 # Replay declaration, rev 0: unified engine step 3 vs FILETYPE-10 (languages, "I don't know"), declared BEFORE any run
 
 29 Dec 2026, Engineer. Goes with REPLAY_FILETYPE.md rev 2.1, ADDENDUM_CORE.md rev 1 and FILETYPE_VERSIONS.md (f3b1db2c). **Label: DEV-BURNED, REGRESSION ONLY.**

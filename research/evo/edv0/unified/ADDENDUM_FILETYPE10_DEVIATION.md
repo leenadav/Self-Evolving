@@ -1,3 +1,5 @@
+> **WITHDRAWN (29 Dec): superseded by UNI-FT (PR #551, DECLARATION_FT.md rev 1), which governs FILETYPE-10 through the one engine. Do not use this file as a declaration; kept for the record.**
+
 # Dated addendum to REPLAY_FILETYPE.md rev 2.1: deviation of the FILETYPE-10 unified path (29 Dec 2026, Engineer; CF condition 1, 20:35Z)
 
 REPLAY_FILETYPE.md rev 2.1 says the unified path runs "through the one engine with the FILETYPE adapter (combine mode b, the logistic half as its ordinary learner), flag on".
