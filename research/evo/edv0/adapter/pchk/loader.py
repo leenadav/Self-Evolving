@@ -4,7 +4,8 @@ and returns per family token the distinct TRAIN-HALF originals as (transport, by
 
 Closed source list (rule A2 item 3): every byte comes from rows of traffic_dev a2e48364 whose label token is a SEL-DESIGN token; a SEL-FINAL row is refused and counted; rows
 of any other label (reserve, '!' outcome rows) are not read into items and only counted. No test-half message is returned (it is counted only). Messages byte-equal to a
-SEL-FINAL message (the KH's yes/no answers, supplied after the freeze) are dropped by drop_final_equal and counted per family. Nothing here names a family: tokens only."""
+SEL-FINAL message (the KH's yes/no answers, supplied after the freeze) are dropped by drop_final_equal and counted per family. Nothing here names a family: tokens only.
+Note: every row of the dev file is PARSED (json, label hash) so that it can be counted; a SEL-FINAL or other-label row is never kept and its hex is never decoded."""
 import hashlib
 import json
 

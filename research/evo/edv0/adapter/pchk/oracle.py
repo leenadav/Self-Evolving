@@ -5,8 +5,7 @@ One oracle is bound to ONE family X. A question is one message (transport, bytes
 no detected label, no other family, no error text. An 'E' reply (no isolated matcher for X on this transport, or an internal error) is a bug that voids the build:
 it raises, it is never turned into an answer.
 
-Fence (rule A2): messages whose sha256 is in the digest list answer False through the same path, are charged like any question by the core, and cost about the same
-time (the server runs X's matcher on an all-zero message of the same length and the reply is discarded). There is no distinct 'refused' value. The count is kept in the
+Fence (rule A2): a message the fence holds answers False through the same path, is charged like any question by the core, and costs about the same time (the server runs X's matcher on an all-zero message of the same length and the reply is discarded). There is no distinct 'refused' value. The count is kept in the
 oracle for the judge and is not part of any answer. Latency matching is approximate; no arm reads timing (code read).
 Exec-only: the binary path is read by this oracle from the environment and never given to an arm."""
 import hashlib
@@ -25,8 +24,15 @@ def read_item(path):
         return f.read()
 
 
-def digest(transport, data):
-    return hashlib.sha256(transport.encode() + b"\0" + data).hexdigest()
+def digest(data):
+    """The digest of a message as the test maker and the KH's fence list define it: sha256 of the raw bytes alone (no transport)."""
+    return hashlib.sha256(data).hexdigest()
+
+
+def digest_fence(digests):
+    """A fence from a set of sha256(data) hex digests, built the way Baselines' maker and the KH's lists build theirs. Returns fenced(transport, data) -> bool."""
+    held = frozenset(digests)
+    return lambda transport, data: digest(data) in held
 
 
 def load_map(raw):
@@ -40,10 +46,11 @@ def load_map(raw):
 
 
 class ProtocolOracle(object):
-    def __init__(self, family, allowed, fence=(), binary=None, argv=None):
+    def __init__(self, family, allowed, fence=None, binary=None, argv=None):
+        """fence: a callable fenced(transport, data) -> bool (the KH's yes/no script wrapped, or digest_fence(digests)); None = nothing fenced."""
         if family not in allowed:
             raise ValueError("family %r is not one of the allowed families: refused, the build is void" % (family,))
-        self.family, self.fence = family, frozenset(fence)
+        self.family, self.fence = family, fence or (lambda transport, data: False)
         cmd = argv if argv is not None else [binary or os.environ[BIN_ENV]]
         self._p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=1, universal_newlines=True)
         self._judge_fenced, self.digests = 0, []
@@ -68,8 +75,8 @@ class ProtocolOracle(object):
         for transport, data in items:
             if transport not in TRANSPORTS:
                 raise CheckerError("unknown transport %r" % (transport,))
-            d = digest(transport, data); self.digests.append(d)
-            fenced = d in self.fence
+            self.digests.append(digest(data))
+            fenced = bool(self.fence(transport, data))
             reply = self._call("ask %s %s %s" % (self.family, transport, (b"\0" * len(data) if fenced else data).hex()))
             if reply not in ("0", "1"):
                 if transport not in self.transports and reply == "E":
