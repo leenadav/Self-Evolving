@@ -40,17 +40,17 @@ def seeds_of(f): r = random.Random("seeds %s" % f.seed); return [f.make(r) for _
 
 def solve(a):
     (seed, fams), arm, L = a; f = I.Format(seed, fams); ad = FormatAdapter("invented", None); from core.questions import Checker; import hashlib
-    key = lambda x: hashlib.sha256(x).hexdigest()[:16]; S = seeds_of(f); o = Checker(I.Raw(f), B, key); t0 = time.time()
+    key = lambda x: hashlib.sha256(x).hexdigest()[:16]; S = seeds_of(f); o = Checker(I.Raw(f), B, key); t0 = time.time(); c0 = time.process_time()
     cfg = dict(CONFIG, flags={"composition": True, "llm_proposer": arm != "off"}); specs = [proposer(ad, Said(L), len(L)), composition_spec(ad)]
     e = UnifiedEngine(specs, Config(**cfg), o, make_changed=ad.mutate); crash = None
     try: e.run(S, random.Random("engine %s" % f.seed))
     except Exception as x: crash = repr(x)[:200]
-    dt = time.time() - t0; t = random.Random("test %s" % f.seed); files = [f.make(t) for _ in range(40)]; T, y, _ = test_set(files, Checker(I.Raw(f), None, key), t)
+    dt = time.time() - t0; cpu = time.process_time() - c0; t = random.Random("test %s" % f.seed); files = [f.make(t) for _ in range(40)]; T, y, _ = test_set(files, Checker(I.Raw(f), None, key), t)
     yes = lambda x: e.verdict(x).p_yes() >= .5
     valid = sum(yes(f.make(t)) for _ in range(100)) / 100; caught = [sum(not yes(f.make(t, i)) for _ in range(60)) / 60 for i in range(2)]
     log = e.learners[0].log if arm != "off" and e.learners else []
     return dict(seed=f.seed, arm=arm, rels=[(k.name, k.text) for k in f.rels], balanced=SC.balanced(y, [yes(x) for x in T])[0], valid=valid, caught=caught, found=[valid >= .95 and c >= .9 for c in caught],
-                questions=o.used, emitted=len(e.emitted), seconds=dt, crash=crash, written=len(L), status={s: sum(r["status"] == s for r in log) for s in ("refused", "no fit", "fits by luck", "time", "kept")},
+                questions=o.used, emitted=len(e.emitted), seconds=dt, cpu_seconds=cpu, crash=crash, written=len(L), status={s: sum(r["status"] == s for r in log) for s in ("refused", "no fit", "fits by luck", "time", "kept")},
                 rules=[(c.text[:160], c.proposers) for c in e.admitted], log=log if arm != "randomtime" else [])
 
 

@@ -111,6 +111,8 @@ class ProposerLearner(Learner):
             x = bytearray(r.choice(S)); q = r.randrange(len(x)); x[q] = r.choice([r.randrange(256), x[q] ^ 1 << r.randrange(8)]); touched = {q}
             for step in range(3):
                 broken = [k for k in self.rules if k.viol(bytes(x), None)]
+                if broken:
+                    out.add(bytes(x))     # asked as it is too: a rule with a needless part is broken by a change that the checker lets pass
                 if not broken:
                     break
                 k = r.choice(broken); ways = []
@@ -128,9 +130,8 @@ class ProposerLearner(Learner):
                 if not ways:
                     break
                 p, v = r.choice(ways); x[p] = v; touched.add(p % len(x))
-            if bytes(x) not in S:
-                out.add(bytes(x))
-        return sorted(out)
+            out.add(bytes(x))
+        return sorted(out - set(S))
 
     def duel(self):
         self.o.phase = "writer duel"

@@ -19,6 +19,10 @@ the prompt, grammar and solver were tuned only on the 4 dev formats (families D1
 `random` goes to the test: MiniCPM5 2B. Qwen3 0.6B wrote mostly empty rules and was dropped by eye. After this table one line of the solver changed (an unknown added constant
 is now also tried next to an unknown factor), for all writers alike.
 
+**Second change before any test result** (from the dev run of `randomtime`, where only 0.745 of valid files were accepted): the learner now also asks the checker about
+copies with a single change, and drops a rule that an accepted copy breaks. For all writers alike. The test shapes were being written by the model at that time;
+writing does not depend on this code, and no test score existed.
+
 **Measure.** A relation is FOUND if the engine then rejects at least 90% of files that break only it, and still accepts at least 95% of valid files. Out of 48.
 
 **Reading, fixed now.** Intervals: 90%, bootstrap over the 24 formats, of the paired difference in relations found.
