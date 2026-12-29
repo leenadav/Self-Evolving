@@ -160,20 +160,28 @@ def test_confirmation_draw_uses_its_own_rng_core_v11():
     assert c != a                                                             # a different label draws a different set
 
 
-def test_confirmation_rng_depends_on_the_closed_list_and_is_ledgered_core_v11():
+def test_confirmation_draw_does_not_depend_on_the_closed_list_but_the_hash_is_ledgered_first_core_v11():
     spec, mut = _confirm_fixture()
     class L1(Toy):
         def candidates(self): return [Candidate("no z", R("z", "no z"), self)]
     spec1 = LearnerSpec("l", lambda c, s, r, say: L1(c, s, r, say))
-    a, ea, _ = _asked_confirm("lab", 1, (spec, mut)); b, eb, _ = _asked_confirm("lab", 1, (spec1, mut))
-    assert ea.list_hash() != eb.list_hash() and a != b
+    _, ea, ca = _asked_confirm("lab", 1, (spec, mut)); _, eb, cb = _asked_confirm("lab", 1, (spec1, mut))
+    assert ea.list_hash() != eb.list_hash()                                   # two different closed lists ...
+    assert ea.confirm_drawn == eb.confirm_drawn and len(ea.confirm_drawn) >= 20   # ... the SAME drawn candidates before the already-asked filter (RT55 D1)
     class Store:
-        rows = []
+        def __init__(self): self.rows = []
         def append(self, *x): self.rows.append(x)
     st = Store(); chk = Checker(Raw(), budget=200)
-    UnifiedEngine([spec], Config({"l": True}, K=5, min_fire=1, confirm_label="lab"), chk, make_changed=mut, store=st).run(["aab"], random.Random(1))
+    e = UnifiedEngine([spec], Config({"l": True}, K=5, min_fire=1, confirm_label="lab"), chk, make_changed=mut, store=st); e.run(["aab"], random.Random(1))
+    stages = [x[2]["stage"] for x in st.rows if "stage" in x[2]]
     rec = [x[2] for x in st.rows if x[2].get("stage") == "confirm_rng"]
     assert len(rec) == 1 and rec[0]["label"] == "lab" and rec[0]["list_hash"] == ea.list_hash() and rec[0]["candidates"] == 2
+    assert stages.index("confirm_rng") < stages.index("confirm")              # the hash is recorded before the draw's questions are asked (C3)
+    assert any("closed list %s" % ea.list_hash() in note for _, note in chk.ledger.notes)
+    done = [x[2] for x in st.rows if x[2].get("stage") == "confirm"][0]
+    assert done["drawn"] == len(e.confirm_drawn) and done["skipped_already_asked"] == e.confirm_skipped and "drawn_sha" in done   # D2
+    first_note_at = [at for at, note in chk.ledger.notes if "closed list" in note][0]
+    assert first_note_at <= min(r[0] for r in chk.ledger.rows if r[1] == "confirm")   # the note precedes the first confirmation question in the ledger
 
 
 def test_confirmation_needs_a_label_and_k0_is_unchanged_core_v11():
