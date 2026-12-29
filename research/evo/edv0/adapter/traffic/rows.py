@@ -35,12 +35,12 @@ def check_split(text):
         raise SystemExit("split lists overlap or do not cover 22 families: refused")
 
 
-def filter_rows(raw, keep_final=()):
-    """The traffic bytes without the rows of every SEL-FINAL family not in keep_final (line bytes kept, order kept).
+def filter_rows(raw):
+    """The traffic bytes without the rows of every SEL-FINAL family (line bytes kept, order kept). There is no argument that keeps one: this adapter cannot be used to read SEL-FINAL rows.
     Returns (data, rows kept, rows refused). The registered sha of the input is checked first."""
     if digest(raw) != TRAFFIC_SHA256:
         raise SystemExit("traffic file sha256 is not the registered dev traffic: refused")
-    refuse = set(SEL_FINAL) - set(keep_final)
+    refuse = set(SEL_FINAL)
     out, kept, refused = [], 0, 0
     for line in raw.split(b"\n"):
         if not line.strip():

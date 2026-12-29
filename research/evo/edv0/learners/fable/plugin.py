@@ -14,17 +14,27 @@ from core.learners import Learner
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUNNER = os.path.join(HERE, "run_nested.py")
-PINNED = {"learn.py": "bab836f3", "core.py": "a981da45", "run.py": "ba824ca6"}   # first 8 hex of sha256, as FABLE-BASE-1 / REPLAY_PROTOCOL name them
+PINS = os.path.join(HERE, "PINS.json")    # every .py file of fable_dev (any depth) -> full sha256; learn.py bab836f3, core.py a981da45, run.py ba824ca6 are among them
+
+
+def listing(fable_dev):
+    """{relative path: sha256} of every file of fable_dev (any depth, __pycache__ excluded), to show that a run wrote nothing into it."""
+    out = {}
+    for d, ds, fs in os.walk(fable_dev):
+        ds[:] = sorted(x for x in ds if x != "__pycache__")
+        for f in sorted(fs):
+            p = os.path.join(d, f)
+            with open(p, "rb") as fh:
+                out[os.path.relpath(p, fable_dev)] = hashlib.sha256(fh.read()).hexdigest()
+    return out
 
 
 def pinned_ok(fable_dev):
-    bad = []
-    for name, want in PINNED.items():
-        with open(os.path.join(fable_dev, name), "rb") as f:
-            got = hashlib.sha256(f.read()).hexdigest()
-        if not got.startswith(want):
-            bad.append((name, got[:8], want))
-    return bad
+    """Mismatches between fable_dev's .py files and PINS.json: a changed, missing or extra file. Empty list = every file is the pinned one."""
+    with open(PINS) as f:
+        want = json.load(f)
+    have = {k: v for k, v in listing(fable_dev).items() if k.endswith(".py")}
+    return sorted([(k, have.get(k, "missing")[:8], want.get(k, "extra")[:8]) for k in set(want) | set(have) if have.get(k) != want.get(k)])
 
 
 class FableLearner(Learner):
@@ -44,7 +54,7 @@ class FableLearner(Learner):
         if bad:
             raise SystemExit("fable_dev files differ from the pin: %s" % bad)
         cmd = [self.python, "-B", RUNNER, self.fable_dev, self.traffic, self.out_json, str(self.procs), "1" if self.controls else "0"] + self.targets
-        r = subprocess.run(cmd, cwd=self.fable_dev)
+        r = subprocess.run(cmd, cwd=self.fable_dev)   # cwd = fable_dev and -B: nothing is written into it (the runner lists it before and after)
         if r.returncode != 0:
             raise SystemExit("fable learner failed, rc %d" % r.returncode)
         with open(self.out_json) as f:

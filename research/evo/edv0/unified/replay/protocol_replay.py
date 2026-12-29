@@ -14,7 +14,7 @@ sys.path[:0] = [ROOT, os.path.join(ROOT, "unified")]
 from adapter.traffic import rows as R
 from adapter.traffic.config import CONFIG, MENU, PROCS, SEL_DESIGN
 from wire_traffic import traffic_engine
-from learners.fable.plugin import pinned_ok
+from learners.fable.plugin import pinned_ok, listing
 
 LABEL = "replay mode: confirmation off, so this does not show no-harm for the K>0 config"
 
@@ -34,10 +34,10 @@ def main(argv=None):
     with open(dst, "wb") as f:
         f.write(data)
     out_json = os.path.join(a.out, "learner_out.json")
-    t0 = time.time()
+    t0 = time.time(); before = listing(a.fable_dev)
     eng = traffic_engine(a.fable_dev, SEL_DESIGN, out_json, CONFIG, a.procs, controls=not a.no_controls, say=lambda s: print(s, flush=True))
     eng.run([dst], random.Random(0))
-    ln = eng.learners[0]
+    ln = eng.learners[0]; after = listing(a.fable_dev)
     res_path = os.path.join(a.out, "result.json")
     with open(res_path, "w") as f:
         json.dump({MENU: ln.result}, f, indent=1, sort_keys=True)
@@ -50,7 +50,7 @@ def main(argv=None):
             hits += sum(1 for n in needles if n in text)
     line = {"tool": "protocol_replay.py", "label": LABEL, "config_sha256": eng.cfg.sha(), "config": eng.cfg.as_dict(), "traffic_sha256": R.digest(R.read_item(a.traffic)),
             "design_input_sha256": R.digest(data), "rows_kept": kept, "rows_refused": refused, "split_sha256": R.digest(R.read_item(a.split)),
-            "fable_pinned_mismatch": pinned_ok(a.fable_dev), "emitted_rule_texts": len(eng.emitted), "questions_asked": 0, "scan_hits": hits,
+            "fable_pinned_mismatch": pinned_ok(a.fable_dev), "fable_dev_unchanged_by_run": before == after, "fable_dev_files": len(after), "emitted_rule_texts": len(eng.emitted), "questions_asked": 0, "scan_hits": hits,
             "output_sha256": R.digest(R.read_item(res_path)), "seconds": round(time.time() - t0)}
     with open(os.path.join(a.out, "manifest.jsonl"), "a") as f:
         f.write(json.dumps(line, sort_keys=True) + "\n")
