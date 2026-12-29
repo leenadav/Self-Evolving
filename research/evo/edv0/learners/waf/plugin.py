@@ -14,9 +14,13 @@ import hashlib, random, numpy as np
 from sklearn.linear_model import SGDClassifier
 
 from core.learners import Learner
+from core.scoring import Verdict
 
 sha = lambda s: hashlib.sha256(s.encode("utf-8", "replace")).hexdigest()
 G = ("X", "NL", "LEG", "L", "VR", "REQ", "F0", "raw", "split", "OUT", "STEP", "ROUNDS", "FPR", "EPS")   # the old script's globals the functions read
+
+
+X = NL = LEG = L = VR = REQ = F0 = raw = split = OUT = STEP = ROUNDS = FPR = EPS = None   # set by bind() before a job runs
 
 
 def bind(**state):
@@ -67,9 +71,12 @@ _ASK = None   # the checker the current job asks; set by WafLoopLearner.guess()
 
 
 def confirm(j, y, attack):
-    """The checker's word: True = it saw the value attack a target. False = it did not, which it cannot tell from ordinary.
-    Replaces the old `return HIT[raw[y]]`: the value is asked through the core Checker (counted, ledgered, charged)."""
-    return _ASK(raw[y])
+    """The checker's word: True = it saw the value attack a target. False = it did not, which it cannot tell from ordinary (UNCONFIRMED,
+    never "ordinary": the core ledger records the raw False; what it means is decided here and in job(), as in WAF-8).
+    Replaces the old `return HIT[raw[y]]`: the value is asked through the core Checker (counted, ledgered, charged). Every ask of the loop
+    happens in an ask-and-refit round (or the "all" arm's sweep), so it carries the role "repair" (Engineer, 29 Dec)."""
+    with _ASK.as_role("repair"):
+        return _ASK(raw[y])
 
 
 class WafLoopLearner(Learner):
@@ -89,8 +96,8 @@ class WafLoopLearner(Learner):
         bind(**self.state)
         _ASK = self.checker
         try:
-            with self.checker.as_role("propose"):
-                self.checker.phase = "waf_loop:%s" % self.j[2]
+            self.checker.phase = "waf_loop:%s" % self.j[2]
+            with self.checker.as_role("propose"):   # the first fit asks nothing; every ask is a refit round's, role "repair" (confirm())
                 self.result = job(self.j)[1]
         finally:
             _ASK = None
@@ -98,9 +105,14 @@ class WafLoopLearner(Learner):
     def candidates(self):
         return []
 
-    def verdict(self, request_id):
-        """True = the learned line blocks this request (as the old 'pred'); None if the request was not scored by the job."""
+    def blocks(self, request_id):
+        """True = the learned line blocks this request (as the old 'pred'); None if the job did not score the request."""
         return self.result["pred"].get(request_id)
+
+    def verdict(self, request_id):
+        """A scoring.Verdict: yes (1.0) = attack, blocked; no (0.0) = let through. decided=True: an ordinary learner decides every item it scores."""
+        b = self.blocks(request_id)
+        return None if b is None else Verdict.yes_no(1.0 if b else 0.0, decided=True)
 
 
 def factory(j, state):

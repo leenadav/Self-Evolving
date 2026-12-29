@@ -96,7 +96,8 @@ class WafPluginTests(unittest.TestCase):
                 asked_checker = 0 if way in ("before", "judge") else want["asked"]
                 self.assertEqual(chk.used, asked_checker, way)
                 self.assertEqual(eng.admitted, [], way)          # an ordinary learner: nothing is admitted by the check
-                self.assertEqual(set(chk.ledger.by_role()) - {"propose"}, set(), way)
+                self.assertEqual(set(chk.ledger.by_role()) - {"repair"}, set(), way)          # every ask is a refit round's
+                v = eng.learners[0].verdict(state["REQ"][state["F0"][0]]["id"]); self.assertTrue(v.decided)
 
     def test_budget_is_enforced(self):
         state, hit = synthetic(1)

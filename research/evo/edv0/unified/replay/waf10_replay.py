@@ -24,6 +24,7 @@ from core.engine import UnifiedEngine, LearnerSpec, Config
 from core.questions import Checker
 import learners.waf.plugin as PLUGIN
 LABEL = "replay mode: confirmation off, so this does not show no-harm for the K>0 config"
+D5_LABEL = "ordinary values answered from the frozen CHECKED_ORDINARY file, replay only"   # CF ruling D5, word for word
 D, VAL, BIN, OUT, CHK, CHO = sys.argv[1:7]; FROM_FILE = "--ordinary-from-file" in sys.argv; ADA = WafAdapter([sys.executable, "-I", CHK])
 KINDS, SEEDS = ("cmdexe",), range(100, 105)
 STEP, ROUNDS, FPR, CAP, EPS = 100, 2, .005, 10, 1e-5
@@ -182,5 +183,6 @@ def main():
         tab(("before", 0)), tab(q), tab(("ordinary", "real")), tab(("random", "real")), tab(("all", "real")), tab(("judge", 0)),
         tab(("before", 0), "far"), tab(q, "far"), tab(q, "verified_attacks"), tab(q, "tests"), tab(("before", 0), "verified"), tab(q, "verified"),
         tab(("before", 0), "fp"), tab(q, "fp"), tab(("before", 0), "old"), tab(q, "old"), same, total, jnote)
-    o = LABEL + ". " + o; print("OUTCOME", o); json.dump(dict(outcome=o, verdict=V, checked_now=chk, coraza_equal=[same, total], rows=[dict(kind=j[0], split=j[1], way=j[2], checker=j[3], **r) for j, r in R.items()]), open(OUT + "/result.json", "w"), indent=1, default=lambda x: x.item())
+    o = LABEL + ". " + (D5_LABEL + ". " if FROM_FILE else "") + o + " (The 'verified' readout is agreement with the same checker, not independent verification; its %d evaluation questions were asked by the judge only, outside every budget.)" % chk[0]
+    print("evaluation checker (judge only, outside every budget): %d values, %d with an error" % chk); print("OUTCOME", o); json.dump(dict(outcome=o, verdict=V, checked_now=chk, coraza_equal=[same, total], rows=[dict(kind=j[0], split=j[1], way=j[2], checker=j[3], **r) for j, r in R.items()]), open(OUT + "/result.json", "w"), indent=1, default=lambda x: x.item())
 if __name__ == "__main__": main()
