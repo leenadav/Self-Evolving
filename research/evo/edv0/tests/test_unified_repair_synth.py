@@ -85,6 +85,30 @@ def as_message(item):
     return item[0], item[1]
 
 
+def synth_items(rows):
+    return [(r["transport"], bytes.fromhex(r["hex"])) for r in rows]
+
+
+class LabelRaw(object):
+    """A toy protocol checker on the synthetic rows: is this message accepted as `target`? (from the rows' own labels; no real oracle)"""
+    def __init__(self, rows, target):
+        self.ok = {(r["transport"], bytes.fromhex(r["hex"])) for r in rows if r["label"] == target}
+
+    def answer(self, xs):
+        return [x in self.ok for x in xs]
+
+    def close(self):
+        pass
+
+
+def sb(rows, target, **kw):
+    return SP.SynthBLearner(None, rows, target, as_message, labels="supplied", **kw)
+
+
+def s0(rows, target, **kw):
+    return SP.Synth0Learner(None, rows, target, as_message, labels="supplied", **kw)
+
+
 class Hosting(unittest.TestCase):
     def test_hosted_files_byte_identical_to_main(self):
         sys.path.insert(0, os.path.join(H.EDV0, "unified", "tools"))
@@ -131,7 +155,9 @@ class Repair(unittest.TestCase):
         self.assertEqual(eng.closed[0].proposers, ["repair"])
         self.assertGreater(len(eng.emitted), 1); self.assertEqual(len(eng.emitted), ln.stats["emitted"])
         self.assertEqual(ck.ledger.by_role(), {"repair": {"questions": 4, "accepted": 2}})
+        self.assertEqual(ln.stats["view_builds"], 0)
         self.assertTrue(eng.verdict(b"\x15aaa").decided); self.assertFalse(eng.verdict(b"\x16aaa").decided)
+        self.assertEqual(ln.stats["view_builds"], 2); self.assertEqual(ln.stats["builds"], ln.stats["check_builds"] + 2)
 
     def test_n_max_counts_pruned_diffs(self):
         tree = ToyTree()
@@ -159,40 +185,45 @@ class Synth(unittest.TestCase):
     def test_synth_b_tap_is_transparent_and_settings_restored(self):
         L = SP.synth_b_module(); rows = synth_rows()
         before = dict(L.SETTINGS)
-        sb = SP.SynthBLearner(None, rows, "pa", as_message).fit()
+        sbl = sb(rows, "pa").fit()
         self.assertEqual(L.SETTINGS, before)
         L.configure(tolerance="0", transforms="all", min_branch=3, library="menu")
         try:
             plain = L.profile([{"data": bytes.fromhex(r["hex"]), "transport": r["transport"], "label": r["label"]} for r in rows], "pa", policy="core")
         finally:
             L.SETTINGS.clear(); L.SETTINGS.update(before); L.TRANSFORMS = L.TRANSFORM_SETS[before["transforms"]]
-        self.assertEqual([r.text for r in sb.rules], [SP.ProfileRule(L.to_profile1(plain)).text])
-        self.assertEqual(sb.info["settings"]["tolerance"], "0")
+        self.assertEqual([r.text for r in sbl.rules], [SP.ProfileRule(L.to_profile1(plain)).text])   # on STRUCT-0's synthetic rows only
+        self.assertEqual(sbl.info["settings"]["tolerance"], "0"); self.assertEqual(sbl.info["labels"], "SUPPLIED")
 
     def test_synth_b_counts_select_texts_and_matches_compiler(self):
-        rows = synth_rows(); sb = SP.SynthBLearner(None, rows, "pa", as_message).fit()
-        self.assertEqual(len(sb.candidates()), 1); self.assertGreaterEqual(len(sb.emitted()), 2)
+        rows = synth_rows(); b = sb(rows, "pa").fit()
+        self.assertEqual(len(b.candidates()), 1)
+        self.assertGreaterEqual(b.info["search_bound"], b.info["select_calls"])
+        self.assertGreaterEqual(len(b.emitted()), b.info["search_bound"] + 1)
         p1 = SP.compiler()
         for r in rows:
             t, d = r["transport"], bytes.fromhex(r["hex"])
-            self.assertEqual(sb.view((t, d))[sb.rules[0].text], bool(p1.matches(sb.rules[0].doc, t, d)))
+            self.assertEqual(b.view((t, d))[b.rules[0].text], bool(p1.matches(b.rules[0].doc, t, d)))
 
     def test_compiler_refusal_counted_not_admitted(self):
-        sb = SP.SynthBLearner(None, synth_rows(), "pc", as_message).fit()     # a TCP text family: tv atom without a lenfield frame
-        self.assertEqual(sb.candidates(), []); self.assertIn("frame has no end", sb.info["refused"])
-        self.assertGreaterEqual(len(sb.emitted()), 1)
+        b = sb(synth_rows(), "pc").fit()     # a TCP text family: tv atom without a lenfield frame
+        self.assertEqual(b.candidates(), []); self.assertIn("frame has no end", b.info["refused"])
+        self.assertGreaterEqual(len(b.emitted()), 1)
 
     def test_synth0_candidates_capped_and_built_counted(self):
         from run import synth as SY
-        s0 = SP.Synth0Learner(None, synth_rows(), "pa", as_message).fit()
-        self.assertTrue(1 <= len(s0.candidates()) <= SY.CAP)
-        self.assertGreaterEqual(len(s0.emitted()), len(s0.candidates())); self.assertEqual(s0.info["built"] >= len(s0.candidates()), True)
+        path0 = list(sys.path)
+        z = s0(synth_rows(), "pa").fit()
+        self.assertEqual(sys.path, path0)
+        self.assertTrue(1 <= len(z.candidates()) <= SY.CAP)
+        self.assertGreaterEqual(z.info["built"], len(z.candidates())); self.assertGreater(z.info["search_bound"], 0)
+        self.assertGreaterEqual(len(z.emitted()), z.info["search_bound"] + len(z.candidates()))
 
     def test_side_by_side_closed_list_and_no_questions(self):
         rows = synth_rows(); ck = Checker(ToyRaw(), budget=10)
-        specs = [LearnerSpec("synth_b", lambda c, s, rng, say: SP.SynthBLearner(c, rows, "pa", as_message)),
-                 LearnerSpec("synth0", lambda c, s, rng, say: SP.Synth0Learner(c, rows, "pa", as_message)),
-                 LearnerSpec("synth_b_twin", lambda c, s, rng, say: SP.SynthBLearner(c, rows, "pa", as_message))]
+        specs = [LearnerSpec("synth_b", lambda c, s, rng, say: sb(rows, "pa")),
+                 LearnerSpec("synth0", lambda c, s, rng, say: s0(rows, "pa")),
+                 LearnerSpec("synth_b_twin", lambda c, s, rng, say: sb(rows, "pa"))]
         eng = UnifiedEngine(specs, Config({"synth_b": True, "synth0": True, "synth_b_twin": True}), ck).run([], random.Random(1))
         texts = [c.text for c in eng.closed]
         self.assertEqual(len(texts), len(set(texts)))
@@ -200,6 +231,34 @@ class Synth(unittest.TestCase):
         self.assertEqual(len(twin), 1); self.assertEqual(twin[0].proposers, ["synth_b", "synth_b_twin"])
         self.assertEqual(ck.used, 0); self.assertEqual(len(ck.ledger), 0)
         self.assertEqual([c.text for c in eng.admitted], texts)     # K = 0: the confirmation stage is off, every candidate is admitted
+
+    def test_acquired_labels_come_only_from_charged_checker_answers(self):
+        rows = synth_rows(); items = synth_items(rows); ck = Checker(LabelRaw(rows, "pa"), budget=10000)
+        with self.assertRaises(ValueError):
+            SP.SynthBLearner(ck, rows, "pa", as_message)          # labelled rows refused in the default (acquired) mode
+        a = SP.SynthBLearner(ck, items, "pa", as_message).fit()
+        n = len(set(items))
+        self.assertEqual(a.info["labels"], "acquired"); self.assertEqual(a.info["label_questions_charged"], n)
+        self.assertEqual(ck.ledger.by_role()["propose"]["questions"], n); self.assertEqual(a.info["rows"], len(items))
+        relabel = [dict(r, label="pa" if r["label"] == "pa" else "other") for r in rows]
+        self.assertEqual([r.text for r in a.rules], [r.text for r in sb(relabel, "pa").fit().rules])
+        z = SP.Synth0Learner(ck, items, "pa", as_message).fit()          # the same items again: answered from the cache, nothing new charged
+        self.assertEqual(z.info["label_questions_charged"], 0); self.assertEqual(ck.used, n)
+
+    def test_three_compile_modules_are_the_pinned_file(self):
+        s0(synth_rows(), "pa").fit(); sb(synth_rows(), "pa").fit()
+        L = SP.synth_b_module()
+        mods = [m for m in (SP.compiler(), L._P1, sys.modules.get("compile")) if m is not None]   # struct0 imports `compile` only when it needs it
+        self.assertGreaterEqual(len(mods), 2)
+        for m in mods:
+            H.verify_module(m, SP.P1_REL)
+
+    def test_verify_module_refuses_another_path(self):
+        import types
+        m = types.ModuleType("fake"); m.__file__ = "/tmp/compile.py"
+        with self.assertRaises(H.PinMismatch):
+            H.verify_module(m, SP.P1_REL)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

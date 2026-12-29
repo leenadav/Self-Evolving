@@ -70,7 +70,11 @@ def _host(task, E):
 
 def construct(task):
     """(candidates, host): the EDv0 driver's construction for one gap, unchanged: localize, then operator_candidates on the localised m1."""
-    from run import edv0 as E
+    from run import edv0 as E, localize as LZ, operators as OP
+    for m, rel in ((E, "run/edv0.py"), (LZ, "run/localize.py"), (OP, "run/operators.py")):
+        H.verify_module(m, "research/evo/edv0/" + rel)
+    if E.LZ is not LZ or E.OP is not OP:
+        raise H.PinMismatch("run.edv0 does not use the pinned localize/operators modules")
     h = _host(task, E)
     m1 = E.Run.localize(h, task.m1, task.gid)
     ops, _lib = E.Run.operator_candidates(h, m1, task.knowledge)
@@ -110,7 +114,7 @@ class RepairLearner(Learner):
             got = self.task.tree.evaluate(c["diff"], self.task.items); builds += 1
             if list(got) == list(truth):
                 self._kept.append(c)
-        self.stats = dict(emitted=len(self.ops), kept=len(self._kept), builds=builds, items=len(self.task.items))
+        self.stats = dict(emitted=len(self.ops), kept=len(self._kept), check_builds=builds, view_builds=0, builds=builds, items=len(self.task.items))
         self.say("repair: %d diffs emitted, %d agree with the checker on %d items" % (len(self.ops), len(self._kept), len(self.task.items)))
 
     def candidates(self):
@@ -120,7 +124,9 @@ class RepairLearner(Learner):
         return set(self._emitted)
 
     def view(self, item):
-        """{diff: accepted} for each kept diff (one field evaluation per diff and item, cached)."""
+        """{diff: accepted} for each kept diff (one field evaluation, a build, per diff and item, cached; counted in stats view_builds and builds)."""
         if item not in self._views:
             self._views[item] = {c["diff"]: bool(self.task.tree.evaluate(c["diff"], [item])[0]) for c in self._kept}
+            self.stats["view_builds"] = self.stats.get("view_builds", 0) + len(self._kept)
+            self.stats["builds"] = self.stats.get("check_builds", 0) + self.stats["view_builds"]
         return self._views[item]

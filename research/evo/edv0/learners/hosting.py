@@ -1,6 +1,7 @@
 """Hosting learners verbatim (UNI-REPAIR). A hosted learner's code is NOT copied or rewritten: the plug-in imports the original file at its
 original path, and every hosted file must have the sha256 pinned in the plug-in's PINS.json (the bytes of Self-Evolving main cb935d2c, as
-edv0/unified/MANIFEST.md lists them). `verify(pins)` is called before every use; a changed, missing or extra file refuses the run.
+edv0/unified/MANIFEST.md lists them). `verify(pins)` is called before every use; a pinned file that is changed or missing refuses the run (files not listed in PINS are not checked).
+`verify_module(mod, rel)` refuses a hosted module whose __file__ is not the pinned file (a copy imported from another path).
 
 `Tap` counts what a hosted function returns without changing it: it replaces a module attribute by a wrapper that calls the original with the
 same arguments and returns its result unchanged, and puts the original back on exit (also on an error). The file's bytes never change; only
@@ -46,6 +47,12 @@ def verify(pins_path):
     bad = mismatches(pins_path)
     if bad:
         raise PinMismatch("hosted files differ from the pin: %s" % bad)
+
+
+def verify_module(mod, rel):
+    f = getattr(mod, "__file__", None)
+    if not f or os.path.realpath(f) != os.path.realpath(os.path.join(REPO, rel)):
+        raise PinMismatch("module %s is %r, not the pinned %s" % (getattr(mod, "__name__", "?"), f, rel))
 
 
 def load_path(rel, name):
