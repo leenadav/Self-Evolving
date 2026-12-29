@@ -101,7 +101,7 @@ for f, X in D.items():
 SEEN = {'tar': 'M1 (I1 dev)', 'zip': 'M1 (I1 dev)', 'midi': 'M1 (I1 dev)', 'tzif': 'M1 (I1 dev; contaminated: dev scored on 3 judged files)', 'wasm': 'M1 (I1 dev)', 'gif': 'Baselines (rival smoke)'}
 UNTOUCHED = ('qoi', 'npy', 'flac', 'xz', 'webp', 'tiff', 'bplist', 'gzip', 'jpeg', 'lz4')
 CONTAM = ('zip', 'midi', 'tzif', 'wasm', 'gif')
-for f in sorted(D): print('EXPOSURE %-7s %s' % (f, 'seen in development: ' + SEEN[f] if f in SEEN else 'untouched in development' if f in UNTOUCHED else 'passed in FORMAT-1 (not counted)'))
+for f in sorted(D): print('EXPOSURE %-7s %s' % (f, ('judged answers likely reached development: ' if f in CONTAM else 'seen in development: ') + SEEN[f] if f in SEEN else 'untouched in development' if f in UNTOUCHED else 'passed in FORMAT-1 (not counted)'))
 def gate_full(X):  # the same first-parser gate as above, on the unexcluded inputs
     R = np.random.RandomState(0); y, g = np.array(X[0]['y']), np.array(X[0]['g']); one = np.ones(len(y)); names = list(X[0]['scores'])
     A = {n: [answers(x, n, y) for x in X] for n in names}; S = {n: [ba(y, a, one) for a in A[n]] for n in names}
@@ -115,6 +115,8 @@ for f in sorted(FULL):
     okf, e, r, b = gate_full(FULL[f])
     print('FULL %-7s unexcluded: engine %.3f, best rival %.3f [%s], %s | reduced (judged): %s' % (f, e, r, b, 'LEARNED' if okf else '-', 'LEARNED' if f in learned_all else '-'))
 lc = [f for f in learned if f in CONTAM]
-if lc: print('GATE NOTE: gate passed with contaminated formats %s; LEARNED without them: %d (%s)' % (lc, len(learned) - len(lc), [f for f in learned if f not in CONTAM]))
-if learned and all(f in SEEN for f in learned): print('GATE NOTE: gate passed on seen formats only (%s)' % learned)
+if len(learned) >= need:
+    if lc: print('GATE NOTE: gate passed with contaminated formats %s; LEARNED without them: %d (%s)' % (lc, len(learned) - len(lc), [f for f in learned if f not in CONTAM]))
+    if all(f in SEEN for f in learned): print('GATE NOTE: gate passed on seen formats only (%s)' % learned)
+elif lc: print('GATE NOTE: learned, contaminated: %s, gate not passed' % lc)
 print('VERDICT:', 'GO ON' if len(learned) >= need else 'STOP', '(3 formats that failed in FORMAT-1 were needed)')
