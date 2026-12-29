@@ -11,6 +11,7 @@ Learners (all behind the one engine's closed list or, for Fable, its wired fit; 
              negatives), every text it builds counted (learners/fable/bound.py, own process). Its builds are not charged to the question budget: it asks nothing.
 What is read: train-half originals of the SEL-DESIGN families from adapter/pchk/loader.load() only; BEFORE any question the fence and the SEL-FINAL-equal exclusions are applied
 (both REQUIRED, each a digest file or the KH's yes/no script). No test-half item, no confirmation draw, no seed draw outside the train half.
+Reserve: reserve families are protected by input provenance (15 design families only), not by a fence; no reserve list exists to check against (PI 22:36Z; the fence holds the design and SEL-FINAL keys only).
 What is written: numbers per family token (no name, no rule text, no message, no message digest) and the shas of code and inputs. It must not run before the PI, the CF and the RT have OK'd it.
     PCHK_FAMILY_MAP=... PCHK_XMATCH=... python3 -B unified/dryrun/combined_counts.py --traffic T --split S --out DIR --tokens t1,... (--fence D | --fence-script S) (--final D | --final-script S)
 Upper bound: texts are added across learners (duplicates across learners count once in the real list), and Fable's final fit counts every configuration of its grid."""
@@ -230,7 +231,8 @@ def main(argv=None):
     rec = dict(kind="combined counts-only dry run", rule_file_sha256=sha_file(a.rule), families=fams, bound=bound, byte_rule_skipped=skipped,
                declared=dict(byte_rule_transport="ONE per family: the transport holding most train-half originals; the real run must use the same choice or this bound does not cover it",
                              byte_rule_skip="a family or build with fewer than 3 train-half originals on that transport or fewer than 3 accepted seeds gets no byte-rule rules (the learner needs 3 seeds); the real run applies the same skip",
-                             fable_units="near-groups only (the loader keeps no case-id stem)"),
+                             fable_units="near-groups only (the loader keeps no case-id stem)",
+                             reserve="reserve families are protected by input provenance (15 design families only), not by a fence; no reserve list exists to check against. Inputs are read only from the train halves of the 15 design families' files, questions are derived only from those inputs, nothing persists, and mutated questions are not checked against any reserve list"),
                would_be_fenced=dict(would, note="questions whose message the fence WOULD have held (digest match); nothing was fenced in this run, so the counts above are for unfenced questions; Fable asks none"),
                summary=dict(max_sum=worst, N_max=n_max, K=k_for(n_max), learner_budget=BUDGET - k_for(n_max), floor=NMAX_FLOOR, k_floor=k_for(NMAX_FLOOR),
                             per_learner_max=dict(synthesis=max(v["synthesis"] for v in bound.values()), byte_rule=max(v["byte_rule"] for v in bound.values()), fable=max(v["fable"] for v in bound.values())),
