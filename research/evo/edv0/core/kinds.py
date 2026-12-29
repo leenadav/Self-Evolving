@@ -127,6 +127,8 @@ def text(t):
         return "u(%s,%d,%s)" % (text(tp), w, e)
     if op == "in":
         _, tp, vals = t
+        if vals is None:
+            return "in(%s,V?)" % text(tp)
         return "in(%s,{%s})" % (text(tp), ",".join(str(v) for v in sorted(vals)))
     return "%s(%s)" % (op, ",".join(text(c) for c in t[1:]))
 
@@ -176,8 +178,8 @@ def pairs(cfg, size, with_pos, memo):
 
 
 def statements(cfg, size, seeds, with_pos=False, memo=None, inner=True):
-    """Every statement of exactly `size` nodes. S3's V is fitted here from the seeds (None if it would exceed VMAX or a read is undefined;
-    such a program is still yielded, as None, so that it is counted)."""
+    """Every statement of exactly `size` nodes. S3's V is fitted here from the seeds (V = None, 'unfit', if it would exceed VMAX or a read is
+    undefined; such a program is still yielded, with its own text, so that it is counted toward N_max)."""
     memo = {} if memo is None else memo
     for ta, tb in pairs(cfg, size, with_pos, memo):
         yield ("eq", ta, tb)
@@ -198,24 +200,24 @@ def statements(cfg, size, seeds, with_pos=False, memo=None, inner=True):
                             for s in statements(cfg, c, seeds, True, memo, inner=False):
                                 if s[0] == "in":
                                     s = fit_in(cfg, s[1], seeds, (p0, st))
-                                yield None if s is None else ("all", p0, st, s)
+                                yield ("all", p0, st, s)
 
 
 def fit_in(cfg, p, seeds, in_walk=None):
-    """S3's fitted set: the byte values at p on the seeds (at every visited position when inside a walk). None (counted, never kept) if a
+    """S3's fitted set: the byte values at p on the seeds (at every visited position when inside a walk). V = None (unfit: counted, texted, never kept) if a
     read is undefined, a walk does not end at len(x), or more than VMAX values are seen."""
     vals = set()
     for x in seeds:
         where = [None] if in_walk is None else walk(x, in_walk[0], in_walk[1])
         if where is None:
-            return None
+            return ("in", p, None)
         for q in where:
             v = term(p, x, q)
             if v is None or v < 0 or v >= len(x):
-                return None
+                return ("in", p, None)
             vals.add(x[v])
             if len(vals) > cfg.VMAX:
-                return None
+                return ("in", p, None)
     return ("in", p, frozenset(vals))
 
 
@@ -266,6 +268,21 @@ def dedupe_strings(cfg, seeds):
     return [bytes(r.randrange(256) for _ in range(r.choice(lens))) for _ in range(cfg.DEDUPE_N)]
 
 
+def changed_items(cfg, seeds, make_changed):
+    """DEDUPE_N items changed from the seeds by the field's make_changed(x, seeds, rng), fixed rng label; [] without a change maker."""
+    if make_changed is None or not seeds:
+        return []
+    r = random.Random(int.from_bytes(hashlib.sha256((DEDUPE_LABEL + "/changed").encode()).digest(), "big"))
+    return [make_changed(r.choice(seeds), seeds, r) for _ in range(cfg.DEDUPE_N)]
+
+
+def unfit(s):
+    """An S3 (or an S5 over S3) whose V could not be fitted: counted and texted, never evaluated as a rule."""
+    while s[0] == "all":
+        s = s[-1]
+    return s[0] == "in" and s[-1] is None
+
+
 class Rule(object):
     def __init__(self, prog):
         self.prog, self.text = prog, text(prog)
@@ -279,8 +296,8 @@ class KindLearner(Learner):
     name = "kinds"
     kind = "rules"
 
-    def __init__(self, checker, seeds, rng, say, cfg):
-        self.checker, self.seeds, self.say, self.cfg = checker, list(seeds), say, cfg
+    def __init__(self, checker, seeds, rng, say, cfg, make_changed=None):
+        self.checker, self.seeds, self.say, self.cfg, self.make_changed = checker, list(seeds), say, cfg, make_changed
         self.stats = {}
 
     def reset(self):
@@ -296,10 +313,9 @@ class KindLearner(Learner):
                     self.capped = True
                     break
                 self.evaluated += 1; n += 1
-                if s is None:
+                self.texts.add(text(s))  # every evaluated program, fitted or not, counts toward N_max (CF finding 1)
+                if unfit(s):
                     continue
-                t = text(s)
-                self.texts.add(t)
                 if all(holds(s, x) for x in self.seeds):
                     self.survivors.append(s)
             self.by_size[size] = n
@@ -308,15 +324,21 @@ class KindLearner(Learner):
         self._dedupe()
 
     def _dedupe(self):
-        probe = self.seeds + dedupe_strings(self.cfg, self.seeds)
-        keep = {}
+        """Two survivors are one kind when they agree on the probe: the seeds, DEDUPE_N items changed from the seeds by the field's own
+        make_changed (no question asked, rng label corev2/item1/dedupe/v1; CF finding 2) and DEDUPE_N random strings. A survivor true on the
+        whole probe never fires there (e.g. an empty walk from len): it is dropped as vacuous (CF finding 3). All of them stay counted."""
+        probe = self.seeds + changed_items(self.cfg, self.seeds, self.make_changed) + dedupe_strings(self.cfg, self.seeds)
+        keep, vacuous = {}, 0
         for s in self.survivors:
             sig = tuple(holds(s, x) for x in probe)
+            if all(sig):
+                vacuous += 1
+                continue
             if sig not in keep or len(text(s)) < len(text(keep[sig])):
                 keep[sig] = s
         self.kept = sorted(keep.values(), key=lambda s: (len(text(s)), text(s)))
-        self.stats = dict(evaluated=self.evaluated, by_size=dict(self.by_size), survivors_seeds=len(self.survivors),
-                          kinds_after_dedupe=len(self.kept),  # survivors per million evaluated: computed by the report
+        self.stats = dict(evaluated=self.evaluated, emitted=len(self.texts), by_size=dict(self.by_size),
+                          survivors_seeds=len(self.survivors), vacuous=vacuous, kinds_after_dedupe=len(self.kept),  # survivors per million evaluated: computed by the report
                           capped=self.capped, config=self.cfg.as_dict())
         self.say("kinds: %s" % self.stats)
 
@@ -327,6 +349,7 @@ class KindLearner(Learner):
         return set(self.texts)
 
 
-def factory(cfg):
-    """A LearnerSpec factory for UnifiedEngine: LearnerSpec('kinds', factory(cfg)), turned on by Config.flags['kinds'] (default off)."""
-    return lambda checker, seeds, rng, say: KindLearner(checker, seeds, rng, say, cfg)
+def factory(cfg, make_changed=None):
+    """A LearnerSpec factory for UnifiedEngine: LearnerSpec('kinds', factory(cfg, adapter.make_changed)), turned on by
+    Config.flags['kinds'] (default off). make_changed is the field adapter's own change maker, used only to build the dedupe probe."""
+    return lambda checker, seeds, rng, say: KindLearner(checker, seeds, rng, say, cfg, make_changed)

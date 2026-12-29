@@ -78,8 +78,10 @@ class Kinds(unittest.TestCase):
         texts = [c.text for c in ln.candidates()]
         self.assertIn("eq(len,u(0,1,big))", texts)
         self.assertEqual(ln.stats["evaluated"], sum(K.count_formula(cfg()).values()))
-        self.assertEqual(len(ln.emitted()), ln.stats["evaluated"] - sum(1 for s in range(1, 5)
-                         for p in K.statements(cfg(), s, seeds) if p is None))
+        self.assertEqual(len(ln.emitted()), ln.stats["evaluated"])        # R2: every evaluated program, fitted or not, is in N_max
+        self.assertTrue(any(t.endswith("V?)") for t in ln.emitted()))
+        self.assertNotIn("walk(len,pos)", [c.text for c in ln.candidates()])  # vacuous (empty walk) dropped, still counted
+        self.assertGreater(ln.stats["vacuous"], 0)
         self.assertGreater(ln.stats["survivors_seeds"], ln.stats["kinds_after_dedupe"])     # dedupe merges, both counted
         for c in ln.candidates():
             self.assertFalse(any(c.rule.viol(x) for x in seeds))
@@ -95,6 +97,16 @@ class Kinds(unittest.TestCase):
         rows, n, capped = K.dry_run(small, len_in_first_byte(random.Random(1), 4))
         self.assertTrue(all(a == b for a, b in rows.values())); self.assertFalse(capped)
         self.assertLessEqual(sum(K.count_formula(g).values()), g.EVAL_CAP)    # the global cap holds the full space
+
+    def test_changed_items_split_kinds_random_bytes_merge(self):
+        def grow(x, seeds, r):     # a change maker that repeats the item: seeds' structure, not random bytes
+            return x + x
+        r = random.Random(7); seeds = len_in_first_byte(r, 12)
+        plain = K.KindLearner(None, seeds, r, lambda *a: None, cfg()).fit()
+        rich = K.KindLearner(None, seeds, r, lambda *a: None, cfg(), make_changed=grow).fit()
+        self.assertGreater(rich.stats["kinds_after_dedupe"], plain.stats["kinds_after_dedupe"])
+        self.assertEqual(rich.stats["evaluated"], plain.stats["evaluated"])
+        self.assertEqual(K.changed_items(cfg(), seeds, grow), K.changed_items(cfg(), seeds, grow))   # fixed rng label
 
     def test_cap_labels_capped(self):
         r = random.Random(7); seeds = len_in_first_byte(r, 4)
