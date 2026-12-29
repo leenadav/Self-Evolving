@@ -63,7 +63,8 @@ class T(unittest.TestCase):
                 f.write("import sys\nfor l in sys.stdin:\n    h = l.strip()\n    try:\n        b = bytes.fromhex(h)\n    except ValueError:\n        print('0', flush=True); continue\n    print('1' if b[:1] == b'\\x09' else '0', flush=True)\n")
             fn = CC.held_by("", sc, lambda x: "")
             self.assertEqual([fn(b"\x09a"), fn(b"\x01a"), fn(b"")], [True, False, False])
-            fn.p.stdin.close(); fn.p.wait()
+            fn.close()
+            self.assertEqual(fn.p.returncode, 0)
             with self.assertRaises(SystemExit):
                 CC.held_by("", "", lambda x: "")          # neither: refused
 

@@ -133,6 +133,13 @@ class KhScript(object):
             raise SystemExit("the exclusion script gave no 1/0 answer (%r): refused" % (r,))
         return r == "1"
 
+    def close(self):
+        """End of the run: close stdin, wait, and require exit code 0 (the KH's scripts exit 0 at EOF)."""
+        self.p.stdin.close()
+        if self.p.wait(timeout=30) != 0:
+            raise SystemExit("an exclusion script ended with a non-zero exit code: refused")
+        self.p.stdout.close()
+
 
 def held_by(digest_file, script, msg_digest):
     """One required exclusion as a callable on bytes: a digest file (one sha256(data) per line) or the KH's script (1/0 interface above); exactly one."""
@@ -160,6 +167,9 @@ def main(argv=None):
     final_fn = held_by(a.final, a.final_script, LD.msg_digest)
     items, counts = LD.load(LD.rows_of(LD.read_item(a.traffic)), LD.split_of(LD.read_item(a.split)))
     items, fenced, dropped = SCN.exclude(items, fence_fn, final_fn)
+    for fn in (fence_fn, final_fn):
+        if hasattr(fn, "close"):
+            fn.close()
     fmap = OR.load_map(LD.read_item(os.environ[MAP_ENV]))
     toks = [t for t in a.tokens.split(",") if t]
     fams = {}
