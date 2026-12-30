@@ -142,6 +142,13 @@ def build_specs(token, build, tr, source_items, own_bytes, on, K, learner_module
             b = ByteRuleLearner(OnTransport(rv, tr), [s[1] for s in seeds if s[0] == tr], r, say, menu=build_menu(), mutate=mutate)
             return ByteRuleOnItems(b, tr)
         specs.append(LearnerSpec("composition", make_byte))
+    if "fable" in on:
+        fable_dev, rows, cache = learner_modules["fable"]
+
+        def make_fable(c, seeds, _engine_rng, say):
+            from learners.fable.rules_plugin import FableRulesLearner      # asks the checker nothing: c is not passed
+            return FableRulesLearner(fable_dev, rows, token, lambda x: x, say=say, cache=cache)
+        specs.append(LearnerSpec("fable", make_fable))
     if "synth_b" in on or "synth0" in on:
         SB, S0, as_message = learner_modules["synth"]
         if "synth_b" in on:

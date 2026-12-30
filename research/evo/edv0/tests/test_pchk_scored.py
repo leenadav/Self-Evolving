@@ -93,11 +93,11 @@ class TwoPhase(unittest.TestCase):
 
     def test_arm_config(self):
         from unified.scored import run_arm as RA
-        self.assertEqual(RA.arm_config("1", ""), ({"composition", "synth_b", "synth0"}, 225, False))
-        self.assertEqual(RA.arm_config("2", "synth0"), ({"composition", "synth_b"}, 225, False))
-        self.assertEqual(RA.arm_config("7", ""), ({"composition", "synth_b", "synth0"}, 0, False)); self.assertEqual(RA.arm_config("3", "")[1:], (0, True))
+        self.assertEqual(RA.arm_config("1", ""), ({"composition", "fable", "synth_b", "synth0"}, 225, False))
+        self.assertEqual(RA.arm_config("2", "synth0"), ({"composition", "fable", "synth_b"}, 225, False))
+        self.assertEqual(RA.arm_config("7", ""), ({"composition", "fable", "synth_b", "synth0"}, 0, False)); self.assertEqual(RA.arm_config("3", "")[1:], (0, True))
         with self.assertRaises(SystemExit):
-            RA.arm_config("2", "fable")
+            RA.arm_config("2", "forest")
 
     def test_silent_arm_asks_nothing_after_seeds(self):
         eng, ck, info = ER.run_build("t1", 0, "tcp", OWN, OTHER, [("tcp", m) for m in OWN + OTHER], Oracle, set(), 0, 5000, 1000, {}, silent=True)

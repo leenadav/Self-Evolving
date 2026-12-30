@@ -4,7 +4,7 @@ Two phases in ONE process (Baselines/PI isolation): PHASE 1 trains every family-
 family-build the sorted admitted rule texts, closed-list hash, confirmation draw sha, skipped, question counts) and its sha, and prints "TRAINING DONE state <sha8>".
 PHASE 2 reads the items from STDIN only after that line: jsonl {x: family token sha8, transport, hex, item_sha}, no labels; for every build of that family it writes
 {item_sha: bool} (accepted unless an admitted rule fires; rules first, no fallback) to OUT/verdicts_<arm>_<token>_<build>.json. The items never touch the mount or a learner.
-Fable (RULE's arm-1 set) is ON only with --fable once its per-item evaluator is pushed; without it the record says so."""
+Fable (learners/fable/rules_plugin.py, the per-item evaluator in server.py) is in the arm-1 set; arm 2 switches one learner off."""
 import argparse
 import hashlib
 import json
@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 EDV0 = os.path.dirname(os.path.dirname(HERE))
 sys.path[:0] = [EDV0, os.path.join(EDV0, "unified", "dryrun")]
 
-LEARNERS = ("composition", "synth_b", "synth0")
+LEARNERS = ("composition", "fable", "synth_b", "synth0")
 
 
 def arm_config(arm, off):
@@ -49,7 +49,7 @@ def train_arm(arm, off, tokens, items, make_oracle_for, as_message, learner_modu
             info["admitted_texts"] = sorted(c.text for c in eng.admitted)
             info["exposure"] = "dev, selected-on; agreement with the reference detector"
             state["%s/%d" % (t, b)] = info; engines[(t, b)] = (eng, ck, tr)
-    return engines, dict(arm=arm, off=off, K=K, N_max=N_max, budget=budget, learners=sorted(on), fable="OFF (evaluator not in this head)", family_builds=state, skipped=skipped), skipped
+    return engines, dict(arm=arm, off=off, K=K, N_max=N_max, budget=budget, learners=sorted(on), fable=("ON: Fable atoms learned without test bytes; evaluated per item (new evaluator)" if "fable" in on else "OFF"), family_builds=state, skipped=skipped), skipped
 
 
 def predict(engines, lines, out_dir, arm):
@@ -79,6 +79,9 @@ def run(arm, off, tokens, items, make_oracle_for, as_message, learner_modules, o
     print("TRAINING DONE state %s" % sh[:8], flush=True)      # the barrier: nothing below runs before it, nothing above reads stdin
     res = predict(engines, stdin, out_dir, arm)
     for (eng, ck, tr) in engines.values():
+        for ln in eng.learners:
+            if hasattr(ln, "close"):
+                ln.close()
         ck.close()
     return state, res
 
@@ -107,7 +110,7 @@ def main(argv=None):
     def make_oracle_for(t):
         return lambda: OR.ProtocolOracle(fmap[t], set(fmap.values()), fence=fence_fn)
     try:
-        run(a.arm, a.off, toks, items, make_oracle_for, SCN.as_message, dict(synth=(SP.SynthBLearner, SP.Synth0Learner, SCN.as_message)), a.out, sys.stdin, budget=BUDGET)
+        run(a.arm, a.off, toks, items, make_oracle_for, SCN.as_message, dict(synth=(SP.SynthBLearner, SP.Synth0Learner, SCN.as_message), fable=(os.path.join(EDV0, "fable_dev"), [(u, tr, b) for u in sorted(items) for tr, b in items[u]], {})), a.out, sys.stdin, budget=BUDGET)
     finally:
         fence_fn.close()
     return 0
