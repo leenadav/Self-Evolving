@@ -16,7 +16,7 @@ from adapter.pchk.config import confirm_label
 from adapter.pchk.maker import ConfirmMaker
 from core.engine import Config, LearnerSpec, NMaxExceeded, UnifiedEngine
 from core.learners import Candidate
-from core.questions import Checker
+from core.questions import Checker, SilentChecker
 
 SEEDS, DRAWS, BUILDS = 5, 20, 3
 
@@ -158,6 +158,11 @@ def run_build(token, build, tr, own_bytes, other_bytes, source_items, make_oracl
     try:
         seeds, draws = draw_seeds(token, own_bytes, tr, build, ck)
         info.update(seeds=len(seeds), distinct_seeds=len(set(seeds)), draws=draws)
+        if silent:      # arm 3: the learners get the seeds and nothing else; every change is refused and nothing is counted (core SilentChecker); K = 0
+            if K:
+                raise ValueError("the no-questions arm has no confirmation (K = 0)")
+            ck_seed, ck = ck, SilentChecker(set(seeds)); info["seed_questions"] = ck_seed.used
+            ck.close = ck_seed.close        # closing the silent stand-in closes the real oracle that drew the seeds
         maker = ConfirmMaker(own_bytes, other_bytes)
         mc = lambda seed, seeds_, rng: (tr, maker(None, None, rng))
         cfg = Config({n: True for n in on}, K=K, N_max=N_max, confirm_label=confirm_label(token, build) if K > 0 else None)
@@ -171,7 +176,7 @@ def run_build(token, build, tr, own_bytes, other_bytes, source_items, make_oracl
             info.update(list_hash=eng.list_hash(), confirm_skipped=getattr(eng, "confirm_skipped", None),
                         confirm_drawn_sha=hashlib.sha256(repr(eng.confirm_drawn).encode()).hexdigest(), admits=len(eng.admitted))
         info["by_role"] = {r: v["questions"] for r, v in ck.ledger.by_role().items()}
-        info["questions"] = ck.used
+        info["questions"] = ck.used if not silent else info["seed_questions"]
         return eng, ck, info
     except BaseException:
         ck.close(); raise

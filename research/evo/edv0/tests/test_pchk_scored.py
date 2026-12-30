@@ -57,5 +57,52 @@ class T(unittest.TestCase):
         self.assertEqual(a, b); self.assertEqual(len(a[0]), 5)
 
 
+class Lines(object):
+    """A stdin stand-in that logs every line read."""
+    def __init__(self, lines, log): self.lines, self.log, self.n = list(lines), log, 0
+    def __iter__(self): return self
+    def __next__(self):
+        if self.n >= len(self.lines): raise StopIteration
+        self.log.append("read"); self.n += 1; return self.lines[self.n - 1]
+
+
+class TwoPhase(unittest.TestCase):
+    def test_stdin_is_not_read_before_the_barrier(self):
+        import contextlib, io, json, os, tempfile
+        from unified.scored import run_arm as RA
+        items = {"t1": [("tcp", m) for m in OWN], "t2": [("tcp", m) for m in OTHER[:6]]}
+        log = []
+        canary = json.dumps(dict(x="t1", transport="tcp", hex=b"GET /z".hex(), item_sha="canary"))
+        out = io.StringIO()
+        old = RA.arm_config; RA.arm_config = lambda arm, off: (set(), 225, False)
+        real_print = print
+
+        def tracing_print(*a, **k):
+            log.append("print:" + " ".join(map(str, a))[:30]); real_print(*a, **k)
+        RA.print = tracing_print
+        try:
+            with contextlib.redirect_stdout(out), tempfile.TemporaryDirectory() as d:
+                state, res = RA.run("1", "", ["t1"], items, lambda t: Oracle, None, {}, d, Lines([canary], log), budget=1000)
+                files = sorted(os.listdir(d))
+        finally:
+            RA.arm_config = old; del RA.print
+        self.assertTrue(log[0].startswith("print:TRAINING DONE state")); self.assertEqual(log[1], "read")     # the barrier line precedes the first read
+        self.assertIn("state_1.json", files); self.assertEqual(len([f for f in files if f.startswith("verdicts_")]), 3)
+        self.assertEqual(set(res), {("t1", 0), ("t1", 1), ("t1", 2)}); self.assertTrue(all(list(v) == ["canary"] for v in res.values()))
+        self.assertEqual(set(state["family_builds"]), {"t1/0", "t1/1", "t1/2"})
+
+    def test_arm_config(self):
+        from unified.scored import run_arm as RA
+        self.assertEqual(RA.arm_config("1", ""), ({"composition", "synth_b", "synth0"}, 225, False))
+        self.assertEqual(RA.arm_config("2", "synth0"), ({"composition", "synth_b"}, 225, False))
+        self.assertEqual(RA.arm_config("7", ""), ({"composition", "synth_b", "synth0"}, 0, False)); self.assertEqual(RA.arm_config("3", "")[1:], (0, True))
+        with self.assertRaises(SystemExit):
+            RA.arm_config("2", "fable")
+
+    def test_silent_arm_asks_nothing_after_seeds(self):
+        eng, ck, info = ER.run_build("t1", 0, "tcp", OWN, OTHER, [("tcp", m) for m in OWN + OTHER], Oracle, set(), 0, 5000, 1000, {}, silent=True)
+        self.assertEqual(info["questions"], info["seed_questions"]); self.assertLessEqual(info["questions"], 20); ck.close()
+
+
 if __name__ == "__main__":
     unittest.main()
