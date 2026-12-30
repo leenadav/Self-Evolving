@@ -1,0 +1,148 @@
+# diff -u of PR #545 c8b5a0b5 adapter/filetype/code8/run.py (36576b51) and unified/replay/ft11_replay.py; the engine arms' cycle moved to learners/filetype/plugin.py job8()
+--- /home/user/ft545/research/evo/edv0/adapter/filetype/code8/run.py
++++ unified/replay/ft11_replay.py
+@@ -1,5 +1,13 @@
+ #!/usr/bin/env python3
+-"""FILETYPE-8: does one engine that starts from nothing know more after every cycle, and does it correct itself? Eight cycles of new files, 100 answers each, tried
++"""UNIFIED REPLAY of FILETYPE-8 / FILETYPE-11 (UNI-FT): code8/run.py (PR #545 c8b5a0b5, 36576b51) with its ENGINE arms run through the unified engine.
++The ordinary and random arms are rivals, not the engine; they stay here as they were. Differences from the old script: unified/filetype/HARNESS_DIFF_FT11.txt.
++The old engine's files run from the old tree (--old), each checked by sha256 against unified/filetype/OLD_FILES.txt.
++"replay mode: confirmation off, so this does not show no-harm for the K>0 config".
++
++  python3 ft11_replay.py --sample DIR --module DIR --work DIR --out result.json [--old DIR]
++
++The old docstring follows.
++FILETYPE-8: does one engine that starts from nothing know more after every cycle, and does it correct itself? Eight cycles of new files, 100 answers each, tried
+ after every cycle on the same test files, and beside an ordinary learner that asks about as many files. Once.
+ 
+   python3 run.py --sample DIR --module DIR --work DIR --out result.json
+@@ -17,24 +25,44 @@
+ from multiprocessing.pool import ThreadPool
+ 
+ HERE = os.path.dirname(os.path.abspath(__file__))
+-FT = os.path.dirname(HERE)
+-sys.path[:0] = [FT, os.path.join(FT, "code3"), os.path.join(FT, "code7"), HERE]
++EDV0 = os.path.dirname(os.path.dirname(HERE))
++FT = os.path.abspath(sys.argv[sys.argv.index("--old") + 1]) if "--old" in sys.argv else os.path.join(EDV0, "adapter", "filetype")
++sys.path[:0] = [FT, os.path.join(FT, "code3"), os.path.join(FT, "code7"), os.path.join(FT, "code8"), EDV0]
+ import engine  # noqa: E402
+ import emit_go  # noqa: E402
+ import sources  # noqa: E402
+ 
+ import host  # noqa: E402
+ import run as ft1  # noqa: E402
++from adapter.filetype_uni.adapter import FiletypeAdapter, read_sample  # noqa: E402
++from adapter.filetype_uni import config as CF  # noqa: E402
++from core.engine import Config, LearnerSpec, UnifiedEngine  # noqa: E402
++from learners.filetype import plugin  # noqa: E402
+ 
+ seven = sources.load("ft7_run", os.path.join(FT, "code7", "run.py"))
+ two = seven.two
+ kind, score, good = seven.kind, seven.score, seven.good
+ CYCLES, BUILDS, EARLY, FOREST = 8, 3, 2, 5000
+ MIN_KINDS, MIN_RIGHT = 10, 0.9
++LABEL = "replay mode: confirmation off, so this does not show no-harm for the K>0 config"
+ LEVELS = tuple(j / 20 for j in range(17))                                # the ordinary learner may keep silent below any of these; the best is chosen on the test
+ _D = {}
+ 
+ 
++def check_old():
++    """Every module loaded from the old tree must be a file of OLD_FILES.txt (PR #545 c8b5a0b5), byte for byte. Stops otherwise."""
++    want = dict(ln.split()[::-1] for ln in open(os.path.join(EDV0, "unified", "filetype", "OLD_FILES.txt")) if ln.strip())
++    got = {}
++    for m in list(sys.modules.values()):
++        f = os.path.abspath(getattr(m, "__file__", None) or "")
++        if f.startswith(FT + os.sep):
++            got[os.path.relpath(f, FT)] = hashlib.sha256(open(f, "rb").read()).hexdigest()
++    bad = sorted(k for k in got if want.get(k) != got[k])
++    if bad or "code8/engine.py" not in got:
++        raise SystemExit("STOPPED: the old tree is not PR #545 c8b5a0b5: %s" % (bad or "engine.py not loaded"))
++    return got
++
++
+ def cycle(half, group):
+     """The four streams of the sample, each cut in two by the group: cycles 1 to 8."""
+     return 2 * int(half) - 1 + int(hashlib.sha256(("filetype8cycle:" + group).encode()).hexdigest(), 16) % 2
+@@ -302,11 +330,13 @@
+     for k in ("--sample", "--module", "--work", "--out"):
+         ap.add_argument(k, required=True)
+     ap.add_argument("--procs", type=int, default=4)
++    ap.add_argument("--old", default=FT)
+     a = ap.parse_args()
++    old = check_old()
+     if os.path.exists(a.out):
+         raise SystemExit("%s exists: one run only" % a.out)
+     t0 = time.time()
+-    R, X = ft1.load(a.sample)
++    R, X = read_sample(a.sample)
+     path = lambda i: os.path.join(a.sample, "files", "%s.bin" % R[i]["id"])  # noqa: E731
+     dirs = {"original": host.build(a.work, "original", a.module, None)}
+     plain = [c[0] == "text/plain" for c in host.ask(dirs["original"], [path(i) for i in range(len(R))])]
+@@ -334,46 +364,34 @@
+                 v[k] += g
+             return v
+         first = p.starmap(engine.first_questions, [(_D["F"][1][0], [own[i] for i in S[1]], b) for b in range(1, BUILDS + 1)])
+-        P = {}
++        plugin.bind(p=p, engine=engine, guess=guess, forest=forest, sums=sums, ruled=ruled, S=S, T=T, R=R, X=X, own=own, truth=truth, first=first, CYCLES=CYCLES,
++                    EARLY=EARLY, LEVELS=LEVELS, said=said, halves=halves, log=log, t0=t0, clock=time.time)
++        ada, cfg, asked, P = FiletypeAdapter({r["id"]: kind(r["y"]) for r in R}), Config(**CF.CONFIG), {}, {}
++        for k in arms[:BUILDS]:                                            # each engine arm and build is one run of the unified engine, with its own Checker
++            ask = ada.checker(CF.BUDGET)
++            eng = UnifiedEngine([LearnerSpec("filetype_loop", plugin.factory(k, 8))], cfg, ask).run([], None)
++            heard[k], rules[k], P[k] = eng.learners[0].out
++            asked[k] = dict(used=ask.used, by_role=ask.ledger.by_role(), ledger=ask.ledger.digest(), admitted=len(eng.admitted), labels=[[i, ask.cache[i]] for i in ask.first_role])
++        rivals, Q = arms[BUILDS:], {}                                      # the ordinary and random learners, as in the old cycle
+         for c in S:
+-            for k in arms:
+-                note = None
++            for k in rivals:
+                 if k[0] == "random":
+                     q = engine.random.Random("random%d-%d" % (k[1], c)).sample(range(len(S[c])), engine.ASK)
+                 elif c == 1:
+                     q = first[k[1] - 1]                                     # the ordinary learner starts from the same questions
+                 else:
+-                    names, new = P[k][0], P[k][2]
+-                    if k[0] == "engine":
+-                        v = ruled(rules[k], S[c])
+-                        q, note = engine.questions(engine.pick(v, len(S[c])), [names[w.index(max(w))] for w in new], engine.doubtful(engine.together(names, new, v)), "%d-%d" % (k[1], c))
+-                    else:
+-                        q = engine.doubtful(new)
+-                    q = q[:engine.ASK]
+-                heard[k].update({S[c][i]: answer(S[c][i]) for i in q})     # the only place where the engines and learners hear labels
+-                if note is not None:
+-                    log.append({"build": k[1], "cycle": c, "rules and guesser disagree on": note, "of": len(S[c])})
+-            P = dict(zip(arms, p.map(guess, [(c, heard[k]) for k in arms], 1)))
+-            seen, jobs, sures = [i for d in range(1, c + 1) for i in S[d]], [], {}
+-            for k in arms[:BUILDS]:
+-                names, old = P[k][0], P[k][1]
+-                sure = sures[k] = {i: names[w.index(max(w))] for i, w in zip(seen, old) if max(w) >= engine.SURE}
+-                jobs += [(k, y, pos, neg) for y, pos, neg in engine.lessons(heard[k], sure, "%d-%d" % (k[1], c))]
+-            got = p.map(engine.learn, [([X[i] for i in pos + neg], [own[i] for i in pos + neg], len(pos)) for _, _, pos, neg in jobs], 1)
+-            for k in arms[:BUILDS]:
+-                rules[k] = {y: r for (m, y, _, _), r in zip(jobs, got) if m == k}
+-                v, names, W = ruled(rules[k], T), P[k][0], P[k][3]
+-                said[k][c] = engine.say(names, engine.together(names, W, v), engine.LEVEL)
+-                said["guesser", k[1]][c] = {lv: engine.say(names, W, lv) for lv in LEVELS}
+-                halves[k][c] = {"rules alone": engine.pick(v, len(T)), "guesser alone": engine.say(names, W, engine.LEVEL)}
+-            for k in arms:
+-                if k[0] != "engine":
+-                    said[k][c] = {lv: engine.say(P[k][0], P[k][3], lv) for lv in LEVELS}
+-                s = sums(said[k][c] if k[0] == "engine" else said[k][c][.3], truth)
++                    q = engine.doubtful(Q[k][2])[:engine.ASK]
++                heard[k].update({S[c][i]: answer(S[c][i]) for i in q})     # the rivals hear labels from the rows, as before; they are not the engine
++            Q = dict(zip(rivals, p.map(guess, [(c, heard[k]) for k in rivals], 1)))
++            for k in rivals:
++                said[k][c] = {lv: engine.say(Q[k][0], Q[k][3], lv) for lv in LEVELS}
++                s = sums(said[k][c][.3], truth)
+                 print("%5.0fs cycle %d %s %d: %d answers, %d kinds found well, right %d of %d names" % (time.time() - t0, c, k[0], k[1], len(heard[k]), len(s["good"]), s["right"], s["named"]), flush=True)
+-            if c in (EARLY, CYCLES):
+-                for k, W in zip(arms, p.map(forest, [(c, heard[k], sures[k], P[k][0], P[k][3], k[1]) for k in arms[:BUILDS]], 1)):
+-                    said["forest", k[1]][c] = {lv: engine.say(P[k][0], W, lv) for lv in LEVELS}
++    log.sort(key=lambda x: (x["cycle"], x["build"]))                      # the old order: cycle by cycle, builds in turn
++    print("unified engine: config sha %s; per arm: %s; old files %d checked" % (cfg.sha()[:8], {k: (v["used"], v["by_role"]) for k, v in asked.items()}, len(old)), flush=True)
++    with open(a.out + ".unified.json", "x") as f:                       # beside result.json, which keeps the old script's content exactly
++        json.dump({"label": LABEL, "config": cfg.as_dict(), "config_sha": cfg.sha(), "arms": {"%s %d" % k: v for k, v in asked.items()}, "old_files": old,
++                   "old_tree": "PR #545 c8b5a0b5: all %d loaded files equal OLD_FILES.txt (a tree with any other content is refused)" % len(old)}, f, indent=1, sort_keys=True)
+     B = arms[:BUILDS]
+     go, same = {}, {}
+     for k in B:

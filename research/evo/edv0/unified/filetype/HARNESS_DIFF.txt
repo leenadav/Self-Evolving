@@ -1,0 +1,148 @@
+# diff -u of PR #545 c8b5a0b5 adapter/filetype/code10/run.py (4faec585) and unified/replay/ft10_replay.py; the loop body moved to learners/filetype/plugin.py job()
+--- /home/user/ft545/research/evo/edv0/adapter/filetype/code10/run.py
++++ research/evo/edv0/unified/replay/ft10_replay.py
+@@ -1,5 +1,13 @@
+ #!/usr/bin/env python3
+-"""FILETYPE-10: does the engine know what it does not know? Eight cycles as in FILETYPE-8; kinds that were not there before turn up from cycle 5 on. Once.
++"""UNIFIED REPLAY of FILETYPE-10 (UNI-FT): code10/run.py (PR #545 c8b5a0b5, 4faec585) with its engine arms run through the unified engine.
++The differences from the old script are listed in unified/filetype/HARNESS_DIFF.txt; only main()'s cycle and the reading changed. The old engine's
++files run from the old tree (--old, default the repository's adapter/filetype), each checked by sha256 against unified/filetype/OLD_FILES.txt.
++"replay mode: confirmation off, so this does not show no-harm for the K>0 config".
++
++  python3 ft10_replay.py --sample DIR --out result.json [--old DIR]
++
++The old docstring follows.
++FILETYPE-10: does the engine know what it does not know? Eight cycles as in FILETYPE-8; kinds that were not there before turn up from cycle 5 on. Once.
+ 
+   python3 run.py --sample DIR --out result.json
+ 
+@@ -15,14 +23,35 @@
+ from multiprocessing import Pool
+ 
+ HERE = os.path.dirname(os.path.abspath(__file__))
+-FT = os.path.dirname(HERE)
+-sys.path[:0] = [FT, os.path.join(FT, "code3"), os.path.join(FT, "code7"), os.path.join(FT, "code8"), HERE]
++EDV0 = os.path.dirname(os.path.dirname(HERE))
++FT = os.path.abspath(sys.argv[sys.argv.index("--old") + 1]) if "--old" in sys.argv else os.path.join(EDV0, "adapter", "filetype")
++sys.path[:0] = [FT, os.path.join(FT, "code3"), os.path.join(FT, "code7"), os.path.join(FT, "code8"), os.path.join(FT, "code10"), EDV0]
+ import engine  # noqa: E402
+ import run as ft1  # noqa: E402
+ import sources  # noqa: E402
++from adapter.filetype_uni.adapter import FiletypeAdapter, read_sample  # noqa: E402
++from adapter.filetype_uni import config as CF  # noqa: E402
++from core.engine import Config, LearnerSpec, UnifiedEngine  # noqa: E402
++from learners.filetype import plugin  # noqa: E402
+ 
+ eight = sources.load("ft8_run", os.path.join(FT, "code8", "run.py"))
+ sums, changes = eight.sums, eight.changes
++LABEL = "replay mode: confirmation off, so this does not show no-harm for the K>0 config"
++
++
++def check_old():
++    """Every module loaded from the old tree must be a file of OLD_FILES.txt (PR #545 c8b5a0b5), byte for byte. Stops otherwise."""
++    import familiar  # noqa: F401
++    want = dict(ln.split()[::-1] for ln in open(os.path.join(EDV0, "unified", "filetype", "OLD_FILES.txt")) if ln.strip())
++    got = {}
++    for m in list(sys.modules.values()):
++        f = os.path.abspath(getattr(m, "__file__", None) or "")
++        if f.startswith(FT + os.sep):
++            got[os.path.relpath(f, FT)] = hashlib.sha256(open(f, "rb").read()).hexdigest()
++    bad = sorted(k for k in got if want.get(k) != got[k])
++    if bad or "code8/engine.py" not in got or "code10/familiar.py" not in got:
++        raise SystemExit("STOPPED: the old tree is not PR #545 c8b5a0b5: %s" % (bad or "engine.py or familiar.py not loaded"))
++    return got
+ CYCLES, BUILDS, MET, STRANGE = 8, 3, 4, 50                                # MET: the last cycle before new kinds turn up; STRANGE: questions about unfamiliar texts at most
+ MIN_FILES, HALF, KEEP, MIN_NEW, MIN_RIGHT = 50, 0.5, 0.9, 0.5, 0.9
+ _D = {}
+@@ -119,11 +148,13 @@
+     for k in ("--sample", "--out"):
+         ap.add_argument(k, required=True)
+     ap.add_argument("--procs", type=int, default=4)
++    ap.add_argument("--old", default=FT)
+     a = ap.parse_args()
++    old = check_old()
+     if os.path.exists(a.out):
+         raise SystemExit("%s exists: one run only" % a.out)
+     t0 = time.time()
+-    R, X = ft1.load(a.sample)
++    R, X = read_sample(a.sample)
+     S = {c: [i for i, r in enumerate(R) if r["when"] == c] for c in range(1, CYCLES + 1)}
+     T = [i for i, r in enumerate(R) if r["when"] == "test"]
+     own, truth, role = [r["group"] for r in R], [R[i]["y"] for i in T], [R[i]["role"] for i in T]
+@@ -133,7 +164,7 @@
+     with Pool(a.procs) as p:
+         _D["F"] = dict(zip(S, p.map(features, list(S), 1)))
+     arms = [(w, b) for w in ("engine", "before") for b in range(1, BUILDS + 1)]
+-    heard, rules, memory = {k: {} for k in arms}, {}, {k: {} for k in arms[:BUILDS]}
++    heard = {k: {} for k in arms}
+     said, log = {k: {} for k in arms}, []
+     said.update({(w, b): {} for w in ("no check", "cautious", "centre", "nearest", "sequences") for b in range(1, BUILDS + 1)})
+     with Pool(a.procs) as p:
+@@ -144,53 +175,20 @@
+                 v[k] += g
+             return v
+         first = p.starmap(engine.first_questions, [(_D["F"][1][0], [own[i] for i in S[1]], b) for b in range(1, BUILDS + 1)])
+-        P = {}
+-        for c in S:
+-            asked, odd = {k: first[k[1] - 1] for k in arms}, {k: [] for k in arms}
+-            if c > 1:
+-                V = {k: ruled(rules[k], S[c]) for k in arms}
+-                W = {k: engine.together(P[k][0], P[k][2], V[k]) for k in arms}
+-                for k, x in zip(arms[:BUILDS], p.map(judge, [(c - 1, memory[k], tops(P[k][0], W[k]), 2) for k in arms[:BUILDS]], 1)):
+-                    odd[k] = [j for j, r in enumerate(x) if r[0] <= familiar.TOO_STRANGE]
+-                begin = dict(zip(arms, p.map(strangers, [(c - 1, odd[k], k[1]) for k in arms[:BUILDS]], 1)))      # what looks like nothing it knows comes first
+-                for k in arms:
+-                    q = begin.get(k, [])
+-                    rest = [j for j in range(len(S[c])) if j not in set(q)]
+-                    place, by_rules, by_guess = {j: r for r, j in enumerate(rest)}, engine.pick(V[k], len(S[c])), tops(P[k][0], P[k][2])
+-                    more, _ = engine.questions([by_rules[j] for j in rest], [by_guess[j] for j in rest], [place[j] for j in engine.doubtful(W[k]) if j in place], "%d-%d" % (k[1], c), engine.ASK - len(q))
+-                    asked[k] = (q + [rest[j] for j in more])[:engine.ASK]
+-            for k, q in asked.items():
+-                heard[k].update({S[c][j]: R[S[c][j]]["y"] for j in q})     # the only place where labels are heard
+-                log.append({"arm": k[0], "build": k[1], "cycle": c, "strange": len(odd[k]), "of": len(S[c]), "strange that are new": sum(R[S[c][j]]["role"] == "new" for j in odd[k]),
+-                            "new in this cycle": sum(R[i]["role"] == "new" for i in S[c]), "asked about new": sum(R[S[c][j]]["role"] == "new" for j in q)})
+-            P = dict(zip(arms, p.map(guess, [(c, heard[k]) for k in arms], 1)))
+-            seen, jobs = [i for d in range(1, c + 1) for i in S[d]], []
+-            sure = {k: {i: P[k][0][w.index(max(w))] for i, w in zip(seen, P[k][1]) if max(w) >= engine.SURE} for k in arms}
+-            memory = dict(zip(arms, p.map(remember, [(c, memory[k], heard[k], dict(zip(seen, tops(P[k][0], P[k][1]))), sure[k]) for k in arms[:BUILDS]], 1)))
+-            for k in arms:
+-                if k in memory:                                            # rules are learned only from names that are familiar too
+-                    sure[k] = {i: y for i, y in sure[k].items() if memory[k].get(i) == y}
+-                jobs += [(k, y, pos, neg) for y, pos, neg in engine.lessons(heard[k], sure[k], "%d-%d" % (k[1], c))]
+-            got = p.map(engine.learn, [([X[i] for i in pos + neg], [own[i] for i in pos + neg], len(pos)) for _, _, pos, neg in jobs], 1)
+-            W, plain = {}, {}
+-            for k in arms:
+-                rules[k] = {y: r for (m, y, _, _), r in zip(jobs, got) if m == k}
+-                W[k] = engine.together(P[k][0], P[k][3], ruled(rules[k], T))
+-                plain[k] = said[k][c] = engine.say(P[k][0], W[k], engine.LEVEL)
+-            top = {k: tops(P[k][0], W[k]) for k in memory}
+-            look = dict(zip(memory, p.map(judge, [(c, memory[k], top[k], 3) for k in memory], 1)))
+-            for k, x in look.items():
+-                said["no check", k[1]][c] = plain[k]
+-                said[k][c] = [s if r[0] > familiar.TOO_STRANGE else None for s, r in zip(plain[k], x)]
+-            if c in (MET, CYCLES):
+-                for k, mid in zip(memory, p.map(centre, [(c, memory[k], top[k]) for k in memory], 1)):
+-                    right = sum(x == t for x, t in zip(said[k][c], truth))
+-                    for name, sc in (("cautious", [max(w) for w in W[k]]), ("centre", mid), ("nearest", [r[2] for r in look[k]]), ("sequences", [r[1] for r in look[k]])):
+-                        said[name, k[1]][c] = matched(sc, plain[k], right, truth)
+-            for k in arms + [("no check", b) for b in range(1, BUILDS + 1)]:
+-                n = table(said[k][c], truth, role)
+-                print("%5.0fs cycle %d %-8s %d: %d answers, %d kinds heard; known %s, new %s, never %s (right, wrong, of)" % (
+-                    time.time() - t0, c, k[0], k[1], len(heard.get(k, heard["engine", k[1]])), len(set(heard.get(k, heard["engine", k[1]]).values())), n["known"], n["new"], n["never"]), flush=True)
++        plugin.bind(p=p, engine=engine, familiar=familiar, guess=guess, judge=judge, remember=remember, strangers=strangers, centre=centre, matched=matched, tops=tops,
++                    ruled=ruled, table=table, S=S, T=T, R=R, X=X, own=own, truth=truth, role=role, first=first, MET=MET, CYCLES=CYCLES, said=said, log=log, t0=t0, clock=time.time)
++        ada, cfg, asked = FiletypeAdapter({r["id"]: r["y"] for r in R}), Config(**CF.CONFIG), {}
++        for k in arms:                                                     # each arm and build is one run of the unified engine, with its own Checker
++            ask = ada.checker(CF.BUDGET)
++            eng = UnifiedEngine([LearnerSpec("filetype_loop", plugin.factory(k))], cfg, ask).run([], None)
++            heard[k], asked[k] = eng.learners[0].heard, dict(used=ask.used, by_role=ask.ledger.by_role(), ledger=ask.ledger.digest(), admitted=len(eng.admitted),
++                                                             labels=[[i, ask.cache[i]] for i in ask.first_role])   # the run log of labels: the core ledger keeps bool(answer) only (D7)
++    order = {k: n for n, k in enumerate(arms)}
++    log.sort(key=lambda x: (x["cycle"], order[x["arm"], x["build"]]))  # the old order: cycle by cycle, arms in turn
++    print("unified engine: config sha %s; per arm: %s; old files %d checked" % (cfg.sha()[:8], asked, len(old)), flush=True)
++    with open(a.out + ".unified.json", "x") as f:                       # beside result.json, which keeps the old script's content exactly
++        json.dump({"label": LABEL, "config": cfg.as_dict(), "config_sha": cfg.sha(), "arms": {"%s %d" % k: v for k, v in asked.items()}, "old_files": old,
++                   "old_tree": "PR #545 c8b5a0b5: all %d loaded files equal OLD_FILES.txt (a tree with any other content is refused)" % len(old)}, f, indent=1, sort_keys=True)
+     report(a, R, T, own, truth, role, said, heard, log)
+ 
+ 
