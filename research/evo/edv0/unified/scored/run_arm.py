@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One ARM of the protocol field's scored run (RULE rev 0.42): arm 1 (K=225), arm 7 (K=0), arm 2 (arm 1 minus one learner: --off NAME), arm 3 (no questions).
+"""One ARM of the protocol field's scored run (RULE rev 0.42): arm 1 (K=225), arm 7 (K=0), arm 2 (arm 1 minus one learner: --off NAME), arm 3 (no questions), arm 5 (menu-only rival, K=0; learners/composition/menu_only.py).
 Two phases in ONE process (Baselines/PI isolation): PHASE 1 trains every family-build and keeps the live engines in memory; it never opens stdin. It then writes STATE (per
 family-build the sorted admitted rule texts, closed-list hash, confirmation draw sha, skipped, question counts) and its sha, and prints "TRAINING DONE state <sha8>".
 PHASE 2 reads the items from STDIN only after that line: jsonl {x: family token sha8, transport, hex, item_sha}, no labels; for every build of that family it writes
@@ -19,6 +19,8 @@ LEARNERS = ("composition", "fable", "synth_b", "synth0")
 
 
 def arm_config(arm, off):
+    if arm == "5":          # the menu-only rival: one learner, K = 0, same budget
+        return {"menu_only"}, 0, False
     on = set(LEARNERS) - ({off} if off else set())
     if off and off not in LEARNERS:
         raise SystemExit("--off must be one of %s" % (LEARNERS,))
@@ -92,7 +94,7 @@ def main(argv=None):
     from unified.dryrun import combined_counts as CC, synth_counts as SCN
     from learners.synth import plugin as SP
     ap = argparse.ArgumentParser()
-    ap.add_argument("--arm", required=True, choices=["1", "2", "3", "7"]); ap.add_argument("--off", default="")
+    ap.add_argument("--arm", required=True, choices=["1", "2", "3", "5", "7"]); ap.add_argument("--off", default="")
     ap.add_argument("--traffic", required=True); ap.add_argument("--split", required=True); ap.add_argument("--out", required=True)
     ap.add_argument("--tokens", required=True); ap.add_argument("--fence-script", required=True); ap.add_argument("--final-script", required=True)
     a = ap.parse_args(argv)

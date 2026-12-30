@@ -142,6 +142,13 @@ def build_specs(token, build, tr, source_items, own_bytes, on, K, learner_module
             b = ByteRuleLearner(OnTransport(rv, tr), [s[1] for s in seeds if s[0] == tr], r, say, menu=build_menu(), mutate=mutate)
             return ByteRuleOnItems(b, tr)
         specs.append(LearnerSpec("composition", make_byte))
+    if "menu_only" in on:
+        def make_menu(c, seeds, _engine_rng, say):
+            from learners.composition.menu_only import MenuOnlyByteRule
+            rv = Reserve(c, K); r = _rng("learner menu_only", token, build)
+            b = MenuOnlyByteRule(OnTransport(rv, tr), [s[1] for s in seeds if s[0] == tr], r, say, menu=build_menu(), mutate=mutate)
+            return ByteRuleOnItems(b, tr)
+        specs.append(LearnerSpec("menu_only", make_menu))
     if "fable" in on:
         fable_dev, rows, cache = learner_modules["fable"]
 

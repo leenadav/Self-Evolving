@@ -96,6 +96,7 @@ class TwoPhase(unittest.TestCase):
         self.assertEqual(RA.arm_config("1", ""), ({"composition", "fable", "synth_b", "synth0"}, 225, False))
         self.assertEqual(RA.arm_config("2", "synth0"), ({"composition", "fable", "synth_b"}, 225, False))
         self.assertEqual(RA.arm_config("7", ""), ({"composition", "fable", "synth_b", "synth0"}, 0, False)); self.assertEqual(RA.arm_config("3", "")[1:], (0, True))
+        self.assertEqual(RA.arm_config("5", ""), ({"menu_only"}, 0, False))
         with self.assertRaises(SystemExit):
             RA.arm_config("2", "forest")
 
