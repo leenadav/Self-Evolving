@@ -1,0 +1,108 @@
+// Command xmatch is the isolated-matcher server of the protocol checker path (UNI-1, PROTOCOL_CHECKER_RULE X1).
+//
+// It is a separate command added to a COPY of the detector tree at e5c0f90; no detector source is changed. It reads one request per line on
+// stdin and writes one line on stdout:
+//
+//	ask <family> <tcp|udp> <hex>   ->  1 (family's own matcher accepts the message), 0 (it does not), E (no isolated matcher for this family
+//	                                   on this transport, or an internal error: never an answer)
+//	caps <family>                  ->  tcp=<0|1> udp=<0|1>
+//
+// Isolation: the family is the hint of a fresh engine.Inspector (tcp) or of engine.Datagram.Inspect (udp). With a hint, dispatch (Select, the
+// datagram preselection) is skipped: only the named family's parser or validator runs, so the answer cannot depend on another family's matcher or
+// on dispatch order. Each question builds a new Inspector / Datagram: no flow, session or connection state survives from an earlier question.
+// Accept = the observation's status is "identified". Nothing but the single character leaves this process.
+package main
+
+import (
+	"bufio"
+	"encoding/hex"
+	"fmt"
+	"os"
+	"strings"
+
+	"github.com/leenadav/protocol-detector/go/internal/contracts"
+	"github.com/leenadav/protocol-detector/go/internal/engine"
+)
+
+func tcpAnswer(cfg contracts.Config, family string, data []byte) (ans string) {
+	defer func() {
+		if recover() != nil {
+			ans = "E"
+		}
+	}()
+	if !engine.IsPorted(family) {
+		return "E"
+	}
+	in, err := engine.New(cfg, family)
+	if err != nil {
+		return "E"
+	}
+	in.Feed(data)
+	if in.Observation.Status == contracts.Identified {
+		return "1"
+	}
+	return "0"
+}
+
+func udpAnswer(cfg contracts.Config, family string, data []byte) (ans string) {
+	defer func() {
+		if recover() != nil {
+			ans = "E"
+		}
+	}()
+	if !engine.DatagramHints[family] {
+		return "E"
+	}
+	d, err := engine.NewDatagram(cfg)
+	if err != nil {
+		return "E"
+	}
+	obs, err := d.Inspect(data, family)
+	if err != nil {
+		return "E"
+	}
+	if obs.Status == contracts.Identified {
+		return "1"
+	}
+	return "0"
+}
+
+func main() {
+	cfg := contracts.DefaultConfig()
+	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 1<<20), 1<<24)
+	out := bufio.NewWriter(os.Stdout)
+	defer out.Flush()
+	for sc.Scan() {
+		f := strings.Fields(sc.Text())
+		switch {
+		case len(f) == 2 && f[0] == "caps":
+			t, u := 0, 0
+			if engine.IsPorted(f[1]) {
+				t = 1
+			}
+			if engine.DatagramHints[f[1]] {
+				u = 1
+			}
+			fmt.Fprintf(out, "tcp=%d udp=%d\n", t, u)
+		case len(f) >= 3 && f[0] == "ask":
+			var hx string
+			if len(f) == 4 {
+				hx = f[3]
+			}
+			data, err := hex.DecodeString(hx)
+			if err != nil || (len(f) != 4 && len(f) != 3) {
+				fmt.Fprintln(out, "E")
+			} else if f[2] == "tcp" {
+				fmt.Fprintln(out, tcpAnswer(cfg, f[1], data))
+			} else if f[2] == "udp" {
+				fmt.Fprintln(out, udpAnswer(cfg, f[1], data))
+			} else {
+				fmt.Fprintln(out, "E")
+			}
+		default:
+			fmt.Fprintln(out, "E")
+		}
+		out.Flush()
+	}
+}
