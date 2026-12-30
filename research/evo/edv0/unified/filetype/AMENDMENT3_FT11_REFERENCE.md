@@ -1,6 +1,6 @@
 # Amendment 3 to DECLARATION_FT.md (rev 3): the FILETYPE-11 reference and its one unified run. Dated 30 Dec 2026 ~00:50Z, BEFORE the run
 
-Written after the two FT-11 old-path runs (which were seen not to reproduce the stored 2165080d) and after PI_DECISION_FT11_REFERENCE.md (502286f4, 00:27Z). No unified FT-11 run exists yet.
+Written after the two FT-11 old-path runs (which were seen not to reproduce the stored 2165080d) and after PI_DECISION_FT11_REFERENCE.md (502286f4, 00:27Z; dated edit 00:28Z, now 22e45db0, which adds the third label and the run conditions below). No unified FT-11 run exists yet.
 
 - **Reference:** the old code on this machine, result.json **308f1985681f2ead00e66c159265702e3f1a51f4746ec48fb9b0c40d4e397533** (old runs 1 and 2, mount uniftype/ft11_oldpath/SHAS.txt f8ed79cd). Exact byte match required; no tolerance. A mismatch is the result, reported with the first differing leaf, with no re-run.
 - **Labels, verbatim, in the record and the RESULT:**
