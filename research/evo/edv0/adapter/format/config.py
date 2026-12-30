@@ -14,3 +14,9 @@ CONFIG = dict(
 # its firings that the checker accepted exceeds min(first, second * base), base being the share of changed items the checker accepted.
 # Origin: engine2.py b077a933 (FORMAT-2), where it was min(.4, .7 * base). The format adapter sets engine 2's own value so the replay matches.
 CONTRADICTION = (0.4, 0.7)
+
+
+def confirm_label(fmt, build):
+    """The label of the core's confirmation draw rng (core v1.1, RT55) for a K > 0 format run: field, format and build, so two builds never share a draw.
+    The format replay runs at K = 0 and does not use it (CONFIG is unchanged, so the config sha is too)."""
+    return "format confirm %s %d" % (fmt, build)
