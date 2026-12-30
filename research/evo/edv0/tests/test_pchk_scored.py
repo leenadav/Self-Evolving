@@ -188,3 +188,30 @@ class TwoPhase(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VersionPins(unittest.TestCase):
+    def test_check_versions_prints_and_refuses_on_a_mismatch(self):
+        from unified.scored import run_arm as RA
+        said = []
+        RA.check_versions(RA.PY_PIN, RA.NP_PIN, None, said.append)
+        self.assertEqual(len(said), 1)
+        self.assertIn("python %s numpy %s" % (RA.PY_PIN, RA.NP_PIN), said[0])
+        for py, npv in (("3.13.17", RA.NP_PIN), (RA.PY_PIN, "2.5.3"), ("3.9.0", "1.0")):
+            said2 = []
+            with self.assertRaises(SystemExit) as cm:
+                RA.check_versions(py, npv, "1.2.3", said2.append)
+            self.assertIn("refused", str(cm.exception))
+            self.assertIn("sklearn 1.2.3", said2[0])     # printed before it refuses
+
+    def test_main_checks_versions_before_anything_else(self):
+        from unified.scored import run_arm as RA
+        seen = []
+        orig = RA.versions
+        RA.versions = lambda: (seen.append(1), (_ for _ in ()).throw(SystemExit("refused")))[1]
+        try:
+            with self.assertRaises(SystemExit):
+                RA.main(["--arm", "1"])     # arguments are incomplete on purpose: the check comes first
+        finally:
+            RA.versions = orig
+        self.assertEqual(seen, [1])

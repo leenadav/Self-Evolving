@@ -125,7 +125,24 @@ def run(arm, off, tokens, items, make_oracle_for, as_message, learner_modules, o
     return state, res
 
 
+PY_PIN, NP_PIN = "3.13.18", "2.6.0"   # the rule's pins for the engine arms (arm 6 has its own sklearn/numpy pins, checked in its own script)
+
+
+def check_versions(py, np_version, sk_version=None, say=print):
+    """Prints the interpreter and library versions and refuses (SystemExit) on a mismatch with the rule's pins. sklearn is only printed: the engine arms pin none."""
+    say("versions: python %s numpy %s sklearn %s" % (py, np_version, sk_version or "not imported"))
+    if py != PY_PIN or np_version != NP_PIN:
+        raise SystemExit("python %s / numpy %s are not the pinned %s / %s: refused" % (py, np_version, PY_PIN, NP_PIN))
+
+
+def versions():
+    import numpy
+    sk = sys.modules.get("sklearn")
+    check_versions(sys.version.split()[0], numpy.__version__, getattr(sk, "__version__", None))
+
+
 def main(argv=None):
+    versions()
     from adapter.pchk import loader as LD, oracle as OR
     from adapter.pchk.config import BUDGET, MAP_ENV
     from unified.dryrun import combined_counts as CC, synth_counts as SCN
