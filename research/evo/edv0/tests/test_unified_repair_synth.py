@@ -171,7 +171,7 @@ class Repair(unittest.TestCase):
 
         def changed(seed, seeds, rng):
             return bytes([rng.choice((0x15, 0x16, 0x17, 0x18))]) + bytes(rng.randrange(97, 100) for _ in range(rng.choice((2, 3, 5))))
-        eng = UnifiedEngine([repair_spec(tree)], Config({"repair": True}, K=12, min_fire=1), ck, make_changed=changed).run([b"\x17aaa"], random.Random(3))
+        eng = UnifiedEngine([repair_spec(tree)], Config({"repair": True}, K=12, min_fire=1, confirm_label="toy repair confirm"), ck, make_changed=changed).run([b"\x17aaa"], random.Random(3))
         roles = ck.ledger.by_role()
         self.assertEqual(roles["repair"]["questions"], 4); self.assertGreater(roles["confirm"]["questions"], 0)
         self.assertEqual(len(eng.admitted), 1)
