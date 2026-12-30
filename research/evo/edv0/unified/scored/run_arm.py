@@ -32,7 +32,7 @@ def sha_state(state):
     return hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
 
 
-def train_arm(arm, off, tokens, items, make_oracle_for, as_message, learner_modules, N_max=5000, budget=20000, builds=3, say=lambda *a: None):
+def train_arm(arm, off, tokens, items, make_oracle_for, as_message, learner_modules, N_max=5000, budget=20000, builds=3, say=lambda *a: None, counts_only=False):
     """Phase 1. items: token -> [(transport, bytes)] train-half originals (after the fence and SEL-FINAL-equal drops). make_oracle_for(token) -> a zero-argument factory of the
     family's fenced oracle. Never reads stdin. Returns (engines {(token, build): (engine, checker)}, state, skipped)."""
     from adapter.pchk import view as V
@@ -48,11 +48,27 @@ def train_arm(arm, off, tokens, items, make_oracle_for, as_message, learner_modu
         source = SCN.family_items(items, t)
         for b in range(builds):
             tag = {"2": "off %s" % off, "1a": "ablated"}.get(arm, "")
-            eng, ck, info = ER.run_build(t, b, tr, own, other, source, make_oracle_for(t), on, K, N_max, budget, learner_modules, silent=silent, say=say, ablated=(arm == "1a"), arm_tag=tag)
+            eng, ck, info = ER.run_build(t, b, tr, own, other, source, make_oracle_for(t), on, K, N_max, budget, learner_modules, silent=silent, say=say, ablated=(arm == "1a"), arm_tag=tag, counts_only=counts_only)
             info["admitted_texts"] = sorted(c.text for c in eng.admitted)
             info["exposure"] = "dev, selected-on; agreement with the reference detector"
             state["%s/%d" % (t, b)] = info; engines[(t, b)] = (eng, ck, tr)
-    return engines, dict(arm=arm, off=off, K=K, N_max=N_max, budget=budget, learners=sorted(on), fable=("ON: Fable atoms learned without test bytes; evaluated per item (new evaluator)" if "fable" in on else "OFF"), family_builds=state, skipped=skipped), skipped
+    return engines, dict(arm=arm, off=off, counts_only=counts_only, K=K, N_max=N_max, budget=budget, learners=sorted(on), fable=("ON: Fable atoms learned without test bytes; evaluated per item (new evaluator)" if "fable" in on else "OFF"), family_builds=state, skipped=skipped), skipped
+
+
+def bound_summary(state, tokens, floor=5000, budget=20000):
+    """The counts-only bound (rule: N_max = max(5,000, synthesis + byte-rule + Fable bound), per learner the maximum over builds, worst family): numbers only."""
+    from unified.dryrun.combined_counts import k_for
+    per = {}
+    for key, info in state["family_builds"].items():
+        t = key.split("/")[0]
+        for name, n in info["emitted_by_learner"].items():
+            per.setdefault(t, {}).setdefault(name, []).append(n)
+    fam = {t: {n: max(v) for n, v in d.items()} for t, d in per.items()}
+    sums = {t: sum(d.values()) for t, d in fam.items()}
+    worst = max(sums.values()) if sums else 0
+    n_max = max(floor, worst)
+    return dict(per_family=fam, family_sums=sums, max_sum=worst, N_max=n_max, K=k_for(n_max), learner_budget=budget - k_for(n_max), floor=floor,
+                per_learner_max={n: max([d.get(n, 0) for d in fam.values()] or [0]) for n in sorted({n for d in fam.values() for n in d})})
 
 
 def predict(engines, lines, out_dir, arm):
@@ -76,6 +92,18 @@ def predict(engines, lines, out_dir, arm):
 def run(arm, off, tokens, items, make_oracle_for, as_message, learner_modules, out_dir, stdin, **kw):
     engines, state, skipped = train_arm(arm, off, tokens, items, make_oracle_for, as_message, learner_modules, **kw)
     os.makedirs(out_dir, exist_ok=True)
+    if kw.get("counts_only"):           # the counts-only bound run: no items, stdin is never opened, no verdict
+        state["bound"] = bound_summary(state, tokens)
+        sh = sha_state(state)
+        with open(os.path.join(out_dir, "counts_%s.json" % arm), "w") as f:
+            json.dump(dict(state, state_sha256=sh), f, sort_keys=True, indent=1)
+        for (eng, ck, tr) in engines.values():
+            for ln in eng.learners:
+                if hasattr(ln, "close"):
+                    ln.close()
+            ck.close()
+        print("COUNTS DONE %s max_sum %d N_max %d K %d" % (sh[:8], state["bound"]["max_sum"], state["bound"]["N_max"], state["bound"]["K"]), flush=True)
+        return state, {}
     sh = sha_state(state)
     with open(os.path.join(out_dir, "state_%s.json" % arm), "w") as f:
         json.dump(dict(state, state_sha256=sh), f, sort_keys=True, indent=1)
@@ -97,6 +125,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--arm", required=True, choices=["1", "1a", "2", "3", "5", "7"]); ap.add_argument("--off", default="")
     ap.add_argument("--traffic", required=True); ap.add_argument("--split", required=True); ap.add_argument("--out", required=True)
+    ap.add_argument("--counts-only", action="store_true", help="the bound run: real learner wiring, K reserved but no confirmation, no stdin, writes counts_<arm>.json")
     ap.add_argument("--tokens", required=True); ap.add_argument("--fence-script", required=True); ap.add_argument("--final-script", required=True)
     a = ap.parse_args(argv)
     if (a.arm == "2") != bool(a.off):
@@ -113,7 +142,7 @@ def main(argv=None):
     def make_oracle_for(t):
         return lambda: OR.ProtocolOracle(fmap[t], set(fmap.values()), fence=fence_fn)
     try:
-        run(a.arm, a.off, toks, items, make_oracle_for, SCN.as_message, dict(synth=(SP.SynthBLearner, SP.Synth0Learner, SCN.as_message), fable=(os.path.join(EDV0, "fable_dev"), [(u, tr, b) for u in sorted(items) for tr, b in items[u]], {})), a.out, sys.stdin, budget=BUDGET)
+        run(a.arm, a.off, toks, items, make_oracle_for, SCN.as_message, dict(synth=(SP.SynthBLearner, SP.Synth0Learner, SCN.as_message), fable=(os.path.join(EDV0, "fable_dev"), [(u, tr, b) for u in sorted(items) for tr, b in items[u]], {})), a.out, sys.stdin, budget=BUDGET, counts_only=a.counts_only)
     finally:
         fence_fn.close()
     return 0

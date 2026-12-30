@@ -116,6 +116,29 @@ class TwoPhase(unittest.TestCase):
         eng, ck, info = ER.run_build("t1", 0, "tcp", OWN, OTHER, [("tcp", m) for m in OWN + OTHER], Oracle, set(), 0, 5000, 1000, {}, silent=True)
         self.assertEqual(info["questions"], info["seed_questions"]); self.assertLessEqual(info["questions"], 20); ck.close()
 
+    def test_counts_only_run_reserves_k_asks_no_confirmation_and_never_opens_stdin(self):
+        import contextlib, io, json, os, tempfile
+        from unified.scored import run_arm as RA
+        items = {"t1": [("tcp", m) for m in OWN], "t2": [("tcp", m) for m in OTHER[:6]]}
+        class Boom(object):
+            def __iter__(self): raise AssertionError("stdin was opened in a counts-only run")
+        old = RA.arm_config; RA.arm_config = lambda arm, off: (set(), 225, False)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as out, tempfile.TemporaryDirectory() as d:
+                state, res = RA.run("1", "", ["t1"], items, lambda t: Oracle, None, {}, d, Boom(), budget=1000, counts_only=True)
+                files = sorted(os.listdir(d)); rec = json.load(open(os.path.join(d, "counts_1.json")))
+        finally:
+            RA.arm_config = old
+        self.assertEqual(files, ["counts_1.json"]); self.assertEqual(res, {}); self.assertIn("COUNTS DONE", out.getvalue())
+        self.assertTrue(all("confirm" not in v["by_role"] and v["learner_budget"] == 775 and v["counts_only"] for v in rec["family_builds"].values()))
+
+    def test_bound_summary_arithmetic(self):
+        from unified.scored import run_arm as RA
+        st = {"family_builds": {"a/0": {"emitted_by_learner": {"x": 10, "y": 5}}, "a/1": {"emitted_by_learner": {"x": 12, "y": 4}}, "b/0": {"emitted_by_learner": {"x": 7000}}}}
+        b = RA.bound_summary(st, ["a", "b"])
+        self.assertEqual(b["family_sums"], {"a": 17, "b": 7000}); self.assertEqual(b["N_max"], 7000); self.assertEqual(b["K"], 232)
+        self.assertEqual(RA.bound_summary({"family_builds": {"a/0": {"emitted_by_learner": {"x": 3}}}}, ["a"])["N_max"], 5000)
+
 
 if __name__ == "__main__":
     unittest.main()

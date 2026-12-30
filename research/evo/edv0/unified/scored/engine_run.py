@@ -166,10 +166,10 @@ def build_specs(token, build, tr, source_items, own_bytes, on, K, learner_module
     return specs
 
 
-def run_build(token, build, tr, own_bytes, other_bytes, source_items, make_oracle, on, K, N_max, budget, learner_modules, silent=False, say=lambda *a: None, ablated=False, arm_tag=""):
-    """Returns (engine, checker, info). on: the set of learner flag names. K = 0 is OFF (arm 7). `silent` (arm 3): no question is asked after the seeds (the checker answers from the seeds alone)."""
+def run_build(token, build, tr, own_bytes, other_bytes, source_items, make_oracle, on, K, N_max, budget, learner_modules, silent=False, say=lambda *a: None, ablated=False, arm_tag="", counts_only=False):
+    """Returns (engine, checker, info). counts_only: the learners get exactly the real wiring (budget minus the K reserve, own rngs, fence on) but the engine runs with K = 0 (no confirmation question is asked, no draw made): the counts-only bound run. on: the set of learner flag names. K = 0 is OFF (arm 7). `silent` (arm 3): no question is asked after the seeds (the checker answers from the seeds alone)."""
     raw = make_oracle(); ck = Checker(raw, budget, item_key)
-    info = dict(token=token, build=build, transport=tr, on=sorted(on), ablated=ablated, confirm_label=(confirm_label(token, build) + (" " + arm_tag if arm_tag else "")) if K > 0 else None, K=K, N_max=N_max, budget=budget, learner_budget=budget - K)
+    info = dict(token=token, build=build, transport=tr, on=sorted(on), ablated=ablated, confirm_label=(confirm_label(token, build) + (" " + arm_tag if arm_tag else "")) if (K > 0 and not counts_only) else None, K=K, N_max=N_max, budget=budget, learner_budget=budget - K)
     try:
         seeds, draws = draw_seeds(token, own_bytes, tr, build, ck)
         info.update(seeds=len(seeds), distinct_seeds=len(set(seeds)), draws=draws)
@@ -180,14 +180,15 @@ def run_build(token, build, tr, own_bytes, other_bytes, source_items, make_oracl
             ck.close = ck_seed.close        # closing the silent stand-in closes the real oracle that drew the seeds
         maker = ConfirmMaker(own_bytes, other_bytes)
         mc = lambda seed, seeds_, rng: (tr, maker(None, None, rng))
-        cfg = Config({n: True for n in on}, K=K, N_max=N_max, confirm_label=(confirm_label(token, build) + (" " + arm_tag if arm_tag else "")) if K > 0 else None)
+        cfg = Config({n: True for n in on}, K=(0 if counts_only else K), N_max=N_max, confirm_label=(confirm_label(token, build) + (" " + arm_tag if arm_tag else "")) if (K > 0 and not counts_only) else None)
         eng = UnifiedEngine(build_specs(token, build, tr, source_items, own_bytes, on, K, learner_modules, ablated), cfg, ck, make_changed=mc, say=say)
         try:
             eng.run(seeds, _rng("engine", token, build))
         except NMaxExceeded as e:
             info["n_max_exceeded"] = str(e)
-        info.update(emitted=len(eng.emitted), closed=len(eng.closed), admitted=len(eng.admitted))
-        if K > 0 and not info.get("n_max_exceeded"):
+        info.update(emitted=len(eng.emitted), closed=len(eng.closed), admitted=len(eng.admitted), counts_only=counts_only,
+                    emitted_by_learner={ln.name: len(ln.emitted()) for ln in eng.learners}, candidates_by_learner={ln.name: len(ln.candidates()) for ln in eng.learners})
+        if K > 0 and not counts_only and not info.get("n_max_exceeded"):
             info.update(list_hash=eng.list_hash(), confirm_skipped=getattr(eng, "confirm_skipped", None),
                         confirm_drawn_sha=hashlib.sha256(repr(eng.confirm_drawn).encode()).hexdigest(), admits=len(eng.admitted))
         info["by_role"] = {r: v["questions"] for r, v in ck.ledger.by_role().items()}
