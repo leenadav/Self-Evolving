@@ -9,7 +9,9 @@ Run by the engine on the closed list after N_max (and repair / targeting, when o
   Random(confirm_label) and never a learner's rng; kept only if no R_c rule fires on it, at most FILL_TRIES draws (free); else counted
   as failed.
 - fills are asked one at a time (role propose, phase 'fill', fenced like every question): FILL_Q charged questions at most (cached fills
-  are free); at most 4 * FILL_Q fills are made, so an all-cached stream cannot loop.
+  are free). A fill whose bytes this stage already made is SKIPPED, gets no index and is counted as a duplicate (CF tier 2), so no item
+  sits in both halves. At most 4 * FILL_Q fills are made and 8 * FILL_Q generation attempts run, so a stream of cached or duplicate
+  fills cannot loop.
 - accepted fills are split by ask index: EVEN index fills prune (every kinds rule that fires on one is dropped), ODD index fills are held
   out (holdout_fires() counts the admitted kinds that fire on them, after confirmation; RT59 bar 2b). Refused fills drop nothing.
 - composition's rules are never pruned here. All kinds evaluations go to the build's Work counter (stage 'fill'; 'fill_holdout' for the
@@ -42,7 +44,7 @@ class FillStage(object):
         b = bounds or load_bounds()
         self.FILL_Q, self.FILL_TRIES, self.WORK_CAP = b["FILL_Q"], b["FILL_TRIES"], b["WORK_CAP"]
         self.work, self.aborted, self.charged = None, False, 0
-        self.free, self.made, self.failed, self.cached, self.fenced = [], 0, 0, 0, 0
+        self.free, self.made, self.failed, self.cached, self.fenced, self.duplicates = [], 0, 0, 0, 0, 0
         self.even, self.odd, self.asked, self.dropped, self.items = [], [], [], {}, []
         self.rng_label = None
 
@@ -83,8 +85,9 @@ class FillStage(object):
             self.aborted = True
         else:
             self.free = [self.free_positions(R, s) for s in seeds]
-        i = 0
-        while not self.aborted and self.charged < self.FILL_Q and self.made < 4 * self.FILL_Q and seeds and chk.left() >= 1:
+        i, seen = 0, set()
+        while (not self.aborted and self.charged < self.FILL_Q and self.made < 4 * self.FILL_Q and i < 8 * self.FILL_Q and seeds
+               and chk.left() >= 1):
             si = i % len(seeds); seed, fp = seeds[si], self.free[si]; i += 1
             z = None
             for _ in range(self.FILL_TRIES):
@@ -101,6 +104,10 @@ class FillStage(object):
             if z is None:
                 self.failed += 1
                 continue
+            if z in seen:
+                self.duplicates += 1
+                continue
+            seen.add(z)
             idx = self.made; self.made += 1
             cached = chk.seen(z)
             with chk.as_role("propose"):
@@ -145,7 +152,7 @@ class FillStage(object):
     def stats(self):
         per = sorted(self.dropped.values())
         return dict(FILL_Q=self.FILL_Q, FILL_TRIES=self.FILL_TRIES, rng_label=self.rng_label, charged=self.charged, made=self.made,
-                    failed_all_tries=self.failed, cached=self.cached, fenced=self.fenced, accepted=sum(self.asked),
+                    failed_all_tries=self.failed, duplicates_skipped=self.duplicates, even_odd_overlap=len(set(self.even) & set(self.odd)), cached=self.cached, fenced=self.fenced, accepted=sum(self.asked),
                     acceptance_rate=(sum(self.asked) / len(self.asked)) if self.asked else None, accepted_even=len(self.even),
                     accepted_odd=len(self.odd), kinds_dropped=len(self.dropped), dropped_fire_on_seed=getattr(self, "dropped_fire_on_seed", 0),
                     fills_per_dropped_kind=dict(min=per[0], median=per[len(per) // 2], max=per[-1]) if per else None,

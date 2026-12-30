@@ -127,7 +127,7 @@ def judge(R):
     if sa < N0:
         why.append("no kinds to prune (A admitted %d < %d)" % (sa, N0))
     if odd < ODD_MIN:
-        why.append("bar 2b cannot be judged (%d odd accepted fills < %d)" % (odd, ODD_MIN))
+        why.append("bar 2b cannot be judged (%d odd accepted fills < %d; few distinct fills where seeds have few free positions)" % (odd, ODD_MIN))
     if why:
         out.update(verdict="NOT EXERCISED", why=why)
         return out
@@ -155,7 +155,7 @@ def main():
                     ("fill.py", os.path.join(ROOT, "core", "fill.py")), ("fill_bounds.json", os.path.join(ROOT, "core", "fill_bounds.json")),
                     ("kinds.py", os.path.join(ROOT, "core", "kinds.py")), ("kinds_target.py", os.path.join(ROOT, "core", "kinds_target.py")),
                     ("target.py", os.path.join(ROOT, "core", "target.py")), ("engine.py", os.path.join(ROOT, "core", "engine.py")),
-                    ("kinds_bounds.json", os.path.join(ROOT, "core", "kinds_bounds.json"))):
+                    ("kinds_bounds.json", os.path.join(ROOT, "core", "kinds_bounds.json")), ("r1_run.py", os.path.join(HERE, "r1_run.py"))):
         with open(p, "rb") as f:
             shas[name] = hashlib.sha256(f.read()).hexdigest()
     print("D2 dev check, %s; jobs sha %s; shas %s" % (LABEL, hashlib.sha256(a.jobs.encode()).hexdigest()[:16], json.dumps(shas, sort_keys=True)), flush=True)

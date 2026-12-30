@@ -32,6 +32,11 @@ class LenRule(object):  # a stand-in composition rule: fires unless byte 0 is th
     def viol(self, x, view=None): return not (len(x) > 0 and x[0] == len(x))
 
 
+class Fixed(object):  # fires unless byte i is v
+    def __init__(self, i, v): self.i, self.v = i, v
+    def viol(self, x, view=None): return len(x) <= self.i or x[self.i] != self.v
+
+
 class Comp(Learner):
     name = "composition"
     def reset(self): pass
@@ -97,6 +102,27 @@ class Fill(unittest.TestCase):
         self.assertGreater(st2.cached, 0)
         self.assertEqual(st1.items[:len(st1.items)], st2.items[:len(st1.items)])
         self.assertEqual(st1.even, st2.even[:len(st1.even)]); self.assertEqual(st1.odd, st2.odd[:len(st1.odd)])
+
+    def test_one_free_position_gives_no_item_in_both_halves(self):
+        class Tight(Comp):   # composition fixes every byte except byte 2: 256 distinct fills at most
+            def candidates(self):
+                out = [Candidate("byte 0 is the length", LenRule(), self)]
+                for i, v in ((1, 2), (3, 9), (4, 9), (5, 9)):
+                    out.append(Candidate("byte %d fixed" % i, Fixed(i, v), self))
+                return out
+        r = random.Random(5); seeds = [bytes([6, 2, r.randrange(1, 256), 9, 9, 9]) for _ in range(3)]
+        chk = Checker(Raw(), budget=20000)
+        st = FL.FillStage(dict(FILL_Q=2000, FILL_TRIES=8, WORK_CAP=10 ** 9))
+        specs = [LearnerSpec("composition", lambda c, s, rr, say: Tight()),
+                 LearnerSpec("kinds", T.factory(K.KindConfig(**KC), N_max=10 ** 6, shares={"kinds": 10 ** 6}, work_cap=10 ** 9))]
+        e = UnifiedEngine(specs, Config({"composition": True, "kinds": True}, fill=True, confirm_label="d2 tight"), chk, fill_stage=st)
+        e.run(seeds, random.Random(3))
+        s = st.stats()
+        self.assertEqual(s["free_positions"], [1, 1, 1])
+        self.assertGreater(s["duplicates_skipped"], 0)
+        self.assertEqual(s["even_odd_overlap"], 0)
+        self.assertEqual(len(st.items), len(set(st.items)))
+        self.assertLessEqual(s["made"], 256)
 
     def test_cap_aborts_and_keeps_composition(self):
         e, st, chk, _ = run(CAP=50)
