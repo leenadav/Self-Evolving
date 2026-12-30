@@ -7,9 +7,15 @@ TRAFFIC_JSONL: rows {hex, transport, label, source}; here label = the family tok
 For every target family fo (as in nested.run, conservative menu, BASE grid): stage 1 = the inner-family cross-validation of every configuration of the grid
 (nested._inner_fo, fo's rows removed from the inner universe), then the FINAL fit of every configuration on all of fo's training rows (an upper bound: the
 real pick fits one). The 'build' of the learner is wrapped here to record the text of each rule built; fable_dev's files are not touched. Writes numbers only."""
+import importlib.util
 import json
+import os
 import sys
 
+
+_spec = importlib.util.spec_from_file_location("fable_server_canon", os.path.join(os.path.dirname(os.path.abspath(__file__)), "server.py"))
+_mod = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(_mod)
+CANON = _mod.canon      # the rule-text form of the scored plug-in (sets written in sorted order): the same distinct texts are counted
 
 def main(argv):
     fable_dev, traffic, out = argv[0], argv[1], argv[2]
@@ -27,7 +33,7 @@ def main(argv):
     orig = nested.build
 
     def rec(*a, **k):
-        r = orig(*a, **k); calls[0] += 1; seen.add(repr(tuple(r[0]))); return r
+        r = orig(*a, **k); calls[0] += 1; seen.add(CANON(tuple(r[0]))); return r
     nested.build = rec
     orig_ml = nested.make_learner
 
@@ -37,7 +43,7 @@ def main(argv):
         def learner(task):
             r = inner(task); calls2[0] += 1
             for x in r:
-                seen2.add(repr(tuple(x)))
+                seen2.add(CANON(tuple(x)))
             return r
         return learner
     nested.make_learner = counting_ml

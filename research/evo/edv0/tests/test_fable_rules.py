@@ -40,6 +40,32 @@ class T(unittest.TestCase):
             for ln in eng.learners:
                 ln.close()
 
+    def test_state_is_the_same_under_two_hash_seeds(self):
+        """The rule text and the emitted texts must not depend on PYTHONHASHSEED (the smallest family had a different rule text in every process: repr of a frozenset of strings)."""
+        r = random.Random(11); rs = []
+        for t, word in (("fa", b"GET /a?x="), ("fb", b"POST /b HTTP/1.1 q="), ("fc", b"HEAD /cc ")):
+            for i in range(9):
+                rs.append((t, "tcp", word + bytes(r.choice(b"abcdefgh=<>?:") for _ in range(10 + i))))
+        out = []
+        old = os.environ.get("PYTHONHASHSEED")
+        try:
+            for seed in ("1", "2"):
+                os.environ["PYTHONHASHSEED"] = seed
+                ck = Checker(Oracle(), 100)
+                spec = LearnerSpec("fable", lambda c, s, rng, say: FableRulesLearner(FD, rs, "fa", lambda x: x, targets=["fa", "fb", "fc"]))
+                eng = UnifiedEngine([spec], Config({"fable": True}, K=0, N_max=None), ck).run([], random.Random(0))
+                try:
+                    out.append((eng.learners[0].text, sorted(eng.learners[0].emitted()), eng.list_hash()))
+                finally:
+                    for ln in eng.learners:
+                        ln.close()
+        finally:
+            if old is None:
+                os.environ.pop("PYTHONHASHSEED", None)
+            else:
+                os.environ["PYTHONHASHSEED"] = old
+        self.assertEqual(out[0], out[1])
+
     def test_server_emitted_count_equals_the_dry_run_bound_for_the_same_rows(self):
         """The counts-only bound (learners/fable/bound.py via combined_counts.fable_counts) and the scored plug-in must count the same texts: same rows, same targets."""
         import sys, tempfile

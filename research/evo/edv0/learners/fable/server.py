@@ -12,6 +12,18 @@ import json
 import sys
 
 
+def canon(x):
+    """repr of an atom or a tuple of atoms with every frozenset/set written in sorted order. repr() of a set of strings follows the string hashes, which change with PYTHONHASHSEED:
+    the same rule then had a different text in every process (found on the smallest family, 30 Dec). Everything else is repr() as before."""
+    if isinstance(x, (frozenset, set)):
+        return "frozenset({" + ", ".join(sorted(canon(e) for e in x)) + "})" if x else "frozenset()"
+    if isinstance(x, tuple):
+        return "(" + ", ".join(canon(e) for e in x) + ("," if len(x) == 1 else "") + ")"
+    if isinstance(x, list):
+        return "[" + ", ".join(canon(e) for e in x) + "]"
+    return repr(x)
+
+
 def main(argv):
     fable_dev, traffic, target, alltargets = argv[0], argv[1], argv[2], list(argv[3:])
     if target not in alltargets:
@@ -29,7 +41,7 @@ def main(argv):
     seen = set(); orig = nested.build
 
     def rec(*a, **k):
-        r = orig(*a, **k); seen.add(repr(tuple(r[0]))); return r
+        r = orig(*a, **k); seen.add(canon(tuple(r[0]))); return r
     nested.build = rec
     engines, late = next((e, lt) for m, e, lt in nested.MENUS if m == "conservative")
     cfgs = [(e, c, t, 0) for e in tuple(engines) + tuple(late) for c in nested.COVERS for t in nested.TAUS]
@@ -59,7 +71,7 @@ def main(argv):
         for i in range(B.U.n):
             got = all(FC.holds(a, B.U.msgs[i], B.U.trs[i]) for a in conj)
             mism += got != bool(m >> i & 1)
-    out = dict(text=repr(tuple(conj)) if conj else None, n_atoms=len(conj) if conj else 0, emitted=sorted(seen), picked=list(pick), rows=B.U.n,
+    out = dict(text=canon(tuple(conj)) if conj else None, n_atoms=len(conj) if conj else 0, emitted=sorted(seen), picked=list(pick), rows=B.U.n,
                selftest_mismatches=mism, abstain=conj is None)
     sys.stdout.write(json.dumps(out) + "\n"); sys.stdout.flush()
     for line in sys.stdin:
