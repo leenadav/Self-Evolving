@@ -19,6 +19,10 @@ class Judge(unittest.TestCase):
         J = D.judge([b("r", 1, 100, 10), b("r", 2, 100, 10)])
         self.assertEqual(J["verdict"], "PASS", J)
 
+    def test_vacuous_2b_is_said(self):
+        J = D.judge([b("r", 1, 100, 0), b("r", 2, 100, 0)])
+        self.assertEqual(J["verdict"], "PASS"); self.assertIn("2b vacuous, B admitted 0", J["why"])
+
     def test_capped_in_b_only_is_not_counted(self):   # CF point 1: no vacuous pass from B capping
         J = D.judge([b("r", 1, 100, 0, capB=True), b("r", 2, 100, 10), b("r", 3, 100, 10)])
         self.assertEqual(J["counted"], ["r_2", "r_3"]); self.assertEqual(J["capped_in_one_arm_only"], ["r_1"])

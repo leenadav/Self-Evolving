@@ -40,9 +40,11 @@ class Comp(Learner):
     def emitted(self): return {"byte 0 is the length"}
 
 
-def run(FQ=400, CAP=10 ** 9, K_=0, kinds=True):
+def run(FQ=400, CAP=10 ** 9, K_=0, kinds=True, pre=()):
     r = random.Random(5); seeds = [fitem(r) for _ in range(6)]
     chk = Checker(Raw(), budget=20000)
+    if pre:
+        chk.many(list(pre))   # items already in the cache before the stage runs
     specs = [LearnerSpec("composition", lambda c, s, rr, say: Comp()),
              LearnerSpec("kinds", T.factory(K.KindConfig(**KC), N_max=10 ** 6, shares={"kinds": 10 ** 6}, work_cap=CAP))]
     st = FL.FillStage(dict(FILL_Q=FQ, FILL_TRIES=8, WORK_CAP=CAP))
@@ -88,6 +90,13 @@ class Fill(unittest.TestCase):
         self.assertTrue(all(st.items.index(z) % 2 == 0 for z in st.even))
         n = st.holdout_fires(e.admitted)
         self.assertGreaterEqual(n, 0); self.assertIn("fill_holdout", st.work.by_stage)
+
+    def test_parity_is_fixed_by_generation_order_not_by_cache_hits(self):
+        e1, st1, _, _ = run(FQ=3000)
+        e2, st2, _, _ = run(FQ=3000, pre=st1.items[1::3])   # a third of the fills answered from the cache in the second run
+        self.assertGreater(st2.cached, 0)
+        self.assertEqual(st1.items[:len(st1.items)], st2.items[:len(st1.items)])
+        self.assertEqual(st1.even, st2.even[:len(st1.even)]); self.assertEqual(st1.odd, st2.odd[:len(st1.odd)])
 
     def test_cap_aborts_and_keeps_composition(self):
         e, st, chk, _ = run(CAP=50)

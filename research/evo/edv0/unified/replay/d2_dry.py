@@ -138,7 +138,10 @@ def judge(R):
         miss.append("bar 2b: %d of B's %d admitted kinds fire on an odd accepted fill (> %.0f%%)" % (hold, sb, 100 * BAR2B))
     if not comp_same:
         miss.append("bar 3: composition's admitted set differs between A and B")
-    out.update(verdict="MISS" if miss else "PASS", why=miss or ["all bars hold; a pass shows fills remove kinds, not that they remove the wrong ones"])
+    ok_why = ["all bars hold; a pass shows fills remove kinds, not that they remove the wrong ones"]
+    if sb == 0:
+        ok_why.append("2b vacuous, B admitted 0")   # CF 15:39Z (a)
+    out.update(verdict="MISS" if miss else "PASS", why=miss or ok_why)
     return out
 
 
