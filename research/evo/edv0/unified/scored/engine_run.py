@@ -7,6 +7,7 @@ seeded from a label (field, learner, family, build), so switching a learner off 
 The learners see `left()` reduced by K and cannot spend the confirmation reserve (RULE: 19,775 for the learners at K = 225); confirmation is asked after they finish.
 Ablation arms draw their OWN confirmation sets (rule): the confirm label is the family-build label plus the arm tag ("off <learner>", "ablated"); arm 1 has no tag.
 Arms (RULE A3): ARM1 K=225 all learners on; ARM7 the same with K=0; ARM3 'silent' = learners on the seeds only (no questions); ARM2 = ARM1 minus one learner."""
+import contextlib
 import hashlib
 import random
 
@@ -45,7 +46,8 @@ class Reserve(object):
         return self.c.seen(x)
 
     def as_role(self, role):
-        return self.c.as_role(role)
+        # the core's SilentChecker (arm 3) has no roles and counts nothing: a learner asking for one gets a context that does nothing
+        return self.c.as_role(role) if hasattr(self.c, "as_role") else contextlib.nullcontext()
 
     @property
     def phase(self):

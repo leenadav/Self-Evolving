@@ -137,6 +137,12 @@ class TwoPhase(unittest.TestCase):
         eng, ck, info = ER.run_build("t1", 0, "tcp", OWN, OTHER, [("tcp", m) for m in OWN + OTHER], Oracle, set(), 0, 5000, 1000, {}, silent=True)
         self.assertEqual(info["questions"], info["seed_questions"]); self.assertLessEqual(info["questions"], 20); ck.close()
 
+    def test_silent_arm_runs_the_composition_learner_which_asks_for_roles(self):
+        # arm 3 failed at ceecf3b4 with AttributeError: SilentChecker has no as_role, reached through the byte-rule learner's repair role
+        eng, ck, info = ER.run_build("t1", 0, "tcp", OWN, OTHER, [("tcp", m) for m in OWN + OTHER], Oracle, {"composition"}, 0, 5000, 1000, {}, silent=True)
+        self.assertEqual(info["questions"], info["seed_questions"]); self.assertEqual(ck.used, 0); ck.close()
+        self.assertEqual(ER.Reserve(ck, 0).as_role("repair").__enter__(), None)
+
     def test_counts_only_run_reserves_k_asks_no_confirmation_and_never_opens_stdin(self):
         import contextlib, io, json, os, tempfile
         from unified.scored import run_arm as RA
