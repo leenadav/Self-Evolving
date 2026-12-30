@@ -29,9 +29,10 @@ OPEN_ONLY_IN = "read_item"    # the one place an adapter opens a file: an item, 
 
 # Per-field additions, each declared SUPPLIED in the field's declaration and read by the CF (UNI-WAF, 29 Dec): the WAF field's items are
 # JSON-lines records with base64 values, so its adapter's segmentation (U3, SUPPLIED) needs json.loads/dumps and base64.b64decode.
-FIELD_EXTRA = {"waf": {"json": {"loads", "dumps"}, "base64": {"b64decode"}}}
+FIELD_EXTRA = {"waf": {"json": {"loads", "dumps"}, "base64": {"b64decode"}},
+               "filetype_uni": {"json": {"loads"}}}   # UNI-FT: the sample's rows.json (SUPPLIED reading, U3)
 
-UNIFIED_FIELDS = ("format", "waf")   # adapters built for the unified engine. adapter/protocol predates it: it joins this list in step 2, with its own allowlist review
+UNIFIED_FIELDS = ("format", "waf", "filetype_uni")   # adapters built for the unified engine. adapter/protocol predates it: it joins this list in step 2, with its own allowlist review
 
 
 def adapter_files():
