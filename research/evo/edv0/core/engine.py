@@ -21,7 +21,7 @@ class NMaxExceeded(Exception):
     pass
 
 
-V2_DEFAULTS = dict(two_sided=False, choice="random", over_cap="raise", repair=False, probe=False, target=False)  # core v2 flags; all OFF reproduces core v1 exactly
+V2_DEFAULTS = dict(two_sided=False, choice="random", over_cap="raise", repair=False, probe=False, target=False, fill=False)  # core v2 flags; all OFF reproduces core v1 exactly
 
 
 class Config(object):
@@ -44,9 +44,13 @@ class Config(object):
       target       (F1b, design rev 2.3) the targeting stage (core/target.py) on the closed list, after N_max and repair and before list_hash and the
                    confirmation draw: one targeted one-byte copy per candidate, asked as a propose question; a candidate that fires on an accepted
                    copy is dropped, past TARGET_Q a candidate is untested and not admitted. If the build's WORK passes WORK_CAP by the end of
-                   confirmation, kinds candidates are not admitted (a capped build: the other learners' rules go on as usual)."""
+                   confirmation, kinds candidates are not admitted (a capped build: the other learners' rules go on as usual).
+      fill         (D2, corev2/D2_FILL_CHECK.md rev 1.1) the fill stage (core/fill.py), after targeting and before list_hash and the draw: random
+                   far-from-seed fills that keep every non-kinds rule silent; an accepted even-index fill drops every kinds rule that fires on it.
+      With a counted kinds learner (F1b, core/kinds_target.py) on, kinds candidates are not admitted when its WORK passes its cap by the end
+      of confirmation."""
     def __init__(self, flags, combine=SC.RULES_FIRST, K=0, N_max=None, tolerance=0.0, min_fire=1, check="mostly_accepted", confirm_label=None,
-                 two_sided=False, choice="random", over_cap="raise", repair=False, probe=False, target=False):
+                 two_sided=False, choice="random", over_cap="raise", repair=False, probe=False, target=False, fill=False):
         self.flags, self.combine, self.K, self.N_max, self.tolerance, self.min_fire, self.check = dict(flags), combine, K, N_max, tolerance, min_fire, check
         self.confirm_label = confirm_label    # v1.1: the adapter-supplied label of the confirmation draw's own rng; required when K > 0
         if choice not in ("random", "split"):
@@ -54,7 +58,7 @@ class Config(object):
         if over_cap not in ("raise", "cap"):
             raise ValueError("over_cap must be 'raise' or 'cap'")
         self.two_sided, self.choice, self.over_cap, self.repair, self.probe = two_sided, choice, over_cap, repair, probe
-        self.target = target
+        self.target, self.fill = target, fill
 
     def as_dict(self):
         d = dict(flags=self.flags, combine=self.combine, K=self.K, N_max=self.N_max, tolerance=self.tolerance, min_fire=self.min_fire, check=self.check)
@@ -76,15 +80,17 @@ class LearnerSpec(object):
 
 
 class UnifiedEngine(object):
-    def __init__(self, specs, config, checker, make_changed=None, say=lambda *a: None, store=None, repair_stage=None, probe_stage=None, target_stage=None):
+    def __init__(self, specs, config, checker, make_changed=None, say=lambda *a: None, store=None, repair_stage=None, probe_stage=None, target_stage=None, fill_stage=None):
         self.specs, self.cfg, self.checker, self.make_changed, self.say, self.store = specs, config, checker, make_changed, say, store
-        self.repair_stage, self.probe_stage, self.target_stage = repair_stage, probe_stage, target_stage
+        self.repair_stage, self.probe_stage, self.target_stage, self.fill_stage = repair_stage, probe_stage, target_stage, fill_stage
         if config.repair and repair_stage is None:
             raise ValueError("Config.repair needs a repair_stage")
         if config.probe and probe_stage is None:
             raise ValueError("Config.probe needs a probe_stage")
         if config.target and target_stage is None:
             raise ValueError("Config.target needs a target_stage")
+        if config.fill and fill_stage is None:
+            raise ValueError("Config.fill needs a fill_stage")
         self.learners, self.closed, self.admitted, self.emitted, self.confirm_stats = [], [], [], set(), {}
         self.capped, self.overflow = False, 0
 
@@ -120,11 +126,16 @@ class UnifiedEngine(object):
             self._enforce_n_max(after_repair=True)  # RT55 C2: repair's texts are checked against N_max too, before confirmation
         if self.cfg.target:  # F1b: after N_max (and repair), before list_hash and the draw; its questions never count toward N_max
             self.closed = self.target_stage.run(self, seeds)
+        if self.cfg.fill:  # D2: after targeting, before list_hash and the draw; its questions never count toward N_max
+            self.closed = self.fill_stage.run(self, seeds)
         self.admitted = self._confirm(seeds) if self.cfg.K > 0 else list(self.closed)
-        if self.cfg.target and self.target_stage.work is not None and self.target_stage.work.over():  # capped by the end of confirmation
+        works = [ln.work for ln in self.learners if getattr(ln, "work", None) is not None and hasattr(ln.work, "over")]
+        if self.cfg.target and self.target_stage.work is not None:
+            works.append(self.target_stage.work)
+        if any(w.over() for w in works):  # a counted kinds learner (F1b) past its cap by the end of confirmation: no kind is admitted
             from core.target import is_kind
             self.admitted = [c for c in self.admitted if not is_kind(c)]
-            self._record("work_capped", dict(work=self.target_stage.work.n, cap=self.target_stage.work.cap, admitted=len(self.admitted)))
+            self._record("work_capped", dict(work=works[0].n, cap=works[0].cap, admitted=len(self.admitted)))
         self._record("closed_list", dict(candidates=len(self.closed), emitted=len(self.emitted), admitted=len(self.admitted),
                                          proposers={c.text[:80]: c.proposers for c in self.closed}, config_sha=self.cfg.sha()))
         return self
