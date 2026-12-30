@@ -192,6 +192,9 @@ def run_build(token, build, tr, own_bytes, other_bytes, source_items, make_oracl
                         confirm_drawn_sha=hashlib.sha256(repr(eng.confirm_drawn).encode()).hexdigest(), admits=len(eng.admitted))
         info["by_role"] = {r: v["questions"] for r, v in ck.ledger.by_role().items()}
         info["questions"] = ck.used if not silent else info["seed_questions"]
+        jf = getattr(raw, "judge_fenced_total", None)      # the oracle's private count of questions the fence held (answered false); the arms never see it, the judge prints it
+        info["fenced"] = jf() if jf else None
+        info["fenced_share"] = (info["fenced"] / float(max(1, ck.used if not silent else info["seed_questions"]))) if jf else None
         return eng, ck, info
     except BaseException:
         ck.close(); raise
