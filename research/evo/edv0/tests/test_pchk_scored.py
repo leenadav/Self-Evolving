@@ -102,6 +102,24 @@ class TwoPhase(unittest.TestCase):
         self.assertEqual(set(res), {("t1", 0), ("t1", 1), ("t1", 2)}); self.assertTrue(all(list(v) == ["canary"] for v in res.values()))
         self.assertEqual(set(state["family_builds"]), {"t1/0", "t1/1", "t1/2"})
 
+    def test_the_khs_one_argument_script_works_as_the_oracles_fence(self):
+        """The KH's counts-only start failed: the oracle calls fence(transport, data), the KH script takes the message bytes alone. A held question must come back False through the REAL oracle."""
+        import os, sys
+        from adapter.pchk import oracle as O
+        from unified.scored import run_arm as RA
+        fake = [sys.executable, "-B", os.path.join(os.path.dirname(os.path.abspath(__file__)), "fake_xmatch.py")]
+        calls = []
+        def kh_script(data):                 # one argument, as combined_counts.KhScript.__call__
+            calls.append(data); return data.startswith(b"\x01held")
+        o = O.ProtocolOracle("f1", ("f1",), fence=RA.oracle_fence(kh_script), argv=fake)
+        try:
+            self.assertEqual(o.answer([("tcp", b"\x01held 1"), ("tcp", b"\x01free 1")]), [False, True])
+            self.assertEqual(o.judge_fenced_total(), 1); self.assertEqual(len(calls), 2)
+        finally:
+            o.close()
+        with self.assertRaises(TypeError):                # the unwrapped script is the bug that stopped the run
+            O.ProtocolOracle("f1", ("f1",), fence=kh_script, argv=fake).answer([("tcp", b"\x01x")])
+
     def test_arm_config(self):
         from unified.scored import run_arm as RA
         self.assertEqual(RA.arm_config("1", ""), ({"composition", "fable", "synth_b", "synth0"}, 225, False))

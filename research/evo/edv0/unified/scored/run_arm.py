@@ -18,6 +18,11 @@ sys.path[:0] = [EDV0, os.path.join(EDV0, "unified", "dryrun")]
 LEARNERS = ("composition", "fable", "synth_b", "synth0")
 
 
+def oracle_fence(script_fn):
+    """The oracle's fence is a callable (transport, data) -> bool; the KH's script (and a digest set) answers on the message bytes alone and knows no transport (RULE: digests are sha256(data))."""
+    return lambda transport, data: script_fn(data)
+
+
 def arm_config(arm, off):
     if arm == "5":          # the menu-only rival: one learner, K = 0, same budget
         return {"menu_only"}, 0, False
@@ -143,7 +148,7 @@ def main(argv=None):
             raise SystemExit("token %s has no family in the map: not testable, do not list it" % t)
 
     def make_oracle_for(t):
-        return lambda: OR.ProtocolOracle(fmap[t], set(fmap.values()), fence=fence_fn)
+        return lambda: OR.ProtocolOracle(fmap[t], set(fmap.values()), fence=oracle_fence(fence_fn))
     try:
         run(a.arm, a.off, toks, items, make_oracle_for, SCN.as_message, dict(synth=(SP.SynthBLearner, SP.Synth0Learner, SCN.as_message), fable=(os.path.join(EDV0, "fable_dev"), [(u, tr, b) for u in sorted(items) for tr, b in items[u]], {})), a.out, sys.stdin, budget=BUDGET, counts_only=a.counts_only)
     finally:
