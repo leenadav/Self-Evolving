@@ -150,7 +150,7 @@ def main(argv=None):
     def make_oracle_for(t):
         return lambda: OR.ProtocolOracle(fmap[t], set(fmap.values()), fence=oracle_fence(fence_fn))
     try:
-        run(a.arm, a.off, toks, items, make_oracle_for, SCN.as_message, dict(synth=(SP.SynthBLearner, SP.Synth0Learner, SCN.as_message), fable=(os.path.join(EDV0, "fable_dev"), [(u, tr, b) for u in sorted(items) for tr, b in items[u]], {})), a.out, sys.stdin, budget=BUDGET, counts_only=a.counts_only)
+        run(a.arm, a.off, toks, items, make_oracle_for, SCN.as_message, dict(synth=(SP.SynthBLearner, SP.Synth0Learner, SCN.as_message), fable=(os.path.join(EDV0, "fable_dev"), [(u, tr, b) for u in sorted(items) for tr, b in items[u]], {}, toks)), a.out, sys.stdin, budget=BUDGET, counts_only=a.counts_only)
     finally:
         fence_fn.close()
     return 0

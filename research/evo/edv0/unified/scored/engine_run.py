@@ -151,11 +151,11 @@ def build_specs(token, build, tr, source_items, own_bytes, on, K, learner_module
             return ByteRuleOnItems(b, tr)
         specs.append(LearnerSpec("menu_only", make_menu))
     if "fable" in on:
-        fable_dev, rows, cache = learner_modules["fable"]
+        fable_dev, rows, cache, targets = learner_modules["fable"]
 
         def make_fable(c, seeds, _engine_rng, say):
             from learners.fable.rules_plugin import FableRulesLearner      # asks the checker nothing: c is not passed
-            return FableRulesLearner(fable_dev, rows, token, lambda x: x, say=say, cache=cache)
+            return FableRulesLearner(fable_dev, rows, token, lambda x: x, say=say, cache=cache, targets=targets)
         specs.append(LearnerSpec("fable", make_fable))
     if "synth_b" in on or "synth0" in on:
         SB, S0, as_message = learner_modules["synth"]

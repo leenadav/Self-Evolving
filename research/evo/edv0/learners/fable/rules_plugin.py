@@ -31,10 +31,11 @@ class FableRulesLearner(Learner):
     kind = "rules"
     max_rounds = 1
 
-    def __init__(self, fable_dev, rows, target_token, as_message, python=None, say=lambda *a: None, cache=None):
+    def __init__(self, fable_dev, rows, target_token, as_message, python=None, say=lambda *a: None, cache=None, targets=None):
         """rows: [(token, transport, bytes)] train-half originals of every family. target_token: the opaque family token (the learner's own sha8 of it is its target)."""
         self.fable_dev, self.rows, self.target, self.as_message = os.path.abspath(fable_dev), list(rows), target_token, as_message
         self.python, self.say, self.info, self.p, self.text, self._emitted = python or sys.executable, say, {}, None, None, set()
+        self.targets = list(targets) if targets else [target_token]      # every family under test: the inner families of Fable's cross-validation (as in nested.run)
         self.cache, self.owner = cache, False     # the fit does not depend on the build (no seed, no question): builds of one family share one process
 
     def reset(self):
@@ -54,7 +55,7 @@ class FableRulesLearner(Learner):
             with open(path, "w") as f:
                 for i, (t, tr, data) in enumerate(self.rows):
                     f.write(json.dumps(dict(hex=bytes(data).hex(), transport=tr, label=t, source="%s-%d" % (t, i))) + "\n")
-            self.p = subprocess.Popen([self.python, "-B", SERVER, self.fable_dev, path, hashlib.sha256(self.target.encode()).hexdigest()[:8]], cwd=self.fable_dev,
+            self.p = subprocess.Popen([self.python, "-B", SERVER, self.fable_dev, path, hashlib.sha256(self.target.encode()).hexdigest()[:8]] + [hashlib.sha256(t.encode()).hexdigest()[:8] for t in self.targets], cwd=self.fable_dev,
                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, universal_newlines=True, bufsize=1)
             line = self.p.stdout.readline()
             if not line:

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fable's learner (fable_dev, unchanged) for ONE target family, as a long-lived process with a per-item evaluator of the atoms it learned (new code, outside fable_dev).
-    python3 server.py FABLE_DEV TRAIN_JSONL TARGET_SHA8        (stdin: item lines after the result line; stdout: the result line, then one 1/0 per item line)
+    python3 server.py FABLE_DEV TRAIN_JSONL TARGET_SHA8 ALL_TARGET_SHA8...        (ALL = every family under test, the target included: they are the INNER families of the cross-validation, as in nested.run and bound.py; stdin: item lines after the result line; stdout: the result line, then one 1/0 per item line)
 TRAIN_JSONL: the TRAIN-HALF rows {hex, transport, label = family token, source} of every family; no test item is in it, and none is read before the result line.
 FIT (as the bound run, bound.py 99d7e28b, and fable_dev's nested.run at BASE_POINT, conservative menu, gate 0): the inner-family cross-validation of every configuration of the grid
 (nested._inner_fo), the pick of the base point (nested.pick), then the FINAL fit of every configuration on all of the family's training rows; the picked configuration's rule is the
@@ -13,14 +13,16 @@ import sys
 
 
 def main(argv):
-    fable_dev, traffic, target = argv[0], argv[1], argv[2]
+    fable_dev, traffic, target, alltargets = argv[0], argv[1], argv[2], list(argv[3:])
+    if target not in alltargets:
+        raise SystemExit("the target must be one of the targets")
     sys.path.insert(0, fable_dev)
     import core as FC
     import fdata
     import harness
     import nested
-    fdata.TARGET_TOKENS = [target]
-    harness.TARGET_TOKENS = [target]
+    fdata.TARGET_TOKENS = alltargets
+    harness.TARGET_TOKENS = alltargets
     B = harness.Bench(traffic, check_sha=False)
     nested._W["B"] = B
     nested._W["E"] = {}
@@ -31,8 +33,8 @@ def main(argv):
     nested.build = rec
     engines, late = next((e, lt) for m, e, lt in nested.MENUS if m == "conservative")
     cfgs = [(e, c, t, 0) for e in tuple(engines) + tuple(late) for c in nested.COVERS for t in nested.TAUS]
-    fo = B.targets[0]
-    table = nested._inner_fo((0, tuple(cfgs)))[1]
+    fo = next(l for l in B.targets if fdata.tok(l) == target)
+    table = nested._inner_fo((B.targets.index(fo), tuple(cfgs)))[1]
     mb, mo = {n: (b, o) for n, b, o in nested.BUDGETS}[nested.BASE_POINT]
     pick, _ = nested.pick(table, cfgs, mb, mo)
     chosen = None
