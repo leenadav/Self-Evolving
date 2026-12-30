@@ -132,6 +132,31 @@ class TwoPhase(unittest.TestCase):
         self.assertEqual(files, ["counts_1.json"]); self.assertEqual(res, {}); self.assertIn("COUNTS DONE", out.getvalue())
         self.assertTrue(all("confirm" not in v["by_role"] and v["learner_budget"] == 775 and v["counts_only"] for v in rec["family_builds"].values()))
 
+    def test_counts_only_has_closed_list_hash_and_is_not_capped(self):
+        a = ER.run_build("t1", 0, "tcp", OWN, OTHER, [("tcp", m) for m in OWN + OTHER], Oracle, set(), 225, 5000, 1000, {}, counts_only=True)[2]
+        b = ER.run_build("t1", 0, "tcp", OWN, OTHER, [("tcp", m) for m in OWN + OTHER], Oracle, set(), 225, 5000, 1000, {})[2]
+        self.assertEqual(len(a["list_hash"]), 64); self.assertEqual(a["closed_candidates"], 0); self.assertEqual(a["list_hash"], b["list_hash"])     # the scored run's list equals the counts-only one
+        self.assertIsNone(a.get("n_max_exceeded"))
+
+    def test_counts_only_n_max_is_not_passed_to_the_engine(self):
+        from core import engine as E
+        seen = {}
+        orig = E.Config.__init__
+        def spy(self, *a, **k): seen["N_max"] = k.get("N_max", "unset"); orig(self, *a, **k)
+        E.Config.__init__ = spy
+        try:
+            ER.run_build("t1", 0, "tcp", OWN, OTHER, [("tcp", m) for m in OWN + OTHER], Oracle, set(), 225, 5000, 1000, {}, counts_only=True)
+        finally:
+            E.Config.__init__ = orig
+        self.assertIsNone(seen["N_max"])
+
+    def test_bound_summary_refuses_a_capped_build(self):
+        from unified.scored import run_arm as RA
+        st = {"family_builds": {"a/0": {"emitted_by_learner": {"x": 5000}, "n_max_exceeded": "5001 distinct rule texts emitted, N_max is 5000"}}}
+        with self.assertRaises(SystemExit) as c:
+            RA.bound_summary(st, ["a"])
+        self.assertIn("FAILED", str(c.exception))
+
     def test_bound_summary_arithmetic(self):
         from unified.scored import run_arm as RA
         st = {"family_builds": {"a/0": {"emitted_by_learner": {"x": 10, "y": 5}}, "a/1": {"emitted_by_learner": {"x": 12, "y": 4}}, "b/0": {"emitted_by_learner": {"x": 7000}}}}

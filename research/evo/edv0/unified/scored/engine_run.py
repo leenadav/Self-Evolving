@@ -180,7 +180,7 @@ def run_build(token, build, tr, own_bytes, other_bytes, source_items, make_oracl
             ck.close = ck_seed.close        # closing the silent stand-in closes the real oracle that drew the seeds
         maker = ConfirmMaker(own_bytes, other_bytes)
         mc = lambda seed, seeds_, rng: (tr, maker(None, None, rng))
-        cfg = Config({n: True for n in on}, K=(0 if counts_only else K), N_max=N_max, confirm_label=(confirm_label(token, build) + (" " + arm_tag if arm_tag else "")) if (K > 0 and not counts_only) else None)
+        cfg = Config({n: True for n in on}, K=(0 if counts_only else K), N_max=(None if counts_only else N_max), confirm_label=(confirm_label(token, build) + (" " + arm_tag if arm_tag else "")) if (K > 0 and not counts_only) else None)
         eng = UnifiedEngine(build_specs(token, build, tr, source_items, own_bytes, on, K, learner_modules, ablated), cfg, ck, make_changed=mc, say=say)
         try:
             eng.run(seeds, _rng("engine", token, build))
@@ -188,8 +188,9 @@ def run_build(token, build, tr, own_bytes, other_bytes, source_items, make_oracl
             info["n_max_exceeded"] = str(e)
         info.update(emitted=len(eng.emitted), closed=len(eng.closed), admitted=len(eng.admitted), counts_only=counts_only,
                     emitted_by_learner={ln.name: len(ln.emitted()) for ln in eng.learners}, candidates_by_learner={ln.name: len(ln.candidates()) for ln in eng.learners})
+        info.update(list_hash=eng.list_hash(), closed_candidates=len(eng.closed))      # on every path, counts-only included: the reference digest the scored run must match
         if K > 0 and not counts_only and not info.get("n_max_exceeded"):
-            info.update(list_hash=eng.list_hash(), confirm_skipped=getattr(eng, "confirm_skipped", None),
+            info.update(confirm_skipped=getattr(eng, "confirm_skipped", None),
                         confirm_drawn_sha=hashlib.sha256(repr(eng.confirm_drawn).encode()).hexdigest(), admits=len(eng.admitted))
         info["by_role"] = {r: v["questions"] for r, v in ck.ledger.by_role().items()}
         info["questions"] = ck.used if not silent else info["seed_questions"]

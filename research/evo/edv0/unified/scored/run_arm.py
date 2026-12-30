@@ -58,6 +58,9 @@ def train_arm(arm, off, tokens, items, make_oracle_for, as_message, learner_modu
 def bound_summary(state, tokens, floor=5000, budget=20000):
     """The counts-only bound (rule: N_max = max(5,000, synthesis + byte-rule + Fable bound), per learner the maximum over builds, worst family): numbers only."""
     from unified.dryrun.combined_counts import k_for
+    over = sorted(k for k, i in state["family_builds"].items() if i.get("n_max_exceeded"))
+    if over:        # a counts-only bound is never taken from a capped build
+        raise SystemExit("FAILED: %d family-build(s) exceeded N_max in a counts-only run: no bound" % len(over))
     per = {}
     for key, info in state["family_builds"].items():
         t = key.split("/")[0]
