@@ -1,8 +1,6 @@
-"""UNI-WAF: the WAF loop plug-in behaves exactly as the old script's job(), on synthetic data.
-  /path/to/venv-with-numpy-and-scikit-learn/bin/python -B unified/waf/check_waf_plugin.py
-Run by hand, not in CI: CI installs no numpy or scikit-learn (research/ci/requirements-ci.txt) and a skip fails a CI suite, so this file is
-not named test_*.py (moved from tests/test_waf_plugin.py, unchanged otherwise).
-The old functions are taken from newhost/waf10/run.py by their source text and run with the old confirm() (a HIT table); the plug-in runs the
+"""UNI-WAF: the WAF loop plug-in behaves exactly as the old script's job(), on synthetic data. python3 -B tests/test_waf_plugin.py
+Back in CI since numpy, scipy and scikit-learn are in research/ci/requirements-ci.txt (it was unified/waf/check_waf_plugin.py, run by hand, meanwhile).
+The old functions are taken from newhost/waf10/run.py by their source text (committed as unified/waf/OLD_JOB_WAF10.py.txt, since CI has no mount) and run with the old confirm() (a HIT table); the plug-in runs the
 same job inside the unified engine, asking a core Checker whose raw transport answers from the same table. Results and model bytes must be
 identical for every arm, and the plug-in's question count must equal the old 'asked' (every distinct value asked once, charged once).
 No real data, no real checker, no Coraza: the vyykaaa collection cannot be rebuilt (REPLAY_WAF rev 2)."""
@@ -18,13 +16,20 @@ import numpy as np
 from sklearn.feature_extraction.text import HashingVectorizer
 from sklearn.linear_model import SGDClassifier
 
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); sys.path.insert(0, ROOT)
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path.insert(0, ROOT)
 from core.engine import UnifiedEngine, LearnerSpec, Config
 from core.questions import Checker
 from adapter.waf.config import CONFIG, LOOP
 import learners.waf.plugin as PLUGIN
 
 OLD_RUN = os.environ.get("WAF10_RUN", "/mnt/project-files/newhost/waf10/run.py")
+OLD_SRC = os.path.join(ROOT, "unified", "waf", "OLD_JOB_WAF10.py.txt")   # top, fit, confirm, job of waf10/run.py (12b82309), as committed
+OLD_SRC_SHA = "59040c0e"
+FUNCS = ("top", "fit", "confirm", "job")
+
+
+def segments(src):
+    return {n.name: ast.get_source_segment(src, n) for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name in FUNCS}
 
 
 def synthetic(seed=0):
@@ -62,9 +67,8 @@ def synthetic(seed=0):
 
 def old_job():
     """The old script's top, fit, job and confirm, run from their source text with the old globals (as the old top level set them)."""
-    with open(OLD_RUN, encoding="utf-8") as f:
-        src = f.read()
-    segs = {n.name: ast.get_source_segment(src, n) for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name in ("top", "fit", "job", "confirm")}
+    with open(OLD_SRC, encoding="utf-8") as f:
+        segs = segments(f.read())
     g = dict(np=np, random=random, SGDClassifier=SGDClassifier)
     for f in ("top", "fit", "confirm", "job"):
         exec(segs[f], g)
@@ -101,6 +105,17 @@ class WafPluginTests(unittest.TestCase):
                 self.assertEqual(eng.admitted, [], way)          # an ordinary learner: nothing is admitted by the check
                 self.assertEqual(set(chk.ledger.by_role()) - {"repair"}, set(), way)          # every ask is a refit round's
                 v = eng.learners[0].verdict(state["REQ"][state["F0"][0]]["id"]); self.assertTrue(v.decided)
+
+    def test_old_source_is_the_recorded_one(self):
+        """The committed old functions have their recorded sha; where the waf10 script itself is present (the project mount), they equal its text."""
+        with open(OLD_SRC, "rb") as f:
+            raw = f.read()
+        self.assertEqual(hashlib.sha256(raw).hexdigest()[:8], OLD_SRC_SHA)
+        if os.path.exists(OLD_RUN):
+            with open(OLD_RUN, "rb") as f:
+                self.assertEqual(hashlib.sha256(f.read()).hexdigest()[:8], "12b82309")
+            with open(OLD_RUN, encoding="utf-8") as f:
+                self.assertEqual(segments(f.read()), segments(raw.decode("utf-8")))
 
     def test_budget_is_enforced(self):
         state, hit = synthetic(1)
