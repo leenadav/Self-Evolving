@@ -95,9 +95,12 @@ class TwoPhase(unittest.TestCase):
             with contextlib.redirect_stdout(out), tempfile.TemporaryDirectory() as d:
                 state, res = RA.run("1", "", ["t1"], items, lambda t: Oracle, None, {}, d, Lines([canary], log), budget=1000)
                 files = sorted(os.listdir(d))
+                with open(os.path.join(d, "verdicts_1_t1_2.json")) as vf:
+                    vrec = json.load(vf)
         finally:
             RA.arm_config = old; del RA.print
         self.assertTrue(log[0].startswith("print:TRAINING DONE state")); self.assertEqual(log[1], "read")     # the barrier line precedes the first read
+        self.assertEqual((vrec["build"], vrec["X"], vrec["arm"]), ("2", "t1", "1"))       # build is the STRING "2" (Baselines' aggregator)
         self.assertIn("state_1.json", files); self.assertEqual(len([f for f in files if f.startswith("verdicts_")]), 3)
         self.assertEqual(set(res), {("t1", 0), ("t1", 1), ("t1", 2)}); self.assertTrue(all(list(v) == ["canary"] for v in res.values()))
         self.assertEqual(set(state["family_builds"]), {"t1/0", "t1/1", "t1/2"})

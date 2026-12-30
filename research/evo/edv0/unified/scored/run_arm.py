@@ -93,7 +93,7 @@ def predict(engines, lines, out_dir, arm):
     os.makedirs(out_dir, exist_ok=True)
     for (t, b), d in res.items():
         with open(os.path.join(out_dir, "verdicts_%s_%s_%d.json" % (arm, t, b)), "w") as f:
-            json.dump(dict(arm=arm, X=t, build=b, verdicts=d), f, sort_keys=True)
+            json.dump(dict(arm=arm, X=t, build=str(b), verdicts=d), f, sort_keys=True)     # "0", "1", "2" as strings (Baselines aggregator, rule 0.72)
     return res
 
 
