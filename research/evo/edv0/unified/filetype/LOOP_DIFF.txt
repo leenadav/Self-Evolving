@@ -1,0 +1,93 @@
+# The old cycle (code10/run.py 4faec585, main(), all arms side by side, dedented by 8) against learners/filetype/plugin.py job() (one arm, dedented by 4)
+--- code10/run.py main() cycle
++++ plugin.py job()
+@@ -1,47 +1,46 @@
+-P = {}
++def job(k, ask):
++"""One arm and build through all cycles: code10/run.py main()'s cycle, for this k only. k = ("engine", b) or ("before", b)."""
++b, mine = k[1], k[0] == "engine"
++heard, rules, memory, P = {}, {}, {}, None
+ for c in S:
+-    asked, odd = {k: first[k[1] - 1] for k in arms}, {k: [] for k in arms}
++    asked, odd = first[b - 1], []
+     if c > 1:
+-        V = {k: ruled(rules[k], S[c]) for k in arms}
+-        W = {k: engine.together(P[k][0], P[k][2], V[k]) for k in arms}
+-        for k, x in zip(arms[:BUILDS], p.map(judge, [(c - 1, memory[k], tops(P[k][0], W[k]), 2) for k in arms[:BUILDS]], 1)):
+-            odd[k] = [j for j, r in enumerate(x) if r[0] <= familiar.TOO_STRANGE]
+-        begin = dict(zip(arms, p.map(strangers, [(c - 1, odd[k], k[1]) for k in arms[:BUILDS]], 1)))      # what looks like nothing it knows comes first
+-        for k in arms:
+-            q = begin.get(k, [])
+-            rest = [j for j in range(len(S[c])) if j not in set(q)]
+-            place, by_rules, by_guess = {j: r for r, j in enumerate(rest)}, engine.pick(V[k], len(S[c])), tops(P[k][0], P[k][2])
+-            more, _ = engine.questions([by_rules[j] for j in rest], [by_guess[j] for j in rest], [place[j] for j in engine.doubtful(W[k]) if j in place], "%d-%d" % (k[1], c), engine.ASK - len(q))
+-            asked[k] = (q + [rest[j] for j in more])[:engine.ASK]
+-    for k, q in asked.items():
+-        heard[k].update({S[c][j]: R[S[c][j]]["y"] for j in q})     # the only place where labels are heard
+-        log.append({"arm": k[0], "build": k[1], "cycle": c, "strange": len(odd[k]), "of": len(S[c]), "strange that are new": sum(R[S[c][j]]["role"] == "new" for j in odd[k]),
+-                    "new in this cycle": sum(R[i]["role"] == "new" for i in S[c]), "asked about new": sum(R[S[c][j]]["role"] == "new" for j in q)})
+-    P = dict(zip(arms, p.map(guess, [(c, heard[k]) for k in arms], 1)))
+-    seen, jobs = [i for d in range(1, c + 1) for i in S[d]], []
+-    sure = {k: {i: P[k][0][w.index(max(w))] for i, w in zip(seen, P[k][1]) if max(w) >= engine.SURE} for k in arms}
+-    memory = dict(zip(arms, p.map(remember, [(c, memory[k], heard[k], dict(zip(seen, tops(P[k][0], P[k][1]))), sure[k]) for k in arms[:BUILDS]], 1)))
+-    for k in arms:
+-        if k in memory:                                            # rules are learned only from names that are familiar too
+-            sure[k] = {i: y for i, y in sure[k].items() if memory[k].get(i) == y}
+-        jobs += [(k, y, pos, neg) for y, pos, neg in engine.lessons(heard[k], sure[k], "%d-%d" % (k[1], c))]
+-    got = p.map(engine.learn, [([X[i] for i in pos + neg], [own[i] for i in pos + neg], len(pos)) for _, _, pos, neg in jobs], 1)
+-    W, plain = {}, {}
+-    for k in arms:
+-        rules[k] = {y: r for (m, y, _, _), r in zip(jobs, got) if m == k}
+-        W[k] = engine.together(P[k][0], P[k][3], ruled(rules[k], T))
+-        plain[k] = said[k][c] = engine.say(P[k][0], W[k], engine.LEVEL)
+-    top = {k: tops(P[k][0], W[k]) for k in memory}
+-    look = dict(zip(memory, p.map(judge, [(c, memory[k], top[k], 3) for k in memory], 1)))
+-    for k, x in look.items():
+-        said["no check", k[1]][c] = plain[k]
+-        said[k][c] = [s if r[0] > familiar.TOO_STRANGE else None for s, r in zip(plain[k], x)]
+-    if c in (MET, CYCLES):
+-        for k, mid in zip(memory, p.map(centre, [(c, memory[k], top[k]) for k in memory], 1)):
++        V = ruled(rules, S[c])
++        W = together_core(P[0], P[2], V)
++        if mine:
++            x = p.map(judge, [(c - 1, memory, tops(P[0], W), 2)], 1)[0]
++            odd = [j for j, r in enumerate(x) if r[0] <= familiar.TOO_STRANGE]
++        q = p.map(strangers, [(c - 1, odd, b)], 1)[0] if mine else []        # what looks like nothing it knows comes first
++        rest = [j for j in range(len(S[c])) if j not in set(q)]
++        place, by_rules, by_guess = {j: r for r, j in enumerate(rest)}, engine.pick(V, len(S[c])), tops(P[0], P[2])
++        more, _ = engine.questions([by_rules[j] for j in rest], [by_guess[j] for j in rest], [place[j] for j in engine.doubtful(W) if j in place], "%d-%d" % (b, c), engine.ASK - len(q))
++        asked = (q + [rest[j] for j in more])[:engine.ASK]
++    heard.update(hear(ask, [S[c][j] for j in asked], c))                    # the only place where labels are heard
++    log.append({"arm": k[0], "build": b, "cycle": c, "strange": len(odd), "of": len(S[c]), "strange that are new": sum(R[S[c][j]]["role"] == "new" for j in odd),
++                "new in this cycle": sum(R[i]["role"] == "new" for i in S[c]), "asked about new": sum(R[S[c][j]]["role"] == "new" for j in asked)})
++    P = p.map(guess, [(c, heard)], 1)[0]
++    seen = [i for d in range(1, c + 1) for i in S[d]]
++    sure = {i: P[0][w.index(max(w))] for i, w in zip(seen, P[1]) if max(w) >= engine.SURE}
++    if mine:                                                                 # rules are learned only from names that are familiar too
++        memory = p.map(remember, [(c, memory, heard, dict(zip(seen, tops(P[0], P[1]))), sure)], 1)[0]
++        sure = {i: y for i, y in sure.items() if memory.get(i) == y}
++    jobs = [(y, pos, neg) for y, pos, neg in engine.lessons(heard, sure, "%d-%d" % (b, c))]
++    got = p.map(engine.learn, [([X[i] for i in pos + neg], [own[i] for i in pos + neg], len(pos)) for _, pos, neg in jobs], 1)
++    rules = {y: r for (y, _, _), r in zip(jobs, got)}
++    W = together_core(P[0], P[3], ruled(rules, T))
++    plain = said[k][c] = engine.say(P[0], W, engine.LEVEL)
++    if mine:
++        top = tops(P[0], W)
++        look = p.map(judge, [(c, memory, top, 3)], 1)[0]
++        said["no check", b][c] = plain
++        said[k][c] = [s if r[0] > familiar.TOO_STRANGE else None for s, r in zip(plain, look)]
++        if c in (MET, CYCLES):
++            mid = p.map(centre, [(c, memory, top)], 1)[0]
+             right = sum(x == t for x, t in zip(said[k][c], truth))
+-            for name, sc in (("cautious", [max(w) for w in W[k]]), ("centre", mid), ("nearest", [r[2] for r in look[k]]), ("sequences", [r[1] for r in look[k]])):
+-                said[name, k[1]][c] = matched(sc, plain[k], right, truth)
+-    for k in arms + [("no check", b) for b in range(1, BUILDS + 1)]:
+-        n = table(said[k][c], truth, role)
++            for name, sc in (("cautious", [max(w) for w in W]), ("centre", mid), ("nearest", [r[2] for r in look]), ("sequences", [r[1] for r in look])):
++                said[name, b][c] = matched(sc, plain, right, truth)
++    for w in [k] + ([("no check", b)] if mine else []):
++        n = table(said[w][c], truth, role)
+         print("%5.0fs cycle %d %-8s %d: %d answers, %d kinds heard; known %s, new %s, never %s (right, wrong, of)" % (
+-            time.time() - t0, c, k[0], k[1], len(heard.get(k, heard["engine", k[1]])), len(set(heard.get(k, heard["engine", k[1]]).values())), n["known"], n["new"], n["never"]), flush=True)
++            clock() - t0, c, w[0], b, len(heard), len(set(heard.values())), n["known"], n["new"], n["never"]), flush=True)
++return heard
