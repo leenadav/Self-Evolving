@@ -44,7 +44,7 @@ class T(unittest.TestCase):
 
     def test_k0_has_no_confirmation(self):
         _, ck, info = self.run_k(0, 1000)
-        self.assertNotIn("confirm", info["by_role"]); self.assertNotIn("list_hash", info)
+        self.assertNotIn("confirm", info["by_role"]); self.assertNotIn("confirm_drawn_sha", info)     # the list hash is now on every path (CF), the confirmation draw only at K > 0
 
     def test_reserve_blocks_learners_from_the_last_k(self):
         from core.questions import Checker
