@@ -11,8 +11,10 @@ Both: N_max = max(5000, composition dry-run count + 444,348 kinds programs), K f
 core/target_bounds.json; the learners get 20,000 - K - TARGET_Q (ReserveChecker holds K + TARGET_Q; the stage releases TARGET_Q).
 Plain v1.1 needs no targeting counts and is not run here.
 Prints per build and arm: N_max, K, budgets, questions by role, kinds counts, targeting counts per learner, WORK by stage (units apart),
-work-capped yes/no, closed and admitted counts (no texts on the mount), wall time. --diag N: for the first N queued candidates, how many
-positions would flip each one on its targeting seed (DIAGNOSTIC ONLY: an uncounted Work, outside WORK, never in a scored run; RT T2)."""
+work-capped yes/no, closed and admitted counts (no texts on the mount), questions (also on a capped build), wall time. --diag N: for the first
+N queued candidates, how many positions would flip each one on its targeting seed (RT T2), and whether the traced scan gives the same copy
+as a full scan over every position (CF tier 2, point 3; differences must be 0). DIAGNOSTIC ONLY: an uncounted Work, outside WORK, never in
+a scored run. The cap is decided at the end of confirmation; verdict WORK (none here: no verdict is run) cannot cap."""
 import argparse
 import hashlib
 import json
@@ -72,6 +74,32 @@ def flips(st, c, seeds):
         st.work = w
 
 
+def traced_vs_full(st, c, seeds):
+    """Diagnostic (CF tier 2, point 3): the stage's traced copy and a full scan over every position, same wrapped order from the same
+    sha256 offset, +1 then -1; both on a throwaway Work (uncounted). Returns True when they give the same copy."""
+    from core import kinds_target as KT
+    w, st.work = st.work, KT.Work()
+    try:
+        traced = st.copy(c, seeds)
+        full = None
+        for seed in seeds:
+            if st.fires(c, seed):
+                continue
+            n = len(seed)
+            o = int(hashlib.sha256(c.text.encode("utf-8")).hexdigest(), 16) % n if n else 0
+            for p in [(o + i) % n for i in range(n)]:
+                for d in (1, -1):
+                    y = bytearray(seed); y[p] = (y[p] + d) % 256
+                    if full is None and st.fires(c, bytes(y)):
+                        full = bytes(y)
+                if full is not None:
+                    break
+            break
+        return traced == full
+    finally:
+        st.work = w
+
+
 def one(job):
     kind, seed, invent_dir, out_dir, diag = job
     sys.path.insert(0, invent_dir)
@@ -112,6 +140,9 @@ def one(job):
                 a["diag_flip_positions"] = dict(label="DIAGNOSTIC ONLY, uncounted, never scored", candidates=len(d), none=d.count(None),
                                                 min=v[0] if v else None, median=v[len(v) // 2] if v else None, max=v[-1] if v else None,
                                                 one_flip=sum(x == 1 for x in v))
+                same = [traced_vs_full(st, c, seeds) for c in st.queued[:diag]]
+                a["diag_traced_vs_full"] = dict(label="DIAGNOSTIC ONLY, uncounted, never scored; differences must be 0", compared=len(same),
+                                                differences=same.count(False))
         a["seconds"] = round(time.time() - t1, 1)
         res["arms"][name] = a
         print(time.strftime("%H:%M:%S"), kind, seed, name, json.dumps({k: a.get(k) for k in ("N_max", "K", "composition_budget", "questions", "closed",

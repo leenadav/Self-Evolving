@@ -38,6 +38,8 @@ class Dry(unittest.TestCase):
                 txt = f.read()
             self.assertNotIn("records", json.loads(txt)["arms"]["v11t"]["target"])   # no rule texts on the mount
             self.assertEqual(r["label"], D.LABEL)
+            if "diag_traced_vs_full" in a:
+                self.assertEqual(a["diag_traced_vs_full"]["differences"], 0)
 
 
 if __name__ == "__main__":
