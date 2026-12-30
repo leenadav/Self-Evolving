@@ -1,0 +1,13 @@
+{
+ "base_commit": "cb935d2c",
+ "files": {
+  "research/evo/edv0/profile1/compile.py": "eefdcbdf9039b66c57a8535371933ac15cc8580e1643ce87497c31f1f7842e6a",
+  "research/evo/edv0/run/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "research/evo/edv0/run/synth.py": "5bfa987ddab47a90d9bded2a893331822fba058b6e0bfbfb37eaec8dc1601fd7",
+  "research/evo/edv0/structure/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "research/evo/edv0/structure/struct0.py": "a51c9b4e6494858e74971e43d65b83039f53014a8932ff6cecfcb1ea4277b037",
+  "research/evo/edv0/synth_b/learn.py": "87ea1fa61b1c2969444ee27e68ab59fb990d5350b3e09dea18a0124b14d959e5"
+ },
+ "manifest": "edv0/unified/MANIFEST.md (rev 0; design rev 1.5 462464d9)",
+ "note": "SYNTH-B learn.py, SYNTH-0 synth.py with STRUCT-0 struct0.py, and the one shared profile/1 compiler compile.py (the rule semantics)."
+}
