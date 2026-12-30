@@ -26,6 +26,7 @@ from core.learners import Candidate, Learner
 ORDERS = ("big", "little")
 BINOPS = ("+", "-", "*", "//", "mod")
 DEDUPE_LABEL = "corev2/item1/dedupe/v1"
+ACCEPTED_ROLES = ("propose", "repair")  # option B: the roles whose accepted answers a survivor must also hold on
 
 
 class KindConfig(object):
@@ -356,7 +357,22 @@ class KindLearner(Learner):
             self.by_size[size] = n
             if self.capped:
                 break
+        self._accepted_filter()
         self._dedupe()
+
+    def _accepted_filter(self):
+        """PI option B (30 Dec, after a dev smoke on invented seeds 200/201): a survivor of the seeds must also hold on EVERY item the shared
+        checker has already ACCEPTED in this build's propose and repair questions, at the moment this pass runs (so it depends on the learners
+        listed before 'kinds' and on their questions). Read from the core ledger's cache in ledger order; no question is asked, and nothing
+        from confirmation, fencing or test is used. It changes survivors, never the count: every evaluated program stays counted toward N_max.
+        With no accepted item yet (kinds alone, or no checker) the filter is empty and stats say so."""
+        chk = self.checker
+        acc = [] if chk is None else [x for x, a in chk.cache.items() if a is True and chk.first_role.get(x) in ACCEPTED_ROLES and isinstance(x, bytes)]
+        before = len(self.survivors)
+        if acc:
+            self.survivors = [s for s in self.survivors if all(holds(s, x) for x in acc)]
+        self.accepted_stats = dict(accepted_items=len(acc), accepted_sha=hashlib.sha256(b"".join(hashlib.sha256(x).digest() for x in acc)).hexdigest(),
+                                   survivors_before_accepted=before, dropped_by_accepted=before - len(self.survivors))
 
     def _dedupe(self):
         """Two survivors are one kind when they agree on the probe: the seeds, DEDUPE_N items changed from the seeds by the field's own
@@ -373,8 +389,10 @@ class KindLearner(Learner):
                 keep[sig] = s
         self.kept = sorted(keep.values(), key=lambda s: (len(text(s)), text(s)))
         self.stats = dict(evaluated=self.evaluated, emitted=len(self.texts), by_size=dict(self.by_size),
-                          survivors_seeds=len(self.survivors), vacuous=vacuous, kinds_after_dedupe=len(self.kept),  # survivors per million evaluated: computed by the report
+                          survivors_seeds=getattr(self, "accepted_stats", {}).get("survivors_before_accepted", len(self.survivors)),
+                          survivors_after_accepted=len(self.survivors), vacuous=vacuous, kinds_after_dedupe=len(self.kept),  # survivors per million evaluated: computed by the report
                           capped=self.capped, config=self.cfg.as_dict())
+        self.stats.update(getattr(self, "accepted_stats", {}))
         if self.library_stats is not None:
             off_capped = sum(count_formula(self.cfg).values()) > self.cap   # would the library-off run have been capped?
             out = dict(self.library_stats, sha=_lib_sha(self.library), kinds=len(self.library["kinds"]), off_capped=off_capped)

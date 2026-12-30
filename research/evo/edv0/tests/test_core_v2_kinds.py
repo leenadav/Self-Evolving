@@ -154,6 +154,42 @@ class Kinds(unittest.TestCase):
         self.assertEqual(chk.ledger.n if hasattr(chk.ledger, "n") else len(chk.ledger.rows), 0)  # the search asks no questions
 
 
+class AcceptedFilter(unittest.TestCase):
+    """PI option B: survivors must also hold on every item already accepted in propose/repair questions (never confirm), no question asked."""
+    class Raw:
+        def answer(self, xs): return [len(x) > 0 and x[0] == len(x) for x in xs]
+        def close(self): pass
+
+    def seeds(self):
+        r = random.Random(5)
+        return [bytes([len(b) + 2, 0]) + b for b in (bytes(r.randrange(256) for _ in range(r.randrange(1, 7))) for _ in range(6))]
+
+    def fit(self, role):
+        chk = Checker(self.Raw(), budget=50)
+        if role:
+            with chk.as_role(role):
+                chk.many([b"\x03\x05\x07", b"\x09"])   # accepted (byte 1 not 0), refused
+        used = chk.used
+        ln = K.factory(cfg(), N_max=10 ** 6, shares={"kinds": 10 ** 6})(chk, self.seeds(), random.Random(1), lambda *a: None).fit()
+        self.assertEqual(chk.used, used)   # the filter asks nothing
+        return ln
+
+    def test_coincidence_dropped_by_accepted_propose_item(self):
+        texts = lambda ln: {c.text for c in ln.candidates()}
+        none, prop, rep, conf = self.fit(None), self.fit("propose"), self.fit("repair"), self.fit("confirm")
+        coincidence = "in(1,{0})"   # byte 1 is 0 on every seed: a seed coincidence
+        self.assertIn(coincidence, texts(none)); self.assertIn(coincidence, texts(conf))
+        self.assertNotIn(coincidence, texts(prop)); self.assertNotIn(coincidence, texts(rep))
+        self.assertEqual((none.stats["accepted_items"], conf.stats["accepted_items"], prop.stats["accepted_items"]), (0, 0, 1))
+        self.assertGreater(prop.stats["dropped_by_accepted"], 0)
+        self.assertEqual(prop.stats["evaluated"], none.stats["evaluated"])   # survivors change, the count does not
+        self.assertEqual(prop.stats["survivors_seeds"], none.stats["survivors_seeds"])
+
+    def test_no_checker_means_empty_filter(self):
+        ln = K.factory(cfg(), N_max=10 ** 6, shares={"kinds": 10 ** 6})(None, self.seeds(), random.Random(1), lambda *a: None).fit()
+        self.assertEqual((ln.stats["accepted_items"], ln.stats["dropped_by_accepted"]), (0, 0))
+
+
 if __name__ == "__main__":
     res = unittest.main(exit=False, verbosity=1).result
     print("OK" if res.wasSuccessful() else "FAIL")

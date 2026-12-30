@@ -37,11 +37,15 @@ class Asker(Learner):  # a stand-in for another learner whose PROPOSE questions 
     def emitted(self): return set()
 
 
-def engine(asked, repair=True, shares=SH, rq=None, kinds_on=True, two_sided=False):
+def engine(asked, repair=True, shares=SH, rq=None, kinds_on=True, two_sided=False, asker_first=False):
+    """The asker is listed AFTER kinds by default, so its answers reach the repair stage but not kinds' accepted-item filter (PI option B);
+    asker_first=True shows the other order, where the filter drops a too-narrow kind before repair can see it."""
     r = random.Random(5); seeds = [item(r, 1 + i % 2) for i in range(12)]
     kc = K.KindConfig(**KC); chk = Checker(Raw(), budget=5000)
-    specs = [LearnerSpec("asker", lambda c, s, rr, say: Asker(c, asked)),
-             LearnerSpec("kinds", K.factory(kc, N_max=sum(shares.values()), shares={"kinds": shares["kinds"]}))]
+    specs = [LearnerSpec("kinds", K.factory(kc, N_max=sum(shares.values()), shares={"kinds": shares["kinds"]})),
+             LearnerSpec("asker", lambda c, s, rr, say: Asker(c, asked))]
+    if asker_first:
+        specs = specs[::-1]
     st = R.RepairStage(rq or R.RepairConfig.load_global(), kc, sum(shares.values()), shares) if repair else None
     e = UnifiedEngine(specs, Config({"asker": True, "kinds": kinds_on}, repair=repair, two_sided=two_sided), chk, repair_stage=st)
     return e.run(seeds, random.Random(3)), chk, st, seeds
@@ -97,6 +101,16 @@ class Repair(unittest.TestCase):
         self.assertTrue(set(st.emitted_order()) <= e.emitted)       # every visited repair program counts toward N_max
         for c in repaired:
             self.assertTrue(all(K.holds(c.rule.prog, z) for z in seeds)); self.assertTrue(K.holds(c.rule.prog, acc))
+
+    def test_option_b_asker_first_drops_the_too_narrow_kind_before_repair(self):
+        s0 = item(random.Random(5), 1)
+        acc = bytes([s0[0], 3, 200]) + bytes((b % 250) + 1 for b in s0[3:][::-1])
+        ref = bytes([s0[0], 9]) + s0[1 + 1:]
+        e, chk, st, seeds = engine([acc, ref], asker_first=True)
+        kl = [ln for ln in e.learners if ln.name == "kinds"][0]
+        self.assertGreater(kl.stats["accepted_items"], 0); self.assertGreater(kl.stats["dropped_by_accepted"], 0)
+        self.assertTrue(all(K.holds(c.rule.prog, acc) for c in e.closed if "kinds" in c.proposers))   # no kind fails an accepted item
+        self.assertFalse([c for c in e.closed if c.proposers == ["repair"] and c.text == "in(1,{1,2,3})"])
 
     def test_shrink_charges_every_new_question_as_repair(self):
         s0 = bytes([5, 1, 160, 190, 92])
