@@ -8,13 +8,15 @@ fenced, nothing else. Development formats only; never a fresh format.
 Per format and build (same files, seeds and rng labels as format2_replay.py and every arm):
   test     80 files x 12 copies, rng 'test dev <f>', answers equal to FORMAT-1's stored ones (else stop). Hashes fenced, never scored.
   proxy    400 items: for each of the 5 seeds, 80 changed copies by the adapter's change maker (the confirmation maker), rng label
-           'core-v2 proxy <f> <b>', distinct and hash-disjoint from the test set (a colliding draw is redrawn and counted). Labelled by the
+           'core-v2 proxy <f> <b>', distinct and hash-disjoint from the test set and the seeds (a colliding draw is redrawn and counted). Labelled by the
            parser OUTSIDE the 20,000 budget ("proxy labelling", counted and printed). Hashes fenced from every arm's questions; never fed to
            any learner.
   fence    every arm's checker refuses (charged, not run, counted) any question whose key is a test or proxy key (COMMON_RULE section 4;
            hash only; the core Checker's fence). The fenced count and its share of the build's questions are printed per arm.
   dry run  counts-only, train side, per arm and menu: the arm with K = 0 and no N_max on the same seeds and rng labels, 20,000 questions,
-           fenced; no test or proxy item is read for a score. N_max = max(5000, emitted), K = ceil(ln(0.05 / N_max) / ln(0.95)).
+           fenced; no test or proxy item is read for a score. N_max = max(5000, emitted), K = ceil(ln(0.05 / N_max) / ln(0.95)). The
+           engine's emitted set includes every program the repair stage visits, so N_max follows repair. Plug-in shares are stated and the
+           same in both runs: kinds = its full count, repair = REPAIR_SHARE.
   run      the arm with that N_max and K, the learners held to budget - K and K kept for confirmation (r1_run.ReserveChecker), confirm
            label = the format adapter's confirm_label(f, b) for every arm (the same draw for every arm), over_cap 'raise'.
   score    rules-first balanced accuracy on the proxy, ADAPTER-ABLATED (primary) and full; false-accept rate = share of parser-refused
@@ -36,6 +38,8 @@ sys.path[:0] = [ROOT, HERE]
 
 DEV = ("png", "gif", "bmp", "gzip", "wav", "jpeg", "lz4", "bplist")
 FILES, K_SEEDS, PER_SEED, NMIN = 80, 5, 80, 5000
+REPAIR_SHARE = 500000   # the repair stage's stated share of N_max, the SAME in the dry run and the real run (CF 03:15Z (3); = item 1's EVAL_CAP;
+                        # chosen after a runtime smoke, not after a score; to be stated in COMPARE before any scored look)
 FLAGS = ("two_sided", "split", "kinds", "repair", "probe")
 OLD = os.environ.get("OLD", "/mnt/project-files/newhost/format1/dev2")   # FORMAT-1's stored answers (read only)
 
@@ -79,13 +83,13 @@ def data(ad, f, b):
     if not (y == old["y"] and g == old["g"]):
         raise SystemExit("not the same test: %s %d" % (f, b))
     seeds = [s for s in good(ad, f, random.Random("seeds dev %s %d" % (f, b)), K_SEEDS + 3) if s not in files][:K_SEEDS]
-    test_keys = {key(x) for x in T}
+    test_keys = {key(x) for x in T}; seed_keys = {key(s) for s in seeds}
     r = random.Random("core-v2 proxy %s %d" % (f, b)); P, pk, redrawn = [], set(), 0
     for s in seeds:
         n = 0
         while n < PER_SEED:
             x = ad.mutate(s, seeds, r); k = key(x)
-            if k in test_keys or k in pk:
+            if k in test_keys or k in seed_keys or k in pk:   # CF (2): a proxy item equal to a seed would fence the seed itself
                 redrawn += 1
                 continue
             P.append(x); pk.add(k); n += 1
@@ -100,16 +104,14 @@ def make_engine(ad, chk, flags, n_max, K, label, say):
     from core.engine import Config, LearnerSpec, UnifiedEngine
     from unified.wire import composition_spec
     specs, fl = [composition_spec(ad)], {"composition": True}
-    big = 10 ** 9 if n_max is None else n_max   # the dry run states no N_max; stages that need one get an unbinding bound
     kcfg = KD.KindConfig.load_global(); rcfg = RP.RepairConfig.load_global()
-    shares = {}
+    shares = {}   # each plug-in's stated share; the engine's N_max (Config) is the arm's, from the dry run
     if "kinds" in flags:
         kn = sum(KD.count_formula(kcfg).values()); shares["kinds"] = kn
-        specs.append(LearnerSpec("kinds", KD.factory(kcfg, ad.mutate, big, {"kinds": kn}))); fl["kinds"] = True
+        specs.append(LearnerSpec("kinds", KD.factory(kcfg, ad.mutate, kn, {"kinds": kn}))); fl["kinds"] = True
     repair = probe = None
     if "repair" in flags:
-        shares["repair"] = max(0, big - sum(shares.values()))
-        repair = RP.RepairStage(rcfg, kcfg, big, {"repair": shares["repair"]})
+        repair = RP.RepairStage(rcfg, kcfg, REPAIR_SHARE, {"repair": REPAIR_SHARE})   # same stated share in the dry and the real run
     if "probe" in flags:
         probe = RP.ProbeStage(rcfg, ad.mutate)
     c = Config(fl, combine=CONFIG["combine"], K=K, N_max=n_max, tolerance=CONFIG["tolerance"], min_fire=CONFIG["min_fire"], check=CONFIG["check"],
@@ -175,6 +177,7 @@ def one(job):
                          rules=[c.text[:200] for c in e.admitted], config_sha=e.cfg.sha())
                 if K > 0 and getattr(e, "confirm_drawn", None) is not None:
                     r["confirm_draw_sha"] = hashlib.sha256(repr(e.confirm_drawn).encode()).hexdigest()
+                    r["fenced_in_confirm"] = len({key(x) for x in e.confirm_drawn} & fence)   # CF (2): fenced confirm draws, printed apart
             ch.raw.close(); res["menus"][menu] = r
         res["seconds"] = time.time() - t0
         d = os.path.join(out, name); os.makedirs(d, exist_ok=True)

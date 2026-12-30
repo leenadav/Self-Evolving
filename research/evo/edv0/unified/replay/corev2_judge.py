@@ -44,7 +44,7 @@ def main():
         if any("balanced" not in m(r) for r in R.values()):
             raise SystemExit("a smoke directory (nothing scored) is not a look")
     H = load(a.half_budget_dir, a.flag_arm) if a.half_budget_dir else {}
-    above = below = fa_up = fa_down = reach = 0; affected = []
+    above = below = fa_up = fa_down = reach = crashes = 0; affected = []
     print("%-7s %-24s %-10s %-9s %s" % ("format", "ablated diff per build", "mean", "verdict", "FA change"))
     for f in DEV:
         bs = sorted(b for (g, b) in A if g == f and (g, b) in F)
@@ -68,7 +68,10 @@ def main():
                     if x.get("fenced_share", 0) > 0.005:
                         affected.append((f, name, b, menu, x["fenced"], x["fenced_share"]))
                     if "crash" in x:
+                        crashes += 1
                         print("   CRASH %s %s build %d %s: %s" % (name, f, b, menu, x["crash"][:120]))
+                    if x.get("fenced_in_confirm"):
+                        print("   fenced in confirmation: %s %s build %d %s: %d" % (name, f, b, menu, x["fenced_in_confirm"]))
     fa_ok = fa_up == 0
     bar = above >= 2 and below == 0 and fa_ok
     alt = None
@@ -82,7 +85,7 @@ def main():
     for x in affected:
         print("   %s %s build %d %s: fenced %d (%.2f%%)" % (x[0], x[1], x[2], x[3], x[4], 100 * x[5]))
     print("VERDICT %s: %s" % (a.flag or a.flag_arm, "ADOPTED (bar)" if bar else "ADOPTED (alternative)" if alt else "NOT ADOPTED"),
-          "- a dev adoption, not shown" if bar or alt else "")
+          "- a dev adoption, not shown" if bar or alt else "", "(crashed runs, scored as accepts everything: %d)" % crashes)
 
 
 if __name__ == "__main__":
