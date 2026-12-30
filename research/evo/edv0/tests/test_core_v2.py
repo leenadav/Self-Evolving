@@ -34,6 +34,8 @@ def mut(x, others, r): return x + "".join(r.choice("azb") for _ in range(r.randr
 
 
 def run(cands, **cfg):
+    if cfg.get("K"):
+        cfg.setdefault("confirm_label", "test/core_v2/confirm")   # core v1.1: K > 0 needs an adapter-supplied label
     spec = LearnerSpec("l", lambda c, s, r, say: L(cands)); chk = Checker(Raw(), budget=500)
     return UnifiedEngine([spec], Config({"l": True}, **cfg), chk, make_changed=mut).run(["aab"], random.Random(3)), chk
 

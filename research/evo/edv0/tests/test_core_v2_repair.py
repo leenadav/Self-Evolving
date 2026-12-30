@@ -178,7 +178,7 @@ class Repair(unittest.TestCase):
                      LearnerSpec("kinds", K.factory(kc, N_max=2 * 10 ** 6, shares={"kinds": 10 ** 6}))]
             st = R.RepairStage(R.RepairConfig.load_global(), kc, 2 * 10 ** 6, SH)
             mk = lambda x, s, rr: x + bytes([rr.randrange(256)])
-            UnifiedEngine(specs, Config({"asker": True, "kinds": True}, repair=True, K=8), chk, make_changed=mk, repair_stage=st).run(
+            UnifiedEngine(specs, Config({"asker": True, "kinds": True}, repair=True, K=8, confirm_label="test/repair/confirm"), chk, make_changed=mk, repair_stage=st).run(
                 [item(random.Random(5), 1 + i % 2) for i in range(12)], random.Random(3))
         finally:
             R.RepairStage.run = orig

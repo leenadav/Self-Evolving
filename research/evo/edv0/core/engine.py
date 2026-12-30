@@ -12,6 +12,7 @@ Per field, in the adapter config: combine mode, contradiction tolerance, learner
 prereg before its first scored run and reported as SUPPLIED."""
 import hashlib
 import json
+import random
 
 from core import scoring as SC
 
@@ -40,9 +41,10 @@ class Config(object):
                    go through the same confirmation, and their texts count toward N_max under the stage's own stated share.
       probe        (F3b) probe-and-prune (core/repair.py ProbeStage) on the closed list, before over_cap, repair and confirmation:
                    rules whose fired probes are accepted beyond PROBE_TOL are dropped; probes are charged propose questions."""
-    def __init__(self, flags, combine=SC.RULES_FIRST, K=0, N_max=None, tolerance=0.0, min_fire=1, check="mostly_accepted",
+    def __init__(self, flags, combine=SC.RULES_FIRST, K=0, N_max=None, tolerance=0.0, min_fire=1, check="mostly_accepted", confirm_label=None,
                  two_sided=False, choice="random", over_cap="raise", repair=False, probe=False):
         self.flags, self.combine, self.K, self.N_max, self.tolerance, self.min_fire, self.check = dict(flags), combine, K, N_max, tolerance, min_fire, check
+        self.confirm_label = confirm_label    # v1.1: the adapter-supplied label of the confirmation draw's own rng; required when K > 0
         if choice not in ("random", "split"):
             raise ValueError("choice must be 'random' or 'split'")
         if over_cap not in ("raise", "cap"):
@@ -51,6 +53,8 @@ class Config(object):
 
     def as_dict(self):
         d = dict(flags=self.flags, combine=self.combine, K=self.K, N_max=self.N_max, tolerance=self.tolerance, min_fire=self.min_fire, check=self.check)
+        if self.confirm_label is not None:       # absent when unset, so a K = 0 config keeps its v1 sha
+            d["confirm_label"] = self.confirm_label
         for k, v in V2_DEFAULTS.items():  # a v2 flag enters the sha only when it is not its default, so v1 configs keep v1 shas
             if getattr(self, k) != v:
                 d[k] = getattr(self, k)
@@ -107,7 +111,7 @@ class UnifiedEngine(object):
             self.emitted |= set(self.repair_stage.emitted_order())
             self._record("repair_emitted", dict(before=before, after=len(self.emitted), N_max=self.cfg.N_max))
             self._enforce_n_max(after_repair=True)  # RT55 C2: repair's texts are checked against N_max too, before confirmation
-        self.admitted = self._confirm(seeds, rng) if self.cfg.K > 0 else list(self.closed)
+        self.admitted = self._confirm(seeds) if self.cfg.K > 0 else list(self.closed)
         self._record("closed_list", dict(candidates=len(self.closed), emitted=len(self.emitted), admitted=len(self.admitted),
                                          proposers={c.text[:80]: c.proposers for c in self.closed}, config_sha=self.cfg.sha()))
         return self
@@ -135,14 +139,30 @@ class UnifiedEngine(object):
         self._record("n_max", dict(emitted=len(self.emitted), N_max=self.cfg.N_max))
         raise NMaxExceeded("%d distinct rule texts emitted, N_max is %d" % (len(self.emitted), self.cfg.N_max))
 
-    def _confirm(self, seeds, rng):
-        """K fresh changed items (not asked before in any role), asked once with role 'confirm'. Each candidate sees the same K. Non-adaptive
-        whatever Config.choice says (R3)."""
-        xs, tries = [], 0
+    def list_hash(self):
+        """sha256 of the closed candidate list: the distinct rule texts in closed order (v1.1: fixed before the confirmation draw)."""
+        return hashlib.sha256("\n".join(c.text for c in self.closed).encode()).hexdigest()
+
+    def _confirm(self, seeds):
+        """K fresh changed items (not asked before in any role), asked once with role 'confirm'. Each candidate sees the same K.
+        v1.1 (RT55): the draw uses its OWN rng, created here, seeded from the adapter-supplied label ALONE (it names field, family and build), so the drawn
+        candidates do not depend on the candidate list (D1: a list edited or ground until confirmation comes out kind would re-draw the set). The closed list is
+        hashed and the hash recorded BEFORE the draw, in the ledger notes and the store (C3): a commit-before-draw audit, not a seed. The already-asked filter
+        (disjointness from every earlier question) can skip draws; their number is recorded (D2)."""
+        if not self.cfg.confirm_label:
+            raise ValueError("K > 0 needs an adapter-supplied confirm_label (core v1.1)")
+        h = self.list_hash(); rng = random.Random(self.cfg.confirm_label)
+        if hasattr(self.checker, "ledger"):
+            self.checker.ledger.note("closed list %s (%d candidates) fixed before the confirmation draw, label %s" % (h, len(self.closed), self.cfg.confirm_label))
+        self._record("confirm_rng", dict(label=self.cfg.confirm_label, list_hash=h, candidates=len(self.closed)))
+        xs, tries, self.confirm_drawn, skipped = [], 0, [], 0
         while len(xs) < self.cfg.K and tries < 20 * self.cfg.K:
-            tries += 1; x = self.make_changed(rng.choice(seeds), seeds, rng)
+            tries += 1; x = self.make_changed(rng.choice(seeds), seeds, rng); self.confirm_drawn.append(x)
             if not self.checker.seen(x) and x not in xs:
                 xs.append(x)
+            else:
+                skipped += 1
+        self.confirm_skipped = skipped
         with self.checker.as_role("confirm"):
             self.checker.phase = "confirm"; y = self.checker.many(xs)
         out = []
@@ -157,8 +177,9 @@ class UnifiedEngine(object):
             self.confirm_stats[c.text] = st
             if ok:
                 out.append(c)
-        rec = dict(K=len(xs), asked=len(xs), admitted=len(out), of=len(self.closed))
-        if self.cfg.two_sided:  # RT54 J1b: the share of accepted changed copies in the confirmation draw is printed (v1 record unchanged)
+        rec = dict(K=len(xs), asked=len(xs), admitted=len(out), of=len(self.closed), drawn=len(self.confirm_drawn), skipped_already_asked=self.confirm_skipped,
+                   drawn_sha=hashlib.sha256(repr(self.confirm_drawn).encode()).hexdigest())
+        if self.cfg.two_sided:  # RT54 J1b: the share of accepted changed copies in the confirmation draw is printed (v1.1 record unchanged)
             rec["accepted_in_draw"] = sum(bool(a) for a in y)
         self._record("confirm", rec)
         return out

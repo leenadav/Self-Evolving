@@ -124,14 +124,77 @@ def test_confirmation_stage_is_new_behaviour_off_by_default():
     mut = lambda x, others, r: x + "".join(r.choice("azb") for _ in range(r.randrange(1, 7)))
     chk = Checker(Raw(), budget=100); off = UnifiedEngine([spec], Config({"l": True}), chk, make_changed=mut).run(["aab"], random.Random(1))
     assert len(off.admitted) == 2 and chk.used == 0                         # K = 0: confirmation OFF, every candidate admitted, nothing asked
-    chk = Checker(Raw(), budget=100); on = UnifiedEngine([spec], Config({"l": True}, K=30, tolerance=0.0, min_fire=3), chk, make_changed=mut).run(["aab"], random.Random(1))
+    chk = Checker(Raw(), budget=100); on = UnifiedEngine([spec], Config({"l": True}, K=30, tolerance=0.0, min_fire=3, confirm_label="t"), chk, make_changed=mut).run(["aab"], random.Random(1))
     assert [c.text for c in on.admitted] == ["odd number of a"]              # 'no z' fires on items the checker accepts: refused
     assert chk.ledger.by_role()["confirm"]["questions"] == chk.used > 0       # fresh questions, role confirm, charged to the budget
     assert on.confirm_stats["no z"]["accepted"] > 0 and on.confirm_stats["odd number of a"]["accepted"] == 0
     v = on.verdict("aa" + "z"); assert v.p_yes() == 1.0 and not v.decided   # the refused rule no longer decides
     chk2 = Checker(Raw(), budget=100); chk2.many(["ab", "abz"]); asked = set(chk2.cache)
-    UnifiedEngine([spec], Config({"l": True}, K=10), chk2, make_changed=mut).run(["aab"], random.Random(1))
+    UnifiedEngine([spec], Config({"l": True}, K=10, confirm_label="t"), chk2, make_changed=mut).run(["aab"], random.Random(1))
     assert all(x not in asked or chk2.first_role[x] == "propose" for x in asked)   # fresh: nothing asked before was re-asked as 'confirm'
+
+
+def _confirm_fixture():
+    class OddA:
+        text = "odd number of a"
+        def viol(self, x, V): return x.count("a") % 2 == 1
+    class L(Toy):
+        def candidates(self): return [Candidate("no z", R("z", "no z"), self), Candidate(OddA.text, OddA(), self)]
+    mut = lambda x, others, r: x + "".join(r.choice("azb") for _ in range(r.randrange(1, 7)))
+    return LearnerSpec("l", lambda c, s, r, say: L(c, s, r, say)), mut
+
+
+def _asked_confirm(label, run_seed, spec_mut=None, K=20):
+    spec, mut = spec_mut or _confirm_fixture()
+    chk = Checker(Raw(), budget=200); eng = UnifiedEngine([spec], Config({"l": True}, K=K, tolerance=0.0, min_fire=3, confirm_label=label), chk, make_changed=mut)
+    eng.run(["aab"], random.Random(run_seed))
+    return [k for k, role in chk.first_role.items() if role == "confirm"], eng, chk
+
+
+def test_confirmation_draw_uses_its_own_rng_core_v11():
+    # RT55: the draw does not depend on the rng the learners were given, only on the adapter label and the closed-list hash
+    a, ea, _ = _asked_confirm("protocol-checker confirm X 0", 1)
+    b, eb, _ = _asked_confirm("protocol-checker confirm X 0", 999)
+    assert a == b and len(a) == 20 and ea.list_hash() == eb.list_hash()
+    c, _, _ = _asked_confirm("protocol-checker confirm X 1", 1)
+    assert c != a                                                             # a different label draws a different set
+
+
+def test_confirmation_draw_does_not_depend_on_the_closed_list_but_the_hash_is_ledgered_first_core_v11():
+    spec, mut = _confirm_fixture()
+    class L1(Toy):
+        def candidates(self): return [Candidate("no z", R("z", "no z"), self)]
+    spec1 = LearnerSpec("l", lambda c, s, r, say: L1(c, s, r, say))
+    _, ea, ca = _asked_confirm("lab", 1, (spec, mut)); _, eb, cb = _asked_confirm("lab", 1, (spec1, mut))
+    assert ea.list_hash() != eb.list_hash()                                   # two different closed lists ...
+    assert ea.confirm_drawn == eb.confirm_drawn and len(ea.confirm_drawn) >= 20   # ... the SAME drawn candidates before the already-asked filter (RT55 D1)
+    class Store:
+        def __init__(self): self.rows = []
+        def append(self, *x): self.rows.append(x)
+    st = Store(); chk = Checker(Raw(), budget=200)
+    e = UnifiedEngine([spec], Config({"l": True}, K=5, min_fire=1, confirm_label="lab"), chk, make_changed=mut, store=st); e.run(["aab"], random.Random(1))
+    stages = [x[2]["stage"] for x in st.rows if "stage" in x[2]]
+    rec = [x[2] for x in st.rows if x[2].get("stage") == "confirm_rng"]
+    assert len(rec) == 1 and rec[0]["label"] == "lab" and rec[0]["list_hash"] == ea.list_hash() and rec[0]["candidates"] == 2
+    assert stages.index("confirm_rng") < stages.index("confirm")              # the hash is recorded before the draw's questions are asked (C3)
+    assert any("closed list %s" % ea.list_hash() in note for _, note in chk.ledger.notes)
+    done = [x[2] for x in st.rows if x[2].get("stage") == "confirm"][0]
+    assert done["drawn"] == len(e.confirm_drawn) and done["skipped_already_asked"] == e.confirm_skipped and "drawn_sha" in done   # D2
+    first_note_at = [at for at, note in chk.ledger.notes if "closed list" in note][0]
+    assert first_note_at <= min(r[0] for r in chk.ledger.rows if r[1] == "confirm")   # the note precedes the first confirmation question in the ledger
+
+
+def test_confirmation_needs_a_label_and_k0_is_unchanged_core_v11():
+    spec, mut = _confirm_fixture()
+    try:
+        UnifiedEngine([spec], Config({"l": True}, K=5), Checker(Raw(), budget=50), make_changed=mut).run(["aab"], random.Random(1))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("K > 0 without a label must refuse")
+    off = UnifiedEngine([spec], Config({"l": True}), Checker(Raw(), budget=50), make_changed=mut).run(["aab"], random.Random(1))
+    assert len(off.admitted) == 2
+    assert "confirm_label" not in Config({"l": True}).as_dict()               # a K = 0 config keeps its v1 sha
 
 
 def test_split_scoring_both_modes_and_multilabel():
