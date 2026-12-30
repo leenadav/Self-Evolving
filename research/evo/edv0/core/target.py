@@ -5,14 +5,17 @@ The same code serves every arm and every learner:
 - queue: every closed candidate, ordered by (length of its rule text, learner order in the config, index in that learner's candidates);
 - a candidate that fires on an accepted targeted copy already asked is dropped (no question);
 - otherwise, while fewer than TARGET_Q targeted questions were charged, its TARGETED COPY is built and asked once (role 'propose', phase
-  'target'): on the first seed (seed order) where it does not fire, positions are scanned from o = int(sha256(rule text)) mod len(seed),
-  wrapping around; at each position x[p]+1 then x[p]-1 (mod 256); the first one-byte change on which it fires is the copy. Kinds rules
+  'target'): on the first seed (seed order) where it does not fire, positions are scanned from
+  o = int(hashlib.sha256(text.encode("utf-8")).hexdigest(), 16) mod len(seed) (seed length in bytes), wrapping around, the SAME wrapped order
+  for the traced and the full scan; at each position x[p]+1 then x[p]-1 (mod 256); the first one-byte change on which it fires is the copy.
+  The copy changes one position; the scan may test many (positions tried are recorded per candidate). Kinds rules
   scan only the positions their evaluation on that seed READ (same copy, kinds_target.reads); other rules scan every position, 1 work unit
   per evaluation. No change fires: NOT TARGETABLE, the candidate goes on to confirmation unchanged. Accepted copy: dropped. Refused or
   fenced (answered false): kept;
 - past TARGET_Q a candidate is UNTESTED and is not admitted;
 - at the end every kept candidate is checked against every accepted copy (one copy can drop many).
-All rule evaluations are charged to the build's Work counter (the kinds learner's, when on). If WORK passes WORK_CAP during the stage, the
+All rule evaluations are charged to the build's Work counter (the kinds learner's, when on), in two stages printed apart: 'target' (the
+scan for copies) and 'target_cache' (every candidate evaluated on the accepted copies so far, and the final pass). If WORK passes WORK_CAP during the stage, the
 stage is aborted: kinds candidates are removed and every other candidate goes on UNPRUNED (a capped build: section 10). Targeting
 questions are not hypotheses: they never count toward N_max. A checker with a `reserve` attribute (the runners' ReserveChecker) holds
 TARGET_Q back from the learners; the stage releases it before asking."""
@@ -50,7 +53,8 @@ class TargetStage(object):
         return bool(c.rule.viol(x, c.learner.view(x)))
 
     def copy(self, c, seeds):
-        """The targeted copy, or None (not targetable). Charged evaluations only."""
+        """The targeted copy, or None (not targetable). Charged evaluations only. self.tried = positions tried for this candidate."""
+        self.tried = 0
         for seed in seeds:
             if self.work.over():
                 return None
@@ -59,12 +63,13 @@ class TargetStage(object):
             if not seed:
                 return None
             n = len(seed)
-            o = int(hashlib.sha256(c.text.encode()).hexdigest(), 16) % n
+            o = int(hashlib.sha256(c.text.encode("utf-8")).hexdigest(), 16) % n
             order = [(o + i) % n for i in range(n)]
             if is_kind(c):
                 rd = set(KT.reads(c.rule.prog, seed)[0])
                 order = [p for p in order if p in rd]
             for p in order:
+                self.tried += 1
                 for d in (1, -1):
                     y = bytearray(seed); y[p] = (y[p] + d) % 256; y = bytes(y)
                     if self.fires(c, y):
@@ -98,11 +103,15 @@ class TargetStage(object):
                 self.aborted = True
                 break
             rec = dict(rule=c.text[:120], learner=getattr(c.learner, "name", "?"), kind=is_kind(c))
-            if any(self.fires(c, z) for z in accepted):
+            self.work.set_stage("target_cache")
+            hit = any(self.fires(c, z) for z in accepted)
+            self.work.set_stage("target")
+            if hit:
                 rec["outcome"] = "dropped_by_other_copy"; self.records.append(rec); continue
             if self.charged >= self.TARGET_Q or chk.left() < 1:
                 rec["outcome"] = "untested"; self.records.append(rec); continue
             z = self.copy(c, seeds)
+            rec["tried"] = self.tried
             if self.work.over():
                 self.aborted = True
                 break
@@ -121,6 +130,7 @@ class TargetStage(object):
                 keep.append(c); rec["outcome"] = "survived"
             self.records.append(rec)
         if not self.aborted:
+            self.work.set_stage("target_cache")
             final = []
             for c in keep:
                 if any(self.fires(c, z) for z in accepted):
@@ -140,7 +150,8 @@ class TargetStage(object):
         return keep
 
     def stats(self):
-        out = dict(TARGET_Q=self.TARGET_Q, WORK_CAP=self.WORK_CAP, charged=self.charged, aborted=self.aborted,
+        tried = [r["tried"] for r in self.records if "tried" in r]
+        out = dict(positions_tried=dict(candidates=len(tried), total=sum(tried), max=max(tried) if tried else 0), TARGET_Q=self.TARGET_Q, WORK_CAP=self.WORK_CAP, charged=self.charged, aborted=self.aborted,
                    accepted_copies=sum(bool(r.get("accepted")) for r in self.records), work=self.work.n if self.work else 0,
                    work_by_stage=dict(self.work.by_stage) if self.work else {}, per_learner={})
         for r in self.records:

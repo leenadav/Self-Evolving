@@ -144,7 +144,7 @@ def full_scan_copy(st, c, seeds):
         for seed in seeds:
             if st.fires(c, seed):
                 continue
-            n = len(seed); o = int(hashlib.sha256(c.text.encode()).hexdigest(), 16) % n
+            n = len(seed); o = int(hashlib.sha256(c.text.encode("utf-8")).hexdigest(), 16) % n
             for p in [(o + i) % n for i in range(n)]:
                 for d in (1, -1):
                     y = bytearray(seed); y[p] = (y[p] + d) % 256
@@ -199,6 +199,13 @@ class Stage(unittest.TestCase):
         roles = [role for role in chk.first_role.values()]
         self.assertIn("confirm", roles)
         self.assertLessEqual(len(e.admitted), len(e.closed))
+
+    def test_cache_check_work_is_printed_apart_and_positions_tried_recorded(self):
+        e, st, chk, _ = run(size=4)
+        s = st.stats()
+        self.assertIn("target_cache", s["work_by_stage"]); self.assertIn("target", s["work_by_stage"])
+        self.assertGreater(s["positions_tried"]["total"], 0)
+        self.assertGreaterEqual(s["positions_tried"]["max"], 1)
 
     def test_work_is_deterministic(self):
         a = run()[1].stats(); b = run()[1].stats()
