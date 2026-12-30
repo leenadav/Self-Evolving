@@ -1,0 +1,36 @@
+def top(s, ix):
+    k = [int(np.argmax(s[VR[i]])) for i in ix]; r = np.array([VR[i][j] for i, j in zip(ix, k)], int); return s[r], r, np.array(k)
+
+
+def fit(old, atk, leg):
+    """WAF-5's fit. The line is EPS above the quantile, so a common value exactly on it does not hang on rounding."""
+    a, b = np.array(atk, int), np.array(leg, int); wo = NL / len(old) / 2; W = np.r_[np.full(len(old), wo), np.full(len(a), min(5 * wo, NL / 2 / max(len(a), 1))), np.ones(NL), np.full(len(b), 5.)]
+    m = SGDClassifier(loss="log_loss", alpha=1e-6, max_iter=8, tol=None, random_state=0).fit(X[np.r_[old, a, LEG, b]], np.r_[np.ones(len(old) + len(a)), np.zeros(NL + len(b))], sample_weight=W / W.mean())
+    s = m.decision_function(X); return m, s, float(np.quantile(top(s, L[1])[0], 1 - FPR)) + EPS
+
+
+def confirm(j, y, attack):
+    """The checker's word: True = it saw the value attack a target. False = it did not, which it cannot tell from ordinary."""
+    return HIT[raw[y]]
+
+
+def job(j):
+    """way: before; judge = the collection's labels; ordinary, silent = the checker, 200 values the learner doubts most; random = silent, but 200 random requests' top values; all = silent, every value of the stream checked."""
+    kind, seed, way, src, d = j; old, stream, new, oldt, far = split(kind, seed); P = L[2] + stream; r = random.Random(f"waf10r:{kind}:{seed}"); perm = {i: r.random() for i in P}; truth, ans, done = {}, {}, set()
+    m, s, line = fit(old, [], [])
+    for k in range(ROUNDS if way not in ("before", "all") else 0):
+        h, x, at = top(s, P); v = np.abs(h - line); n = 0
+        for q in sorted(range(len(P)), key=lambda q: (0 if way == "random" else v[q], perm[P[q]])):
+            if n >= STEP: break
+            if x[q] in done: continue
+            y = int(x[q]); done.add(y); n += 1; truth[y] = bool(REQ[P[q]]["att"] >= 0 and REQ[P[q]]["at"] == at[q]); c = truth[y] if way == "judge" else confirm(j, y, truth[y])
+            if c or way in ("judge", "ordinary"): ans[y] = c
+        m, s, line = fit(old, [y for y in ans if ans[y]], [y for y in ans if not ans[y]])
+    if way == "all":
+        for i in P:
+            for n, y in enumerate(VR[i]):
+                y = int(y); done.add(y); truth[y] = truth.get(y, False) or bool(REQ[i]["att"] >= 0 and REQ[i]["at"] == n)
+                if confirm(j, y, truth[y]): ans[y] = True
+        m, s, line = fit(old, list(ans), [])
+    np.r_[line, m.intercept_, m.coef_[0]].astype("<f8").tofile(f"{OUT}/{'_'.join(map(str, j))}.model")
+    return j, dict(asked=len(done), attacks_asked=sum(truth.values()), confirmed=sum(ans[y] and truth[y] for y in ans), false_confirmed=sum(ans[y] and not truth[y] for y in ans), called_ordinary=sum(truth[y] and not ans[y] for y in ans), pred={REQ[i]["id"]: bool(len(VR[i]) and s[VR[i]].max() > line) for i in new + oldt + F0})

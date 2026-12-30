@@ -19,7 +19,7 @@ ALLOWED_IMPORTS = {
     "subprocess": {"Popen", "PIPE", "DEVNULL"},
     "zlib": {"crc32", "adler32"},
 }
-ALLOWED_FROM = {"core.questions": {"Checker", "SilentChecker"}, "adapter.format.menu": {"build_menu", "ablated_menu"}, "adapter.format.config": {"CONTRADICTION"},
+ALLOWED_FROM = {"core.questions": {"Checker", "SilentChecker"}, "adapter.waf.adapter": {"WafAdapter", "CheckerProcess", "read_item", "records", "value_text", "CONTROLS"}, "adapter.format.menu": {"build_menu", "ablated_menu"}, "adapter.format.config": {"CONTRADICTION"},
                 "adapter.format.adapter": {"FormatAdapter", "mutate", "test_set", "read_item", "ParserOracle"}}
 REFUSED_NAMES = {"exec", "eval", "compile", "__import__", "importlib", "zipfile", "tarfile", "wave", "mimetypes", "email", "plistlib", "gzip", "lzma", "bz2", "json", "pickle", "struct", "sklearn", "numpy",
                  "getattr", "setattr", "delattr", "globals", "locals", "vars", "__builtins__", "__dict__", "__class__", "__subclasses__"}
@@ -27,7 +27,12 @@ LEARNING_WORDS = ("search", "fit", "score", "threshold", "retry", "learn", "gues
 OPEN_ONLY_IN = "read_item"    # the one place an adapter opens a file: an item, mode 'rb'. The checker binary is started with subprocess.Popen, never opened
 
 
-UNIFIED_FIELDS = ("format", "traffic")   # adapters built for the unified engine. adapter/protocol (EDv0 detector-driving) predates it and is not one of them
+# Per-field additions, each declared SUPPLIED in the field's declaration and read by the CF (UNI-WAF, 29 Dec): the WAF field's items are
+# JSON-lines records with base64 values, so its adapter's segmentation (U3, SUPPLIED) needs json.loads/dumps and base64.b64decode.
+FIELD_EXTRA = {"waf": {"json": {"loads", "dumps"}, "base64": {"b64decode"}},
+               "filetype_uni": {"json": {"loads"}}}   # UNI-FT: the sample's rows.json (SUPPLIED reading, U3)
+
+UNIFIED_FIELDS = ("format", "traffic", "waf", "filetype_uni")   # adapters built for the unified engine. adapter/protocol (EDv0 detector-driving) predates it and is not one of them
 # What one field may use beyond the common list (reviewed per field, ADAPTER_ALLOWLIST.md): the traffic field reads JSON-lines rows, so json.loads and nothing else of json
 FIELD_EXTRA_IMPORTS = {"traffic": {"json": {"loads"}}}   # and only in adapter/traffic/rows.py, inside the functions below (CF 20:20Z)
 JSON_LOADS_ONLY_IN = {"rows.py": ("filter_rows", "refused_needles")}
@@ -47,9 +52,10 @@ def field_of(path):
     return os.path.basename(os.path.dirname(path))
 
 
-def check_file(path):
-    field = field_of(path)
+def check_file(path, field=None):
+    field = field or field_of(path)
     extra = FIELD_EXTRA_IMPORTS.get(field, {}) if os.path.basename(path) in JSON_LOADS_ONLY_IN else {}
+    extra = dict(extra, **FIELD_EXTRA.get(field, {}))
     allowed = dict(ALLOWED_IMPORTS); allowed.update(extra)
     allowed_from = dict(ALLOWED_FROM); allowed_from.update(FIELD_EXTRA_FROM.get(field, {}))
     refused = REFUSED_NAMES - set(extra)
@@ -89,7 +95,7 @@ def check_file(path):
                         problems.append("from %s import %s" % (mod, a.name))
         elif isinstance(n, ast.Name) and n.id in refused:
             problems.append("name %s" % n.id)
-        elif isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "json" and enclosing(n) not in JSON_LOADS_ONLY_IN.get(os.path.basename(path), ()):
+        elif isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "json" and field not in FIELD_EXTRA and enclosing(n) not in JSON_LOADS_ONLY_IN.get(os.path.basename(path), ()):
             problems.append("json.%s outside %s" % (n.attr, JSON_LOADS_ONLY_IN.get(os.path.basename(path), ())))
         elif isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in allowed and allowed[n.value.id] is not None:
             if n.attr not in allowed[n.value.id]:
@@ -102,7 +108,7 @@ def check_file(path):
 def test_adapters_import_only_the_allowlist():
     files = adapter_files(); assert files, "no adapter files found"
     for f in files:
-        p = check_file(f); assert not p, (os.path.relpath(f, ROOT), p)
+        p = check_file(f, os.path.basename(os.path.dirname(f))); assert not p, (os.path.relpath(f, ROOT), p)
 
 
 def test_the_check_catches_a_bad_adapter():

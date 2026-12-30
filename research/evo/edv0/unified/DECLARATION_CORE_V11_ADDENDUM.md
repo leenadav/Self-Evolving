@@ -1,0 +1,10 @@
+# Core v1.1: addendum to DECLARATION_CORE_V11_rev1.md (76acbdc7), 29 Dec 2026 23:10Z
+
+Written AFTER step 1 ran and while step 2 was running; rev 1 is not edited. It changes no code, no criterion and no replay; it records the CF's remarks of 23:08Z and what was replayed.
+
+- **Replayed head:** step 1 and step 2 run on PR #552 head 51a16f78 (core ffd368df; core/engine.py fc270ba9). Step 2's scratch tree = #547 head 5dccb4c + that head; `freeze.py --check` passed on it.
+- **Step 1 result:** 24 of 24 identical, judge2 True (22 lines); every JSON key equal to the v1 replay's files (uni1b/replay_out) except `seconds`; compare output equal to 1873c2c2's file except the manifest line (9b5b0e8af7d4f779, which hashes the raw files with `seconds`). The CF read it as MATCHES with that exception.
+- **(a) What the draw is a function of:** with the label as the only seed, the confirmation draw is a function of (label, the seeds, the adapter's `make_changed`) and of the already-asked filter. A run with more asked items before the draw (rule repair or probe stages) can therefore draw a different final set than one without; that is deliberate (the set must be disjoint from every earlier question). The skipped count (`skipped_already_asked`) and `drawn_sha` are kept in every K > 0 report.
+- **(b) The ledger note changes the question-ledger notes only at K > 0.** `ledger.note` is written inside `_confirm`, which runs only when K > 0; the K = 0 replays do not exercise it and their ledger digests are unchanged (the digest covers question rows, not notes).
+- **(c) Labels in the adapters:** protocol field `adapter/pchk/config.py confirm_label(token, build)` (#550, test: 6 pairs, 6 labels); format field `adapter/format/config.py confirm_label(fmt, build)` (this PR, tests/test_unified_labels.py: 6 pairs, 6 labels; CONFIG and its sha unchanged). Any further field adds its own function and test before a K > 0 run.
+- **Not claimed (added to rev 1's list):** nothing about K > 0 behaviour; and no claim that the draw is the same across runs that differ in the questions asked before it.
