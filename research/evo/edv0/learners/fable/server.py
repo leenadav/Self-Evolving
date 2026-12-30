@@ -21,6 +21,8 @@ def canon(x):
         return "(" + ", ".join(canon(e) for e in x) + ("," if len(x) == 1 else "") + ")"
     if isinstance(x, list):
         return "[" + ", ".join(canon(e) for e in x) + "]"
+    if isinstance(x, dict):
+        return "{" + ", ".join(sorted(canon(k) + ": " + canon(v) for k, v in x.items())) + "}"
     return repr(x)
 
 
