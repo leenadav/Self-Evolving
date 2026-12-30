@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """U1 for the protocol field: counts the literals of the adapter and the scored runner other than 0, 1, -1 and len (AST scan, no import of the scanned code).
     python3 literal_count.py [--self-test]        (from research/evo/edv0)
-Counted: every int/float/bytes literal and every str literal that is not a docstring, a dict key of a keyword call, a format string for messages (str containing a space and used only
-in raise/print/strings of length > 24 are still counted: only docstrings are skipped); bools and None are not literals here. Prints per file the numeric values (they are numbers, not
-names) and, for strings and bytes, only their NUMBER and the total length class (never the text: the config holds opaque family tokens). The RESULT prints the grand total."""
+Counted: every int/float literal and every bytes or str literal except docstrings and the exempt numbers 0, 1, -1 (a negative number counts as one literal); bools and None are not
+literals here. Prints per file the numeric values and, for strings and bytes, only their NUMBER (never the text: the config holds opaque family tokens). The RESULT prints the grand total.
+Origin of each numeric value: a rule line (budget 20,000, K 225, N_max 5,000, seeds 5, draws 20, builds 3, shares 1/3 and 1/2, batch 64 ...), listed in U1_U10_DRAFT.md."""
 import ast
 import os
 import sys
