@@ -5,12 +5,13 @@ Engine item = (transport, bytes) (the synthesis learners read both transports of
 view maps its questions to (transport, bytes) on the SAME shared checker (one cache, one ledger) and its rules' violations to the byte part. Every learner gets its OWN rng,
 seeded from a label (field, learner, family, build), so switching a learner off (arm 2) leaves the others' draws unchanged.
 The learners see `left()` reduced by K and cannot spend the confirmation reserve (RULE: 19,775 for the learners at K = 225); confirmation is asked after they finish.
+Ablation arms draw their OWN confirmation sets (rule): the confirm label is the family-build label plus the arm tag ("off <learner>", "ablated"); arm 1 has no tag.
 Arms (RULE A3): ARM1 K=225 all learners on; ARM7 the same with K=0; ARM3 'silent' = learners on the seeds only (no questions); ARM2 = ARM1 minus one learner."""
 import hashlib
 import random
 
 from adapter.format.adapter import mutate
-from adapter.format.menu import build_menu
+from adapter.format.menu import ablated_menu, build_menu
 from adapter.pchk import view as V
 from adapter.pchk.config import confirm_label
 from adapter.pchk.maker import ConfirmMaker
@@ -132,14 +133,14 @@ def draw_seeds(token, pool_bytes, tr, build, ck):
     return seeds, draws
 
 
-def build_specs(token, build, tr, source_items, own_bytes, on, K, learner_modules):
+def build_specs(token, build, tr, source_items, own_bytes, on, K, learner_modules, ablated=False):
     """LearnerSpecs for the learners switched on. learner_modules: {'synth': (SynthBLearner, Synth0Learner, as_message)} supplied by the caller (they import the pinned hosts)."""
     specs = []
     if "composition" in on:
         def make_byte(c, seeds, _engine_rng, say):
             from learners.composition.byte_rules import ByteRuleLearner     # numpy: imported only when this learner is ON
             rv = Reserve(c, K); r = _rng("learner composition", token, build)
-            b = ByteRuleLearner(OnTransport(rv, tr), [s[1] for s in seeds if s[0] == tr], r, say, menu=build_menu(), mutate=mutate)
+            b = ByteRuleLearner(OnTransport(rv, tr), [s[1] for s in seeds if s[0] == tr], r, say, menu=(ablated_menu() if ablated else build_menu()), mutate=mutate)
             return ByteRuleOnItems(b, tr)
         specs.append(LearnerSpec("composition", make_byte))
     if "menu_only" in on:
@@ -165,10 +166,10 @@ def build_specs(token, build, tr, source_items, own_bytes, on, K, learner_module
     return specs
 
 
-def run_build(token, build, tr, own_bytes, other_bytes, source_items, make_oracle, on, K, N_max, budget, learner_modules, silent=False, say=lambda *a: None):
+def run_build(token, build, tr, own_bytes, other_bytes, source_items, make_oracle, on, K, N_max, budget, learner_modules, silent=False, say=lambda *a: None, ablated=False, arm_tag=""):
     """Returns (engine, checker, info). on: the set of learner flag names. K = 0 is OFF (arm 7). `silent` (arm 3): no question is asked after the seeds (the checker answers from the seeds alone)."""
     raw = make_oracle(); ck = Checker(raw, budget, item_key)
-    info = dict(token=token, build=build, transport=tr, on=sorted(on), K=K, N_max=N_max, budget=budget, learner_budget=budget - K)
+    info = dict(token=token, build=build, transport=tr, on=sorted(on), ablated=ablated, confirm_label=(confirm_label(token, build) + (" " + arm_tag if arm_tag else "")) if K > 0 else None, K=K, N_max=N_max, budget=budget, learner_budget=budget - K)
     try:
         seeds, draws = draw_seeds(token, own_bytes, tr, build, ck)
         info.update(seeds=len(seeds), distinct_seeds=len(set(seeds)), draws=draws)
@@ -179,8 +180,8 @@ def run_build(token, build, tr, own_bytes, other_bytes, source_items, make_oracl
             ck.close = ck_seed.close        # closing the silent stand-in closes the real oracle that drew the seeds
         maker = ConfirmMaker(own_bytes, other_bytes)
         mc = lambda seed, seeds_, rng: (tr, maker(None, None, rng))
-        cfg = Config({n: True for n in on}, K=K, N_max=N_max, confirm_label=confirm_label(token, build) if K > 0 else None)
-        eng = UnifiedEngine(build_specs(token, build, tr, source_items, own_bytes, on, K, learner_modules), cfg, ck, make_changed=mc, say=say)
+        cfg = Config({n: True for n in on}, K=K, N_max=N_max, confirm_label=(confirm_label(token, build) + (" " + arm_tag if arm_tag else "")) if K > 0 else None)
+        eng = UnifiedEngine(build_specs(token, build, tr, source_items, own_bytes, on, K, learner_modules, ablated), cfg, ck, make_changed=mc, say=say)
         try:
             eng.run(seeds, _rng("engine", token, build))
         except NMaxExceeded as e:

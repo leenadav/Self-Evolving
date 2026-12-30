@@ -31,6 +31,17 @@ class T(unittest.TestCase):
         self.assertNotEqual(info["confirm_drawn_sha"], info3["confirm_drawn_sha"])
         self.assertEqual(eng.cfg.confirm_label, confirm_label("t1", 0))
 
+    def test_ablation_arms_have_their_own_confirm_label_and_ablated_menu_is_used(self):
+        a = ER.run_build("t1", 0, "tcp", OWN, OTHER, [("tcp", m) for m in OWN + OTHER], Oracle, set(), 225, 5000, 1000, {})[2]
+        b = ER.run_build("t1", 0, "tcp", OWN, OTHER, [("tcp", m) for m in OWN + OTHER], Oracle, set(), 225, 5000, 1000, {}, ablated=True, arm_tag="ablated")[2]
+        c = ER.run_build("t1", 0, "tcp", OWN, OTHER, [("tcp", m) for m in OWN + OTHER], Oracle, set(), 225, 5000, 1000, {}, arm_tag="off synth0")[2]
+        self.assertEqual(a["confirm_label"], "protocol-checker confirm t1 0"); self.assertEqual(b["confirm_label"], "protocol-checker confirm t1 0 ablated")
+        self.assertEqual(len({a["confirm_drawn_sha"], b["confirm_drawn_sha"], c["confirm_drawn_sha"]}), 3); self.assertTrue(b["ablated"] and not a["ablated"])
+
+    def test_ablated_menu_has_no_supplied_kinds(self):
+        from adapter.format.menu import ablated_menu, build_menu
+        self.assertGreater(len(build_menu().folds), 0); self.assertEqual((len(ablated_menu().folds), len(ablated_menu().sums)), (0, 0))
+
     def test_k0_has_no_confirmation(self):
         _, ck, info = self.run_k(0, 1000)
         self.assertNotIn("confirm", info["by_role"]); self.assertNotIn("list_hash", info)
@@ -96,6 +107,7 @@ class TwoPhase(unittest.TestCase):
         self.assertEqual(RA.arm_config("1", ""), ({"composition", "fable", "synth_b", "synth0"}, 225, False))
         self.assertEqual(RA.arm_config("2", "synth0"), ({"composition", "fable", "synth_b"}, 225, False))
         self.assertEqual(RA.arm_config("7", ""), ({"composition", "fable", "synth_b", "synth0"}, 0, False)); self.assertEqual(RA.arm_config("3", "")[1:], (0, True))
+        self.assertEqual(RA.arm_config("1a", ""), ({"composition", "fable", "synth_b", "synth0"}, 225, False))
         self.assertEqual(RA.arm_config("5", ""), ({"menu_only"}, 0, False))
         with self.assertRaises(SystemExit):
             RA.arm_config("2", "forest")

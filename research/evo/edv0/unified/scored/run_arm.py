@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One ARM of the protocol field's scored run (RULE rev 0.42): arm 1 (K=225), arm 7 (K=0), arm 2 (arm 1 minus one learner: --off NAME), arm 3 (no questions), arm 5 (menu-only rival, K=0; learners/composition/menu_only.py).
+"""One ARM of the protocol field's scored run (RULE rev 0.42): arm 1 (K=225), arm 7 (K=0), arm 2 (arm 1 minus one learner: --off NAME), arm 1a (ARM 1-ABLATED: the byte-rule learner's SUPPLIED menu kinds removed, ablated_menu(); K=225; the PRIMARY number), arm 3 (no questions), arm 5 (menu-only rival, K=0; learners/composition/menu_only.py).
 Two phases in ONE process (Baselines/PI isolation): PHASE 1 trains every family-build and keeps the live engines in memory; it never opens stdin. It then writes STATE (per
 family-build the sorted admitted rule texts, closed-list hash, confirmation draw sha, skipped, question counts) and its sha, and prints "TRAINING DONE state <sha8>".
 PHASE 2 reads the items from STDIN only after that line: jsonl {x: family token sha8, transport, hex, item_sha}, no labels; for every build of that family it writes
@@ -24,7 +24,7 @@ def arm_config(arm, off):
     on = set(LEARNERS) - ({off} if off else set())
     if off and off not in LEARNERS:
         raise SystemExit("--off must be one of %s" % (LEARNERS,))
-    K = {"1": 225, "2": 225, "7": 0, "3": 0}[arm]
+    K = {"1": 225, "1a": 225, "2": 225, "7": 0, "3": 0}[arm]
     return on, K, arm == "3"
 
 
@@ -47,7 +47,8 @@ def train_arm(arm, off, tokens, items, make_oracle_for, as_message, learner_modu
         other = [b for u in sorted(items) if u != t for b in V.on_transport(items[u], tr)]
         source = SCN.family_items(items, t)
         for b in range(builds):
-            eng, ck, info = ER.run_build(t, b, tr, own, other, source, make_oracle_for(t), on, K, N_max, budget, learner_modules, silent=silent, say=say)
+            tag = {"2": "off %s" % off, "1a": "ablated"}.get(arm, "")
+            eng, ck, info = ER.run_build(t, b, tr, own, other, source, make_oracle_for(t), on, K, N_max, budget, learner_modules, silent=silent, say=say, ablated=(arm == "1a"), arm_tag=tag)
             info["admitted_texts"] = sorted(c.text for c in eng.admitted)
             info["exposure"] = "dev, selected-on; agreement with the reference detector"
             state["%s/%d" % (t, b)] = info; engines[(t, b)] = (eng, ck, tr)
@@ -94,7 +95,7 @@ def main(argv=None):
     from unified.dryrun import combined_counts as CC, synth_counts as SCN
     from learners.synth import plugin as SP
     ap = argparse.ArgumentParser()
-    ap.add_argument("--arm", required=True, choices=["1", "2", "3", "5", "7"]); ap.add_argument("--off", default="")
+    ap.add_argument("--arm", required=True, choices=["1", "1a", "2", "3", "5", "7"]); ap.add_argument("--off", default="")
     ap.add_argument("--traffic", required=True); ap.add_argument("--split", required=True); ap.add_argument("--out", required=True)
     ap.add_argument("--tokens", required=True); ap.add_argument("--fence-script", required=True); ap.add_argument("--final-script", required=True)
     a = ap.parse_args(argv)
