@@ -74,6 +74,21 @@ class Look(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 judge(d)
 
+    def test_proxy_redrawn_away_from_seeds_and_test(self):
+        import random
+        seeds = [b"aa", b"bb"]; test = {L.key(b"ac")}
+        def mutate(s, seeds, r):   # often returns the seed itself, a test item or the other seed
+            return r.choice([s, b"ac", b"bb", s + bytes([r.randrange(256)])])
+        P, redrawn = L.proxy_draw(seeds, test, mutate, random.Random(1), per=20)
+        keys = [L.key(x) for x in P]
+        self.assertEqual(len(P), 40); self.assertEqual(len(set(keys)), 40); self.assertGreater(redrawn, 0)
+        self.assertFalse(set(keys) & ({L.key(s) for s in seeds} | test))
+
+    def test_fenced_in_confirm_counts_distinct_fenced_draws(self):
+        fence = frozenset({L.key(b"x"), L.key(b"y")})
+        self.assertEqual(L.fenced_in_confirm([b"x", b"x", b"z", b"y"], fence), 2)
+        self.assertEqual(L.fenced_in_confirm([b"z"], fence), 0)
+
 
 if __name__ == "__main__":
     res = unittest.main(exit=False, verbosity=1).result

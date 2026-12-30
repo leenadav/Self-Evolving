@@ -61,6 +61,26 @@ def parse_arm(s):
     return name, flags
 
 
+def proxy_draw(seeds, test_keys, mutate, r, per=PER_SEED):
+    """PER_SEED changed copies of each seed, distinct, hash-disjoint from the test keys and from the seeds (CF (2): a proxy item equal to a
+    seed would fence the seed itself). Returns (items, redrawn)."""
+    seed_keys = {key(s) for s in seeds}; P, pk, redrawn = [], set(), 0
+    for s in seeds:
+        n = 0
+        while n < per:
+            x = mutate(s, seeds, r); k = key(x)
+            if k in test_keys or k in seed_keys or k in pk:
+                redrawn += 1
+                continue
+            P.append(x); pk.add(k); n += 1
+    return P, redrawn
+
+
+def fenced_in_confirm(drawn, fence):
+    """CF (2): how many distinct confirmation-drawn items are fenced (answered refused without being run)."""
+    return len({key(x) for x in drawn} & fence)
+
+
 def good(ad, f, r, n):
     """format2_replay.py's good(), copied unchanged (importing that script runs its command line)."""
     from dev_makers import MAKE
@@ -83,16 +103,8 @@ def data(ad, f, b):
     if not (y == old["y"] and g == old["g"]):
         raise SystemExit("not the same test: %s %d" % (f, b))
     seeds = [s for s in good(ad, f, random.Random("seeds dev %s %d" % (f, b)), K_SEEDS + 3) if s not in files][:K_SEEDS]
-    test_keys = {key(x) for x in T}; seed_keys = {key(s) for s in seeds}
-    r = random.Random("core-v2 proxy %s %d" % (f, b)); P, pk, redrawn = [], set(), 0
-    for s in seeds:
-        n = 0
-        while n < PER_SEED:
-            x = ad.mutate(s, seeds, r); k = key(x)
-            if k in test_keys or k in seed_keys or k in pk:   # CF (2): a proxy item equal to a seed would fence the seed itself
-                redrawn += 1
-                continue
-            P.append(x); pk.add(k); n += 1
+    test_keys = {key(x) for x in T}
+    P, redrawn = proxy_draw(seeds, test_keys, ad.mutate, random.Random("core-v2 proxy %s %d" % (f, b)))
     lab = ad.checker(None); py = lab.many(P); labelling = lab.used; lab.close()
     return dict(seeds=seeds, test_keys=test_keys, P=P, py=py, labelling=labelling, redrawn=redrawn)
 
@@ -177,7 +189,7 @@ def one(job):
                          rules=[c.text[:200] for c in e.admitted], config_sha=e.cfg.sha())
                 if K > 0 and getattr(e, "confirm_drawn", None) is not None:
                     r["confirm_draw_sha"] = hashlib.sha256(repr(e.confirm_drawn).encode()).hexdigest()
-                    r["fenced_in_confirm"] = len({key(x) for x in e.confirm_drawn} & fence)   # CF (2): fenced confirm draws, printed apart
+                    r["fenced_in_confirm"] = fenced_in_confirm(e.confirm_drawn, fence)   # CF (2): fenced confirm draws, printed apart
             ch.raw.close(); res["menus"][menu] = r
         res["seconds"] = time.time() - t0
         d = os.path.join(out, name); os.makedirs(d, exist_ok=True)
