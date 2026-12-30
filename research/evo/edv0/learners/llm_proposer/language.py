@@ -8,10 +8,13 @@ import ast
 import re
 import signal
 import warnings
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from itertools import product
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:      # numpy only makes the search for constants fast; without it every constant is tried in turn (slower; for tests, not for runs)
+    np = None
 
 POS = list(range(24)) + list(range(-8, 0))
 SMALL = list(range(1, 9))
@@ -32,7 +35,9 @@ def _xor(s):
 
 
 FUNCS["xor"] = _xor
-ENV = dict(FUNCS, __builtins__={}, _and=np.logical_and, _or=np.logical_or)
+ENV = dict(FUNCS, __builtins__={}, _and=np.logical_and if np else lambda x, y: x and y, _or=np.logical_or if np else lambda x, y: x or y)
+BOOLS = (bool, np.bool_) if np else (bool,)
+QUIET = (lambda: np.errstate(all="ignore")) if np else nullcontext
 
 
 class Refused(Exception):
@@ -137,16 +142,22 @@ class Template:
 
     def fits(self, items, seconds=4.0, most=400):
         """Every way to fill the holes that is true on all items. Returns (list of value dicts, number of fillings tried)."""
-        A = np.arange(256, dtype=np.int64); env = dict(ENV); shape = ()
-        if self.vectors == ["A", "C"]:
+        env = dict(ENV); shape = (); loop = list(self.scalars)
+        if np is None:
+            loop += self.vectors
+        else:
+            A = np.arange(256, dtype=np.int64)
+        if np is None:
+            pass
+        elif self.vectors == ["A", "C"]:
             env["A"], env["C"], shape = A[:, None], A[None, :], (256, 256)
         elif self.vectors:
             env[self.vectors[0]], shape = A, (256,)
-        out, tried = [], 0; size = int(np.prod(shape)) if shape else 1; L = [list(x) for x in items]
-        with limit(seconds), warnings.catch_warnings(), np.errstate(all="ignore"):
+        out, tried = [], 0; size = 256 ** len(shape); L = [list(x) for x in items]
+        with limit(seconds), warnings.catch_warnings(), QUIET():
             warnings.simplefilter("ignore")
-            for vals in product(*[SCALAR[h] for h in self.scalars]):
-                tried += size; env.update(zip(self.scalars, vals)); good = None
+            for vals in product(*[SCALAR.get(h, range(256)) for h in loop]):
+                tried += size; env.update(zip(loop, vals)); good = None
                 for x in L:
                     env["b"] = x
                     try:
@@ -160,12 +171,12 @@ class Template:
                         if not good.any():
                             good = None; break
                     else:
-                        good = True if r is True or isinstance(r, np.bool_) and bool(r) else None
+                        good = True if isinstance(r, BOOLS) and bool(r) else None
                         if good is None:
                             break
                 if good is None:
                     continue
-                base = dict(zip(self.scalars, vals))
+                base = dict(zip(loop, vals))
                 if shape:
                     for ix in np.argwhere(good)[:4]:
                         out.append(dict(base, **{h: int(v) for h, v in zip(self.vectors, ix)}))
@@ -184,7 +195,7 @@ class Bound:
     def holds(self, x):
         env = dict(ENV); env["b"] = list(x)
         try:
-            with np.errstate(all="ignore"):
+            with QUIET():
                 return bool(eval(self.code, env))
         except TimeUp:
             raise

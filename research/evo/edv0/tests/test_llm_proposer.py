@@ -34,7 +34,7 @@ class T(unittest.TestCase):
 
     def test_solver_finds_the_numbers(self):
         f = I.Format("a", ("T2", "T3")); r = random.Random(0); S = [f.make(r) for _ in range(5)]
-        F, tried = Template("b[-1] == (sum(b[P:-1]) * A + C) % 256").fits(S); self.assertTrue(F); self.assertEqual(tried, 32 * 65536)
+        F, tried = Template("b[-1] == (sum(b[P:-1]) * A + C) % 256").fits(S, 60); self.assertTrue(F); self.assertEqual(tried, 32 * 65536)
         k = Bound(Template("b[-1] == (sum(b[P:-1]) * A + C) % 256").bind(F[0])); self.assertTrue(all(k.holds(f.make(r)) for _ in range(50))); self.assertFalse(any(k.holds(f.make(r, 1)) for _ in range(50)))
 
     def test_right_shape_learned_wrong_shape_not(self):
