@@ -32,7 +32,11 @@ OPEN_ONLY_IN = "read_item"    # the one place an adapter opens a file: an item, 
 FIELD_EXTRA = {"waf": {"json": {"loads", "dumps"}, "base64": {"b64decode"}},
                "filetype_uni": {"json": {"loads"}}}   # UNI-FT: the sample's rows.json (SUPPLIED reading, U3)
 
-UNIFIED_FIELDS = ("format", "waf", "filetype_uni")   # adapters built for the unified engine. adapter/protocol predates it: it joins this list in step 2, with its own allowlist review
+UNIFIED_FIELDS = ("format", "traffic", "waf", "filetype_uni")   # adapters built for the unified engine. adapter/protocol (EDv0 detector-driving) predates it and is not one of them
+# What one field may use beyond the common list (reviewed per field, ADAPTER_ALLOWLIST.md): the traffic field reads JSON-lines rows, so json.loads and nothing else of json
+FIELD_EXTRA_IMPORTS = {"traffic": {"json": {"loads"}}}   # and only in adapter/traffic/rows.py, inside the functions below (CF 20:20Z)
+JSON_LOADS_ONLY_IN = {"rows.py": ("filter_rows", "refused_needles")}
+FIELD_EXTRA_FROM = {"traffic": {"adapter.traffic.config": {"SEL_FINAL", "SEL_DESIGN", "TRAFFIC_SHA256"}}}
 
 
 def adapter_files():
@@ -44,10 +48,20 @@ def adapter_files():
     return sorted(out)
 
 
+def field_of(path):
+    return os.path.basename(os.path.dirname(path))
+
+
 def check_file(path, field=None):
-    extra = FIELD_EXTRA.get(field, {})
-    allowed = dict(ALLOWED_IMPORTS, **extra); refused = REFUSED_NAMES - set(extra)
-    src = open(path).read(); tree = ast.parse(src); problems = []
+    field = field or field_of(path)
+    extra = FIELD_EXTRA_IMPORTS.get(field, {}) if os.path.basename(path) in JSON_LOADS_ONLY_IN else {}
+    extra = dict(extra, **FIELD_EXTRA.get(field, {}))
+    allowed = dict(ALLOWED_IMPORTS); allowed.update(extra)
+    allowed_from = dict(ALLOWED_FROM); allowed_from.update(FIELD_EXTRA_FROM.get(field, {}))
+    refused = REFUSED_NAMES - set(extra)
+    with open(path) as fh:
+        src = fh.read()
+    tree = ast.parse(src); problems = []
     parents = {}
     for n in ast.walk(tree):
         for c in ast.iter_child_nodes(n):
@@ -73,14 +87,16 @@ def check_file(path, field=None):
                     problems.append("import %s" % a.name)
         elif isinstance(n, ast.ImportFrom):
             mod = n.module or ""
-            if mod not in ALLOWED_FROM:
+            if mod not in allowed_from:
                 problems.append("from %s import ..." % mod)
             else:
                 for a in n.names:
-                    if a.name not in ALLOWED_FROM[mod]:
+                    if a.name not in allowed_from[mod]:
                         problems.append("from %s import %s" % (mod, a.name))
         elif isinstance(n, ast.Name) and n.id in refused:
             problems.append("name %s" % n.id)
+        elif isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "json" and field not in FIELD_EXTRA and enclosing(n) not in JSON_LOADS_ONLY_IN.get(os.path.basename(path), ()):
+            problems.append("json.%s outside %s" % (n.attr, JSON_LOADS_ONLY_IN.get(os.path.basename(path), ())))
         elif isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in allowed and allowed[n.value.id] is not None:
             if n.attr not in allowed[n.value.id]:
                 problems.append("attribute %s.%s" % (n.value.id, n.attr))
@@ -107,6 +123,34 @@ def test_the_check_catches_a_bad_adapter():
             assert check_file(t.name), "not caught: %r" % bad
         finally:
             os.unlink(t.name)
+
+
+def test_field_extras_are_per_field():
+    import tempfile
+    F = "import json\ndef filter_rows(r):\n    return json.loads(r)\n"
+    cases = (("traffic", "rows.py", F, False),
+             ("traffic", "rows.py", "import json\ndef refused_needles(r):\n    return json.loads(r)\n", False),
+             ("traffic", "rows.py", "import json\ndef other(r):\n    return json.loads(r)\n", True),
+             ("traffic", "rows.py", "import json\njson.loads('1')\n", True),
+             ("traffic", "rows.py", "import json\ndef filter_rows(r):\n    return json.dumps(r)\n", True),
+             ("traffic", "rows.py", "import json\ndef filter_rows(r):\n    return json.load(r)\n", True),
+             ("traffic", "rows.py", "import json\ndef filter_rows(r):\n    return json.dump(r, 1)\n", True),
+             ("traffic", "config.py", F, True), ("traffic", "other.py", F, True),
+             ("traffic", "rows.py", "import pickle\n", True), ("format", "rows.py", F, True),
+             ("traffic", "rows.py", "from learners.fable.plugin import FableLearner\n", True),
+             ("traffic", "rows.py", "def read_item(p):\n    return open(p, 'rb').read()\n", False))
+    for field, name, src, must_fail in cases:
+        d = tempfile.mkdtemp(); os.mkdir(os.path.join(d, field)); p = os.path.join(d, field, name)
+        with open(p, "w") as fh:
+            fh.write(src)
+        assert bool(check_file(p)) == must_fail, (field, name, src, check_file(p))
+
+
+def test_traffic_adapter_cannot_keep_final_rows():
+    import inspect
+    sys.path.insert(0, ROOT)
+    from adapter.traffic import rows
+    assert list(inspect.signature(rows.filter_rows).parameters) == ["raw"], "filter_rows takes only the raw bytes: no argument keeps a SEL-FINAL family"
 
 
 def test_core_modules_have_no_field_knowledge():

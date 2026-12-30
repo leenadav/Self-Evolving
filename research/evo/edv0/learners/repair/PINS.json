@@ -1,0 +1,16 @@
+{
+ "base_commit": "cb935d2c",
+ "files": {
+  "research/evo/edv0/run/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "research/evo/edv0/run/contract.py": "ccc3f4a848d8e543b714c1fb5c1a377e223d9ac9a1d484d4010e9a9644e7b3f4",
+  "research/evo/edv0/run/edv0.py": "f9d0fc97f9c6bcf3f1516e5d59a33a5e37542eeaa8e7ee87c50faa92788336c4",
+  "research/evo/edv0/run/localize.py": "ea0d9e65017ce3c5733acca58dbb9eebbe1c9b02fece852e28f38a4bc6e80131",
+  "research/evo/edv0/run/operators.py": "d65cf0b830b4abb67011c7bbba424bde96e2b364e87879203b5975423a964594",
+  "research/evo/edv0/run/route.py": "08b7499db38210c7c822a595a6f000f0c50f4b35435421167c678c00f48df0eb",
+  "research/evo/edv0/run/threshold.py": "08a37c820590edae97d428a9f42fbf9f9bc4e1dead740958def8daa4d4d411c6",
+  "research/evo/edv0/run/timeout_site.py": "f568f9d2caa8e7fb5d081639d01b19587911e40ca887af9974fa1d322c542f02",
+  "research/evo/edv0/run/triage_group.py": "acfe969e727a695664f9973d8cebf548aae6f278a260b2862c7b4f5b879c236b"
+ },
+ "manifest": "edv0/unified/MANIFEST.md (rev 0; design rev 1.5 462464d9)",
+ "note": "run/edv0.py (Run.localize, Run.operator_candidates, Run.edit, called unchanged), the run modules it imports at load time, localize.py and operators.py (executed). core/ is pinned by unified/CORE_FROZEN.txt."
+}
